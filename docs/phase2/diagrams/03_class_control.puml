@@ -1,0 +1,142 @@
+@startuml
+!include common.iuml
+title Class Diagram 2 - Simulation and Control Layer
+skinparam nodesep 30
+skinparam ranksep 50
+
+class SimulationManager <<singleton>> {
+  -instance : SimulationManager {static}
+  -runners : dict[int, SimulationRunner]
+  -maxConcurrent : int = 4
+  +getInstance() : SimulationManager {static}
+  +launch(run : SimulationRun) : void
+  +stop(runId : int) : void
+  +enqueueIncident(runId : int, i : Incident) : void
+}
+
+class SimulationRunner {
+  -run : SimulationRun
+  -decisionIntervalSec : int = 5
+  -incidentQueue : multiprocessing.Queue
+  +execute() : void
+  +enqueueIncident(i : Incident) : void
+  -notifyStep(s : MetricSnapshot) : void
+  -notifyEnd(s : RunSummary) : void
+}
+
+interface TrafficSimulator {
+  +start(sumoCfg : str) : void
+  +step() : void
+  +readJunctionState(tlsId : str) : JunctionState
+  +setPhase(tlsId : str, index : int) : void
+  +closeLane(laneId : str) : void
+  +setEdgeSpeed(edgeId : str, v : float) : void
+  +addVehicles(routeId : str, n : int) : void
+  +close() : void
+}
+class SumoTraciAdapter {
+  -port : int
+  -useLibsumo : bool
+}
+
+class ControllerFactory {
+  +create(mode : ControlMode, j : Junction) : SignalController
+}
+
+interface SignalController {
+  +decide(state : JunctionState, t : int) : PhaseCommand
+}
+class AdaptiveController {
+  -extendStepSec : int = 5
+  -weights : dict
+  +decide(state, t) : PhaseCommand
+  +preempt(approach : str) : PhaseCommand
+  -scorePhases(state, factors) : dict
+}
+class FixedTimerController {
+  -plan : SignalPlan
+  +decide(state, t) : PhaseCommand
+}
+
+class CoordinationModule {
+  -spillbackThreshold : float = 0.85
+  +adjustScores(scores : dict, net : NetworkState) : dict
+  +greenWaveOffset(tlsId : str) : int
+}
+class SafetyGuard {
+  -minGreenSec : int = 10
+  -maxGreenSec : int = 60
+  -yellowSec : int = 3
+  -allRedSec : int = 2
+  +enforce(cmd : PhaseCommand, state : JunctionState) : PhaseCommand
+}
+class IncidentManager {
+  -active : list[Incident]
+  +applyPending(q : Queue, sim : TrafficSimulator) : void
+  +clearExpired(t : int, sim : TrafficSimulator) : list[Incident]
+  +getCapacityFactors(tlsId : str) : dict[str, float]
+  +emergencyApproach(tlsId : str) : str | None
+}
+class DemandGenerator {
+  +generateRoutes(s : Scenario) : str
+}
+
+interface RunEventListener {
+  +onStep(s : MetricSnapshot) : void
+  +onRunEnd(s : RunSummary) : void
+}
+class MetricsCollector {
+  -snapshotIntervalSec : int = 10
+}
+class LiveStreamBroadcaster {
+  -subscribers : dict[int, list[WebSocket]]
+  +subscribe(runId : int, ws : WebSocket) : void
+}
+
+class JunctionState <<dataclass>> {
+  +tlsId : str
+  +queues : dict[str, int]
+  +waits : dict[str, float]
+  +arrivals : dict[str, int]
+  +currentPhase : int
+  +elapsedGreenSec : int
+}
+class PhaseCommand <<dataclass>> {
+  +action : EXTEND | SWITCH | HOLD
+  +targetPhase : int
+  +durationSec : int
+  +reason : str
+}
+class NetworkState <<dataclass>> {
+  +linkOccupancy : dict[str, float]
+}
+
+SimulationManager "1" o-- "0..4" SimulationRunner : manages >
+SimulationRunner "1" --> "1" TrafficSimulator : drives >
+SimulationRunner "1" o-- "1..*" SignalController : one per junction >
+SimulationRunner "1" *-- "1" IncidentManager
+SimulationRunner "1" o-- "1..*" RunEventListener : notifies >
+SimulationRunner ..> ControllerFactory : <<use>>
+ControllerFactory ..> SignalController : <<create>>
+
+TrafficSimulator <|.. SumoTraciAdapter
+SignalController <|.. AdaptiveController
+SignalController <|.. FixedTimerController
+
+AdaptiveController "1" --> "0..1" CoordinationModule : coordinates via >
+AdaptiveController "1" --> "1" SafetyGuard : validated by >
+AdaptiveController "1" --> "1" IncidentManager : capacity\nfactors >
+FixedTimerController "1" --> "1" SafetyGuard
+
+RunEventListener <|.. MetricsCollector
+RunEventListener <|.. LiveStreamBroadcaster
+
+SignalController .left.> JunctionState : <<use>>
+SignalController .right.> PhaseCommand : <<use>>
+CoordinationModule ..> NetworkState : <<use>>
+
+note right of DemandGenerator
+  Used by ScenarioService
+  (Class Diagram 3) before a run
+end note
+@enduml

@@ -1,0 +1,53 @@
+@startuml
+!include seq.iuml
+title Sequence Diagram 5a - Monitor Traffic Live (UC-05, F5)
+
+actor "Analyst / Viewer" as User
+boundary Dashboard
+control "RunRouter (WS)" as RunRouter
+participant RoleChecker
+participant LiveStreamBroadcaster as LSB
+participant "SimulationRunner\n(worker)" as Runner
+participant MetricsCollector as MC
+participant MetricRepository as MR
+
+User -> Dashboard : open Live Monitor
+activate Dashboard
+Dashboard -> RunRouter : WS /ws/runs/{id}?token=JWT
+activate RunRouter
+RunRouter -> RoleChecker : require([ADMIN, ANALYST, VIEWER])
+activate RoleChecker
+alt token invalid
+  RoleChecker --> RunRouter : 401
+  RunRouter --> Dashboard : close socket (4401)
+else valid
+  RoleChecker --> RunRouter : user
+  deactivate RoleChecker
+  RunRouter -> LSB : subscribe(runId, ws)
+  activate LSB
+  return ok
+  deactivate RunRouter
+
+  loop every simulation step while run is RUNNING
+    Runner ->> LSB : onStep(snapshot)
+    activate LSB
+    LSB ->> Dashboard : vehicle positions and headings,\nsignal states, queues, waits
+    deactivate LSB
+    Runner ->> MC : onStep(snapshot)
+    activate MC
+    opt every 10 simulation seconds
+      MC -> MR : bulkInsert(buffered snapshots)
+    end
+    deactivate MC
+    Dashboard -> Dashboard : animate 3D city view (interpolated),\nupdate charts and minimap
+  end
+
+  opt socket dropped
+    Dashboard -> RunRouter : reconnect with backoff (1 s, 2 s, 4 s ...)
+  end
+  Runner ->> LSB : onRunEnd(summary)
+  LSB ->> Dashboard : "run finished"
+end
+Dashboard --> User : final live view
+deactivate Dashboard
+@enduml

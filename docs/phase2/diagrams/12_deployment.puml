@@ -1,0 +1,56 @@
+@startuml
+!include common.iuml
+title Deployment Diagram - SYNCHRO
+skinparam nodesep 40
+skinparam ranksep 60
+
+node "Client Device" <<device>> as Client {
+  node "Web Browser" <<executionEnvironment>> as Browser {
+    artifact "React SPA bundle\n(TypeScript, Recharts, Konva)" as SPA
+  }
+}
+
+node "Developer Workstation" <<device>> as Dev {
+  artifact "Source code\n(VS Code + Git)" as Src
+}
+
+cloud "GitHub" as GH {
+  node "GitHub Actions CI" <<executionEnvironment>> as CI {
+    artifact "pytest + Vitest +\nDocker image build" as Pipeline
+  }
+}
+
+node "Ubuntu 22.04 LTS VM\n(4 vCPU, 8 GB RAM, 50 GB SSD)\nAzure for Students / lab server" <<device>> as VM {
+  node "Docker Engine + Compose" <<executionEnvironment>> as Docker {
+    node "web container" <<container>> as Web {
+      artifact "Nginx\n(nginx.conf, TLS)" as Nginx
+      artifact "React static build\n(dist/)" as Dist
+    }
+    node "api container\n(Python 3.12 + SUMO)" <<container>> as Api {
+      artifact "FastAPI app\non Uvicorn :8000" as FastAPI
+      node "Simulation worker\nprocess [1..4]" <<process>> as Worker {
+        artifact "SimulationRunner +\ncontrollers" as Runner
+        artifact "SUMO instance\n(TraCI port 8813 + n)" as Sumo
+      }
+    }
+    node "db container" <<container>> as Db {
+      database "PostgreSQL 16\nsynchro_db" as PG
+    }
+    storage "pg_data\nvolume" as PGVol
+    storage "sumo_data volume\n(.net.xml, .rou.xml)" as SumoVol
+  }
+}
+
+SPA --> Nginx : HTTPS / WSS :443
+Dist ..> SPA : <<deploy>>\ndownloaded on first visit
+Nginx --> FastAPI : HTTP :8000\n(/api, /ws proxy)
+FastAPI --> Worker : multiprocessing\n(launch, stop, incident queue)
+Runner --> Sumo : TraCI TCP or libsumo
+FastAPI --> PG : TCP :5432 (ORM)
+Runner --> PG : TCP :5432\n(bulk metric inserts)
+PG -- PGVol
+Sumo -- SumoVol
+
+Src --> CI : git push
+CI --> Docker : SSH\ndocker compose pull && up -d
+@enduml

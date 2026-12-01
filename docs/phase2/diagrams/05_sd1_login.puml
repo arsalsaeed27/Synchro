@@ -1,0 +1,77 @@
+@startuml
+!include seq.iuml
+title Sequence Diagram 1 - User Login and Authorised Request (UC-A)
+
+actor User
+boundary Dashboard
+control AuthRouter
+participant AuthService
+participant UserRepository
+participant PasswordHasher
+participant TokenService
+control "ScenarioRouter\n(any protected route)" as AnyRouter
+participant RoleChecker
+database PostgreSQL
+
+== Login ==
+User -> Dashboard : enter username and password
+activate Dashboard
+Dashboard -> AuthRouter : POST /auth/login
+activate AuthRouter
+AuthRouter -> AuthService : authenticate(username, pw)
+activate AuthService
+AuthService -> UserRepository : findByUsername(username)
+activate UserRepository
+UserRepository -> PostgreSQL : SELECT user
+activate PostgreSQL
+return row / none
+return user / None
+
+opt user found
+  AuthService -> PasswordHasher : verify(pw, user.passwordHash)
+  activate PasswordHasher
+  return true / false
+end
+
+alt user found and password valid
+  AuthService -> TokenService : createAccessToken(user)
+  activate TokenService
+  return JWT (expires in 60 min)
+  AuthService --> AuthRouter : JWT
+  AuthRouter --> Dashboard : 200 OK + token
+  Dashboard --> User : open dashboard
+else user not found or wrong password
+  AuthService --> AuthRouter : AuthError
+  deactivate AuthService
+  AuthRouter --> Dashboard : 401 Unauthorized\n(same message for both cases)
+  deactivate AuthRouter
+  Dashboard --> User : "Invalid credentials"
+end
+deactivate Dashboard
+
+== Later authorised request ==
+User -> Dashboard : open Scenarios page
+activate Dashboard
+Dashboard -> AnyRouter : GET /scenarios\nAuthorization: Bearer <JWT>
+activate AnyRouter
+AnyRouter -> RoleChecker : require([ADMIN, ANALYST, VIEWER])
+activate RoleChecker
+RoleChecker -> TokenService : decode(token)
+activate TokenService
+return claims / InvalidToken
+
+alt token invalid or expired
+  RoleChecker --> AnyRouter : 401 Unauthorized
+  AnyRouter --> Dashboard : 401 (redirect to login)
+else role not allowed
+  RoleChecker --> AnyRouter : 403 Forbidden
+  AnyRouter --> Dashboard : 403
+else authorised
+  RoleChecker --> AnyRouter : current user
+  deactivate RoleChecker
+  AnyRouter --> Dashboard : 200 OK + data
+  deactivate AnyRouter
+end
+Dashboard --> User : show result
+deactivate Dashboard
+@enduml

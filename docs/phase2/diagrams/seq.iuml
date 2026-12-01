@@ -1,0 +1,8 @@
+!include common.iuml
+autonumber
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 220
+skinparam ParticipantPadding 8
+skinparam BoxPadding 6
+hide footbox

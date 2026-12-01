@@ -1,0 +1,7 @@
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+skinparam titleFontSize 16
+skinparam roundcorner 6
+skinparam ArrowColor #333333
+skinparam classAttributeIconSize 0

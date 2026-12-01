@@ -1,0 +1,38 @@
+@startuml
+!include seq.iuml
+title Sequence Diagram 2a - Configure Traffic Scenario (UC-02, F2)
+
+actor "Traffic Analyst" as Analyst
+boundary Dashboard
+control ScenarioRouter
+participant ScenarioService
+participant DemandGenerator
+participant ScenarioRepository
+
+Analyst -> Dashboard : set network, demand type,\nduration, seed
+activate Dashboard
+Dashboard -> ScenarioRouter : POST /scenarios
+activate ScenarioRouter
+ScenarioRouter -> ScenarioService : create(dto)
+activate ScenarioService
+ScenarioService -> ScenarioService : validate(dto)
+alt parameters invalid
+  ScenarioService --> ScenarioRouter : ValidationError
+  ScenarioRouter --> Dashboard : 422 Unprocessable Entity
+  Dashboard --> Analyst : highlight invalid fields
+else valid
+  ScenarioService -> DemandGenerator : generateRoutes(scenario)
+  activate DemandGenerator
+  return route file (.rou.xml)
+  ScenarioService -> ScenarioRepository : add(scenario)
+  activate ScenarioRepository
+  return scenario
+  ScenarioService --> ScenarioRouter : scenario
+  deactivate ScenarioService
+  ScenarioRouter --> Dashboard : 201 Created
+  deactivate ScenarioRouter
+  Dashboard --> Analyst : scenario saved
+end
+deactivate Dashboard
+
+@enduml

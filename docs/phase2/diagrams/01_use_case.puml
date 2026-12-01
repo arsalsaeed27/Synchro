@@ -1,0 +1,61 @@
+@startuml
+!include common.iuml
+title Main Use Case Diagram - SYNCHRO
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecaseFontSize 12
+skinparam nodesep 22
+skinparam ranksep 70
+
+actor "Administrator" as Admin
+actor "Traffic Analyst" as Analyst
+actor "Viewer" as Viewer
+actor "SUMO Simulation\nEngine\n<<system>>" as SUMO
+
+Admin -|> Analyst
+Analyst -|> Viewer
+
+rectangle SYNCHRO {
+  usecase "UC-B\nManage Users and Roles" as UCB
+  usecase "UC-C\nManage Road Network" as UCC
+  usecase "UC-02\nConfigure and Run\nTraffic Scenario" as UC02
+  usecase "UC-04\nInject Incident\nand Respond" as UC04
+  usecase "UC-05\nMonitor Traffic and\nCompare Performance" as UC05
+  usecase "UC-E\nExport Results\nReport" as UCE
+  usecase "UC-A\nLogin / Authenticate" as UCA
+  usecase "UC-01\nAdjust Signal Timing\nDynamically" as UC01
+  usecase "UC-D\nRun Fixed-Timer\nBaseline" as UCD
+  usecase "UC-03\nCoordinate Multi-\nIntersection Signals" as UC03
+}
+
+' column 1: primary use cases
+Admin --> UCB
+Admin --> UCC
+Analyst --> UC02
+Analyst --> UC04
+Viewer --> UC05
+Viewer --> UCE
+
+' same-column extends
+UC02 <. UC04 : <<extend>>\n[run active]
+UC05 <. UCE : <<extend>>\n[export requested]
+
+' column 2: included / extending use cases
+UCB ..> UCA : <<include>>
+UCC ..> UCA : <<include>>
+UC02 ..> UCA : <<include>>
+UC04 ..> UCA : <<include>>
+UC05 ..> UCA : <<include>>
+UC02 <.. UC01 : <<extend>>\n[mode = Adaptive]
+UC05 <.. UCD : <<extend>>\n[no baseline yet]
+
+' column 3
+UC01 <.. UC03 : <<extend>>\n[2+ junctions,\ncoordination on]
+
+' column 4: system actor
+UC03 --> SUMO
+UC01 ---> SUMO
+UCD ---> SUMO
+UC02 ----> SUMO
+UC04 ----> SUMO
+@enduml

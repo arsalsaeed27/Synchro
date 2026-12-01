@@ -1,0 +1,172 @@
+@startuml
+!include common.iuml
+title Class Diagram 1 - Domain Model (Entities)
+skinparam linetype polyline
+hide empty methods
+skinparam nodesep 40
+skinparam ranksep 55
+
+class User {
+  -id : int
+  -username : str
+  -passwordHash : str
+  -role : Role
+  -createdAt : datetime
+}
+class Scenario {
+  -id : int
+  -name : str
+  -demandType : DemandType
+  -durationSec : int
+  -randomSeed : int
+  -coordinationEnabled : bool
+  -vehicleMix : dict[str, float]
+  -routeFilePath : str
+}
+class RoadNetwork {
+  -id : int
+  -name : str
+  -netFilePath : str
+}
+class Junction {
+  -id : int
+  -sumoTlsId : str
+  -name : str
+}
+class RoadLink {
+  -id : int
+  -sumoEdgeId : str
+  -lengthM : float
+  -capacityVeh : int
+}
+class Approach {
+  -id : int
+  -direction : str
+  -lanes : int
+  -capacityVph : int
+}
+class Detector {
+  -id : int
+  -sumoDetectorId : str
+  -type : DetectorType
+}
+class SignalPlan {
+  -id : int
+  -cycleLengthSec : int
+}
+class SignalPhase {
+  -index : int
+  -stateString : str
+  -minGreenSec : int
+  -maxGreenSec : int
+}
+class SimulationRun {
+  -id : int
+  -controlMode : ControlMode
+  -status : RunStatus
+  -startedAt : datetime
+  -endedAt : datetime [0..1]
+}
+class MetricSnapshot {
+  -simTimeSec : int
+  -junctionId : int
+  -queueLength : int
+  -avgWaitingTimeSec : float
+  -throughputVeh : int
+}
+class PhaseDecisionLog {
+  -simTimeSec : int
+  -junctionId : int
+  -fromPhase : int
+  -toPhase : int
+  -greenSec : int
+  -reason : str
+}
+class RunSummary {
+  -avgWaitingTimeSec : float
+  -avgQueueLength : float
+  -maxQueueLength : int
+  -avgTravelTimeSec : float
+  -throughputVeh : int
+}
+class Incident {
+  -id : int
+  -type : IncidentType
+  -targetEdgeId : str
+  -startAtSec : int
+  -durationSec : int
+  -severity : float
+  -clearedAt : int [0..1]
+}
+class ComparisonResult {
+  -id : int
+  -waitingTimeChangePct : float
+  -queueChangePct : float
+  -travelTimeChangePct : float
+  -throughputChangePct : float
+  -createdAt : datetime
+}
+
+package "Enumerations" {
+  enum Role {
+    ADMIN
+    ANALYST
+    VIEWER
+  }
+  enum ControlMode {
+    ADAPTIVE
+    FIXED_TIMER
+  }
+  enum RunStatus {
+    QUEUED
+    RUNNING
+    COMPLETED
+    FAILED
+  }
+  enum DemandType {
+    ROUTINE
+    RUSH_HOUR
+    SCHOOL_DISMISSAL
+    UNEVEN
+  }
+  enum IncidentType {
+    LANE_CLOSURE
+    ROAD_BLOCKAGE
+    DEMAND_SURGE
+    EMERGENCY_VEHICLE
+  }
+  enum DetectorType {
+    E1
+    E2
+  }
+}
+
+User "1" -- "0..*" Scenario : creates >
+User "1" -- "0..*" SimulationRun : starts >
+Scenario "0..*" --> "1" RoadNetwork : uses >
+SimulationRun "0..*" --> "1" Scenario : executes >
+
+RoadNetwork "1" *-- "1..*" Junction
+RoadNetwork "1" *-- "0..*" RoadLink
+RoadLink "0..*" --> "1" Junction : from >
+RoadLink "0..*" --> "1" Junction : to >
+Junction "1" *-- "2..4" Approach
+Approach "1" *-- "1..*" Detector
+Junction "1" *-- "1" SignalPlan
+SignalPlan "1" *-- "2..*" SignalPhase
+
+SimulationRun "1" *-- "0..*" MetricSnapshot
+SimulationRun "1" *-- "0..*" PhaseDecisionLog
+SimulationRun "1" *-- "0..1" RunSummary
+
+Scenario "0..1" o-- "0..*" Incident : scheduled >
+SimulationRun "0..1" o-- "0..*" Incident : live >
+
+ComparisonResult "0..*" --> "1" SimulationRun : adaptiveRun >
+ComparisonResult "0..*" --> "1" SimulationRun : baselineRun >
+
+note bottom of Incident
+  {xor} belongs to a Scenario (scheduled)
+  or a SimulationRun (injected live)
+end note
+@enduml

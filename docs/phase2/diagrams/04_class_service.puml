@@ -1,0 +1,155 @@
+@startuml
+!include common.iuml
+title Class Diagram 3 - Application / Service Layer
+skinparam nodesep 12
+skinparam ranksep 90
+hide empty attributes
+left to right direction
+
+package "API Routers (FastAPI)" as R {
+  class AuthRouter {
+    +POST /auth/login
+  }
+  class UserRouter {
+    +GET|POST /users
+    +PATCH /users/{id}/role
+  }
+  class NetworkRouter {
+    +GET|POST /networks
+    +GET /networks/{id}/geometry
+  }
+  class ScenarioRouter {
+    +GET|POST /scenarios
+  }
+  class RunRouter {
+    +POST /runs
+    +DELETE /runs/{id}
+    +WS /ws/runs/{id}
+  }
+  class IncidentRouter {
+    +POST /runs/{id}/incidents
+    +DELETE /incidents/{id}
+  }
+  class ResultsRouter {
+    +GET /results/{runId}/compare
+    +GET /results/{id}/export
+  }
+}
+
+package "Security" as Sec {
+  class RoleChecker {
+    +require(roles : list[Role]) : User
+  }
+  class TokenService {
+    -expiryMin : int = 60
+    +createAccessToken(u : User) : str
+    +decode(token : str) : Claims
+  }
+  class PasswordHasher {
+    +hash(pw : str) : str
+    +verify(pw : str, hash : str) : bool
+  }
+}
+
+package "Services" as S {
+  class AuthService {
+    +authenticate(username, pw) : str
+  }
+  class UserService {
+    +create(dto) : User
+    +assignRole(id, role) : User
+  }
+  class NetworkService {
+    +importNetwork(netFile) : RoadNetwork
+    +list() : list[RoadNetwork]
+    +getGeometry(id) : NetworkGeometry
+  }
+  class ScenarioService {
+    +create(dto) : Scenario
+    -validate(dto) : void
+  }
+  class SimulationService {
+    +startRun(scenarioId, mode) : int
+    +stopRun(runId) : void
+  }
+  class IncidentService {
+    +inject(runId, dto) : Incident
+    +clear(incidentId) : void
+  }
+  class AnalyticsService {
+    +compare(adaptiveRunId) : ComparisonResult
+    +getComparison(id) : ComparisonResult
+  }
+  class ReportExporter {
+    +toCsv(c : ComparisonResult) : bytes
+    +toPdf(c : ComparisonResult) : bytes
+  }
+}
+
+package "Repositories (SQLAlchemy)" as Rep {
+  class UserRepository {
+    +findByUsername(u) : User
+  }
+  class NetworkRepository
+  class ScenarioRepository
+  class RunRepository {
+    +findBaseline(scenarioId, seed) : SimulationRun
+  }
+  class MetricRepository {
+    +bulkInsert(s : list[MetricSnapshot]) : void
+  }
+  class IncidentRepository
+  class ComparisonRepository
+  abstract class "BaseRepository<T>" as BaseRepository {
+    +get(id) : T
+    +add(e : T) : T
+    +list(filter) : list[T]
+    +delete(id) : void
+  }
+}
+
+package "Control Layer (Class Diagram 2)" as CL {
+  class SimulationManager <<singleton>>
+  class DemandGenerator
+  class LiveStreamBroadcaster
+}
+
+AuthRouter --> AuthService
+UserRouter --> UserService
+NetworkRouter --> NetworkService
+ScenarioRouter --> ScenarioService
+RunRouter --> SimulationService
+RunRouter --> LiveStreamBroadcaster : subscribe (WS)
+IncidentRouter --> IncidentService
+ResultsRouter --> AnalyticsService
+ResultsRouter --> ReportExporter
+
+R ..> RoleChecker : <<inject>> (all except /auth/login)
+RoleChecker --> TokenService
+
+AuthService --> UserRepository
+AuthService --> PasswordHasher
+AuthService --> TokenService
+UserService --> UserRepository
+UserService --> PasswordHasher
+NetworkService --> NetworkRepository
+ScenarioService --> ScenarioRepository
+ScenarioService --> DemandGenerator
+SimulationService --> RunRepository
+SimulationService --> SimulationManager
+IncidentService --> RunRepository
+IncidentService --> IncidentRepository
+IncidentService --> SimulationManager
+AnalyticsService --> RunRepository
+AnalyticsService --> MetricRepository
+AnalyticsService --> ComparisonRepository
+AnalyticsService --> SimulationService : start baseline
+
+UserRepository --|> BaseRepository
+NetworkRepository --|> BaseRepository
+ScenarioRepository --|> BaseRepository
+RunRepository --|> BaseRepository
+MetricRepository --|> BaseRepository
+IncidentRepository --|> BaseRepository
+ComparisonRepository --|> BaseRepository
+@enduml

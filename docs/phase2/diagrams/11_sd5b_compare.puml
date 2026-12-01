@@ -1,0 +1,75 @@
+@startuml
+!include seq.iuml
+title Sequence Diagram 5b - Compare Performance and Export (UC-05, UC-D, UC-E, F5)
+
+actor "Analyst / Viewer" as User
+boundary Dashboard
+control ResultsRouter
+participant AnalyticsService as AS
+participant RunRepository as RR
+participant MetricRepository as MR
+participant SimulationService as SS
+participant ComparisonRepository as CR
+participant ReportExporter as RE
+
+== Compare (UC-05) ==
+User -> Dashboard : open Results, choose adaptive run
+activate Dashboard
+Dashboard -> ResultsRouter : GET /results/{runId}/compare
+activate ResultsRouter
+ResultsRouter -> AS : compare(adaptiveRunId)
+activate AS
+AS -> RR : findBaseline(scenarioId, seed)
+activate RR
+return baseline run / None
+
+alt no baseline (UC-D extends)
+  alt user is Analyst or Admin
+    AS -> SS : startRun(scenarioId, FIXED_TIMER)
+    activate SS
+    return baseline runId
+    AS --> ResultsRouter : PENDING (baseline running)
+    ResultsRouter --> Dashboard : 202 Accepted
+    Dashboard --> User : "Baseline running, results soon"
+  else Viewer
+    AS --> ResultsRouter : NotAvailable
+    ResultsRouter --> Dashboard : 404
+    Dashboard --> User : "Comparison not available yet"
+  end
+else baseline exists
+  AS -> MR : load metrics for both runs
+  activate MR
+  return snapshots + summaries
+  AS -> AS : compute % change: avg wait, avg/max queue,\ntravel time, throughput
+  AS -> CR : add(comparisonResult)
+  activate CR
+  return saved
+  AS --> ResultsRouter : ComparisonResult
+  deactivate AS
+  ResultsRouter --> Dashboard : 200 OK
+  deactivate ResultsRouter
+  Dashboard --> User : side-by-side charts
+end
+deactivate Dashboard
+
+== Export (UC-E, optional) ==
+opt user clicks Export
+  User -> Dashboard : Export as CSV / PDF
+  activate Dashboard
+  Dashboard -> ResultsRouter : GET /results/{id}/export?format=pdf
+  activate ResultsRouter
+  ResultsRouter -> AS : getComparison(id)
+  activate AS
+  AS -> CR : get(id)
+  activate CR
+  return ComparisonResult
+  return ComparisonResult
+  ResultsRouter -> RE : toPdf(c) / toCsv(c)
+  activate RE
+  return file bytes
+  ResultsRouter --> Dashboard : file download
+  deactivate ResultsRouter
+  Dashboard --> User : report saved
+  deactivate Dashboard
+end
+@enduml

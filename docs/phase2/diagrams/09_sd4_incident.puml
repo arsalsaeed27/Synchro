@@ -1,0 +1,81 @@
+@startuml
+!include seq.iuml
+title Sequence Diagram 4 - Inject Incident and Respond (UC-04, F4)
+
+actor "Traffic Analyst" as Analyst
+boundary Dashboard
+control IncidentRouter
+participant IncidentService
+participant RunRepository
+participant IncidentRepository
+participant "SimulationManager\n<<singleton>>" as Manager
+participant "SimulationRunner\n(worker process)" as Runner
+participant IncidentManager as IM
+participant SumoTraciAdapter as Adapter
+
+== Inject (API process) ==
+Analyst -> Dashboard : choose incident type\n(lane closure, blockage, surge,\nemergency vehicle), road, duration
+activate Dashboard
+Dashboard -> IncidentRouter : POST /runs/{id}/incidents
+activate IncidentRouter
+IncidentRouter -> IncidentService : inject(runId, dto)
+activate IncidentService
+IncidentService -> RunRepository : get(runId)
+activate RunRepository
+return run
+alt run not RUNNING
+  IncidentService --> IncidentRouter : RunNotActive
+  IncidentRouter --> Dashboard : 409 Conflict
+  Dashboard --> Analyst : "Run is not active"
+else target road not in network
+  IncidentService --> IncidentRouter : InvalidTarget
+  IncidentRouter --> Dashboard : 422 Unprocessable Entity
+  Dashboard --> Analyst : "Invalid road"
+else valid
+  IncidentService -> IncidentRepository : add(incident)
+  activate IncidentRepository
+  return incident
+  IncidentService -> Manager : enqueueIncident(runId, incident)
+  activate Manager
+  Manager ->> Runner : enqueueIncident(i)\n(thread-safe queue)
+  deactivate Manager
+  IncidentService --> IncidentRouter : incident
+  deactivate IncidentService
+  IncidentRouter --> Dashboard : 201 Created
+  deactivate IncidentRouter
+  Dashboard --> Analyst : mark incident on map
+end
+deactivate Dashboard
+
+== Apply (worker, next simulation step) ==
+activate Runner
+Runner -> IM : applyPending(queue, sim)
+activate IM
+alt LANE_CLOSURE
+  IM -> Adapter : closeLane(laneId)
+else ROAD_BLOCKAGE
+  IM -> Adapter : setEdgeSpeed(edgeId, 0)
+else DEMAND_SURGE
+  IM -> Adapter : addVehicles(routeId, n)
+else EMERGENCY_VEHICLE
+  IM -> Adapter : addVehicles(ambulanceRoute, 1)
+  IM -> IM : track ambulance; flag junctions\non its route for pre-emption (SD-3)
+end
+opt type is not EMERGENCY_VEHICLE
+  IM -> IM : lower capacity factor\nof affected approach
+end
+deactivate IM
+note over Runner, Adapter
+  At the next decision (Sequence Diagram 3) AdaptiveController
+  reads the lowered factor and shifts green to other movements.
+end note
+
+== Clear (expiry or analyst clears it) ==
+Runner -> IM : clearExpired(t, sim)
+activate IM
+IM -> Adapter : reopen lane / restore speed
+IM -> IM : restore capacity factor
+return cleared incidents
+Runner -> IncidentRepository : update(clearedAt = t)
+deactivate Runner
+@enduml

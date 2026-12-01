@@ -1,0 +1,62 @@
+@startuml
+!include seq.iuml
+title Sequence Diagram 2b - Run Traffic Scenario (UC-02, F2)
+
+actor "Traffic Analyst" as Analyst
+boundary Dashboard
+control RunRouter
+participant SimulationService
+participant RunRepository
+participant "SimulationManager\n<<singleton>>" as Manager
+participant ControllerFactory
+participant SumoTraciAdapter
+participant "RunEventListener\n(Metrics + LiveStream)" as Listeners
+
+Analyst -> Dashboard : click Run (Adaptive / Fixed-Timer)
+activate Dashboard
+Dashboard -> RunRouter : POST /runs {scenarioId, mode}
+activate RunRouter
+RunRouter -> SimulationService : startRun(scenarioId, mode)
+activate SimulationService
+SimulationService -> RunRepository : add(run, status = QUEUED)
+activate RunRepository
+return run
+SimulationService -> Manager : launch(run)
+activate Manager
+create participant "SimulationRunner\n(worker process)" as Runner
+Manager ->> Runner : spawn worker
+return launched
+SimulationService --> RunRouter : runId
+deactivate SimulationService
+RunRouter --> Dashboard : 202 Accepted (runId)
+deactivate RunRouter
+Dashboard --> Analyst : open Live Monitor
+deactivate Dashboard
+
+activate Runner
+Runner -> ControllerFactory : create(mode, junction)\nfor each junction
+activate ControllerFactory
+return SignalController
+Runner -> SumoTraciAdapter : start(sumoCfg)
+activate SumoTraciAdapter
+alt SUMO fails to start
+  SumoTraciAdapter --> Runner : error
+  Runner -> RunRepository : update(status = FAILED)
+  Runner ->> Listeners : onRunEnd(failed)
+else started
+  SumoTraciAdapter --> Runner : connected
+  deactivate SumoTraciAdapter
+  Runner -> RunRepository : update(status = RUNNING)
+  loop every simulation step, until duration ends
+    Runner -> SumoTraciAdapter : step()
+    opt mode = Adaptive, every 5 s
+      ref over Runner, SumoTraciAdapter : Sequence Diagram 3 (signal decision per junction)
+    end
+    Runner ->> Listeners : onStep(snapshot)
+  end
+  Runner -> RunRepository : save summary, status = COMPLETED
+  Runner ->> Listeners : onRunEnd(summary)
+end
+Listeners ->> Dashboard : "run finished" (WebSocket)
+deactivate Runner
+@enduml

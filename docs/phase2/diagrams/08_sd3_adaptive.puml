@@ -1,0 +1,68 @@
+@startuml
+!include seq.iuml
+title Sequence Diagram 3 - Adaptive Signal Timing with Coordination and Emergency Pre-emption (UC-01, UC-03, UC-04, F1, F3, F4)
+
+participant SimulationRunner as Runner
+participant SumoTraciAdapter as Adapter
+participant AdaptiveController as Ctrl
+participant IncidentManager as IM
+participant CoordinationModule as Coord
+participant SafetyGuard as Guard
+participant "RunEventListener\n(MetricsCollector)" as Log
+
+activate Runner
+loop for each junction (every 5 s)
+  Runner -> Adapter : readJunctionState(tlsId)
+  activate Adapter
+  break TraCI connection lost
+    Adapter --> Runner : ConnectionError
+    Runner -> Runner : mark run FAILED, stop
+  end
+  return JunctionState (E2 queues, waits,\nE1 arrivals, phase, elapsed green)
+
+  Runner -> Ctrl : decide(state, t)
+  activate Ctrl
+  Ctrl -> IM : emergencyApproach(tlsId)
+  activate IM
+  return approach / None
+  alt emergency vehicle approaching
+    Ctrl -> Ctrl : preempt(approach): SWITCH to its phase\n(yellow 3 s + all-red 2 s first)
+  else normal decision
+    Ctrl -> IM : getCapacityFactors(tlsId)
+    activate IM
+    return factors (1.0 = normal)
+    Ctrl -> Ctrl : scorePhases(state, factors)
+
+    opt coordination enabled and 2+ junctions
+      Ctrl -> Coord : adjustScores(scores, networkState)
+      activate Coord
+      Coord -> Coord : penalise phases feeding\nlinks above 85% occupancy
+      Coord -> Coord : greenWaveOffset(tlsId)
+      return adjusted scores
+    end
+
+    alt current phase still best and green < 60 s
+      Ctrl -> Ctrl : cmd = EXTEND current green by 5 s
+    else another phase scores higher, or green reached 60 s
+      Ctrl -> Ctrl : cmd = SWITCH to best other phase
+    end
+
+    Ctrl -> Guard : enforce(cmd, state)
+    activate Guard
+    alt SWITCH requested before min green (10 s)
+      Guard --> Ctrl : HOLD current phase
+    else SWITCH allowed
+      Guard --> Ctrl : SWITCH padded with\nyellow 3 s + all-red 2 s
+    else EXTEND
+      Guard --> Ctrl : EXTEND unchanged
+    end
+    deactivate Guard
+  end
+  return PhaseCommand
+
+  Runner -> Adapter : setPhase(tlsId, cmd.targetPhase)
+  activate Adapter
+  return ok
+  Runner ->> Log : record PhaseDecisionLog\n(from, to, greenSec, reason incl. EMERGENCY)
+end
+@enduml
