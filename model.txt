@@ -1,0 +1,10 @@
+Task	Model	Effort
+M0: setup	Sonnet 5.5	Medium
+M1: simulation core	Opus 5.5	High
+M2: coordination, incidents, Murree Road, tuning	Opus 5.5	High (raise to xhigh if the OpenStreetMap import or tuning gets stuck)
+M3: backend	Opus 5.5	High
+M4: frontend pages	Sonnet 5.5	Medium
+M5: 3D Live Monitor	Opus 5.5	High
+M6: Docker, CI, polish	Sonnet 5.5	Medium
+Quick fixes ("rename this", "this one test fails")	Sonnet 5.5	Low
+A bug you've already failed to fix twice	Opus 5.5	xhigh or max
