@@ -1,0 +1,53 @@
+# ---- secrets / local config
+.env
+.env.*
+!.env.example
+backend/.env
+
+# ---- Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+backend/build/
+backend/dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# ---- Node / frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+npm-debug.log*
+.vite/
+
+# ---- SUMO outputs (generated at run time; networks/ itself is committed)
+*.rou.xml
+*.trips.xml
+*.rou.alt.xml
+tripinfo*.xml
+summary*.xml
+fcd*.xml
+*.out.xml
+*.log
+sumo/runs/
+sumo/networks/**/osm_bbox*.xml
+backend/runs/
+backend/generated/
+
+# ---- OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/extensions.json
