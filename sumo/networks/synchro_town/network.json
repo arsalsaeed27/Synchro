@@ -733,6 +733,10 @@
     "wb_p2_j2",
     "wb_u_p2"
   ],
+  "one_way": [
+    "j3n_in",
+    "svc"
+  ],
   "demand": {
     "origins": [
       {

@@ -283,6 +283,7 @@ def design() -> NetworkDesign:
         ),
         school_walk=("j2s_in", "j2s_out"),
         side_demand_scale=SIDE_DEMAND_SCALE,
+        one_way=("j3n_in", "svc"),
         readme=(
             "A 1.4 km synthetic corridor (main road W–E) with three signalised junctions "
             "J1, J2, J3 400 m apart plus a signalised T-junction J4 north of J2. Used for "

@@ -141,6 +141,7 @@ class NetworkDesign:
     bus_stops: tuple[BusStop, ...] = ()
     school_walk: tuple[str, str] | None = None  # (edge, edge) pedestrians walk between
     side_demand_scale: float = 1.0  # multiplies the preset's side-road rate for this network
+    one_way: tuple[str, ...] = ()  # one-way streets (for the 3D view)
     readme: str = ""
     features: tuple[str, ...] = field(default_factory=tuple)
 
@@ -680,6 +681,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
         "junctions": junctions_meta,
         "links": links_meta,
         "edges": sorted(edge_info),
+        "one_way": list(design.one_way),
         "demand": {
             "origins": [
                 {"edge": o.edge, "role": o.role, "node": net.edge_nodes[o.edge][0]}
