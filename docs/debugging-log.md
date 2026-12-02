@@ -63,3 +63,19 @@
 - **Root cause:** `_watch_emergency` returned early when the transition's target already equalled the ambulance's phase, and so never applied the longer emergency clearance.
 - **Fix:** return early only if the target matches **and** the running clearance is at least the emergency one; otherwise lengthen the all-red.
 - **Regression test:** `tests/unit/test_preemption.py::test_walk_already_clearing_towards_the_ambulance_still_gets_8_s`
+
+## BUG-009 — A live incident could be cleared almost as soon as it was applied
+- **Date / milestone:** 2026-12-02 · M3 (found while re-reading the injection path during the live API tests)
+- **Symptom:** none seen in a run yet; an incident injected into a fast run would end after a fraction of its duration, or in the next step.
+- **How we traced it:** `IncidentService.inject` takes "now" from `simulation_runs.sim_time_sec`, which the persister writes once per wall-clock second (at 6x that is up to 6 simulated seconds old, at max speed far more). The runner expires an incident at `start_at_sec + duration_sec`. Confirmed with a test that injects a 20 s closure 30 s "late": it failed with `(32.0, 'cleared') != (51.0, 'cleared')`.
+- **Root cause:** the expiry was counted from the requested start, not from the step at which the incident could first take effect.
+- **Fix:** `SimulationRunner.enqueue_incident` moves a start that has already passed to the next step; `RunPersister` stores that real start on the row, so the overlap rule sees the actual time window.
+- **Regression test:** `tests/unit/test_worker_bridge.py::test_a_live_incident_lasts_its_whole_duration_even_if_now_was_stale`
+
+## BUG-010 — demo_flow.py crashed while printing a decision reason on Windows
+- **Date / milestone:** 2026-12-02 · M3 (first end-to-end run of the script against a live server)
+- **Symptom:** exit status 1 after the first stream: `UnicodeEncodeError: 'charmap' codec can't encode character '→'`. The runs themselves were fine.
+- **How we traced it:** the traceback message named the character; U+2192 is the arrow the controllers put in decision reasons (`SWITCH → N–S`). The output was a pipe, so Python used the Windows code page cp1252, which has no arrow.
+- **Root cause:** the script assumed the console could encode any text that the API returns.
+- **Fix:** `stdout` and `stderr` are reconfigured with `errors="replace"`.
+- **Regression test:** `tests/integration/test_live_api.py::test_demo_flow_passes_against_a_live_server` (forces `PYTHONIOENCODING=cp1252`)

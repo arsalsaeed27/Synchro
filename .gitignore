@@ -39,6 +39,7 @@ fcd*.xml
 *.out.xml
 *.log
 sumo/runs/
+sumo/imported/
 sumo/networks/**/osm_bbox*.xml
 backend/runs/
 backend/generated/

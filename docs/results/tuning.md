@@ -27,8 +27,8 @@ this command produced byte-identical files).
 | murree_road | UNEVEN | 37.5 | 12.8 | −66 % |
 
 ### How much of this is the baseline?
-- The baseline is the specification's untuned plan (equal 40 s greens). A fixed plan optimised for
-  each demand would narrow the gap; **this was not tested**.
+- The baseline is the specification's untuned plan (equal 40 s greens). Against a Webster-optimised
+  fixed plan the gap narrows sharply (tested in M3, `docs/analysis/optimised-baseline.md`).
 - At J2 the pre-timed plan serves the WALK phase every cycle even when nobody is waiting. Removing
   WALK from the fixed plan: RUSH_HOUR 115.8 s (adaptive still −72 %), UNEVEN 59.2 s (−79 %). So that
   is not where most of the gain comes from.
