@@ -23,6 +23,7 @@ dependencies = [
     "numpy>=1.26",
     "pandas>=2.2",
     "reportlab>=4.2",
+    "python-multipart>=0.0.9",  # network import (file upload)
 ]
 
 [project.optional-dependencies]
@@ -58,6 +59,7 @@ ignore = ["E501"] # line length is black's job
 
 [tool.ruff.lint.isort]
 known-first-party = ["synchro"]
+known-third-party = ["alembic"]  # the local alembic/ folder is migrations, not a package
 
 # ---------------------------------------------------------------- typing
 [tool.mypy]
@@ -83,6 +85,7 @@ addopts = "-ra --strict-markers"
 markers = [
     "sumo: needs a native Eclipse SUMO install (SUMO_HOME); excluded in CI",
     "integration: integration tests (HTTP API, database, external processes)",
+    "db: needs the PostgreSQL container (docker compose up -d db)",
 ]
 
 [tool.coverage.run]

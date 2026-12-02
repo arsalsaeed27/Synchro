@@ -162,6 +162,7 @@ class NetworkSpec:
     side_demand_scale: float = 1.0
     links: tuple[LinkSpec, ...] = ()
     road_edges: frozenset[EdgeId] = frozenset()  # every road edge (incident targets)
+    one_way: tuple[EdgeId, ...] = ()  # one-way streets
 
     def junction(self, tls_id: TlsId) -> JunctionSpec:
         """Look up a junction by its traffic-light id."""
@@ -241,6 +242,7 @@ def _parse(folder: Path, meta: dict[str, Any]) -> NetworkSpec:
             for s in demand["bus_stops"]
         ),
         road_edges=frozenset(EdgeId(e) for e in meta.get("edges", ())),
+        one_way=tuple(EdgeId(e) for e in meta.get("one_way", ())),
         side_demand_scale=float(demand.get("side_scale", 1.0)),
         links=tuple(
             LinkSpec(
