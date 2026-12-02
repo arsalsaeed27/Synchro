@@ -11,7 +11,6 @@ import logging
 from collections.abc import Callable, Sequence
 from functools import partial
 from itertools import count
-from types import TracebackType
 from typing import Any, Final, TypeVar
 
 import traci
@@ -31,14 +30,16 @@ from synchro.domain.value_objects import (
 from synchro.errors import SumoStartError, TraciConnectionError
 from synchro.ids import EdgeId, LaneId, TlsId, VehicleId
 from synchro.sim.platoons import detect_platoon
+from synchro.sim.session import SumoSession
 from synchro.sim.traffic_simulator import (
     SimulationConfig,
     StepReport,
-    TrafficSimulator,
     VehicleFrame,
 )
 
 log = logging.getLogger(__name__)
+
+__all__ = ["SumoSession", "SumoTraciAdapter"]
 
 HOLD_PHASE_SEC: Final = 1_000_000.0  # "forever": the runner decides when a phase ends
 CONNECT_RETRIES: Final = 10
@@ -219,6 +220,10 @@ class SumoTraciAdapter:
                     tc.VAR_ACCUMULATED_WAITING_TIME,
                     tc.VAR_LANEPOSITION,
                     tc.VAR_SPEED,
+                    tc.VAR_POSITION,
+                    tc.VAR_ANGLE,
+                    tc.VAR_TYPE,
+                    tc.VAR_ACCELERATION,
                 ],
             )
         completed = []
@@ -440,24 +445,26 @@ class SumoTraciAdapter:
         return self._guarded(ahead)
 
     def vehicle_frames(self) -> tuple[VehicleFrame, ...]:
-        """Position, heading, type, speed and braking flag of every vehicle."""
+        """Position, heading, type, speed and braking flag of every vehicle.
 
-        def frames() -> tuple[VehicleFrame, ...]:
-            v = self._conn.vehicle
-            out = []
-            for vid in v.getIDList():
-                x, y = v.getPosition(vid)
-                speed = float(v.getSpeed(vid))
-                braking = speed < STOPPED_SPEED or float(v.getAcceleration(vid)) < BRAKING_DECEL
-                out.append(
-                    VehicleFrame(
-                        VehicleId(vid), float(x), float(y), float(v.getAngle(vid)),
-                        str(v.getTypeID(vid)), speed, braking,
-                    )  # fmt: skip
-                )
-            return tuple(out)
-
-        return self._guarded(frames)
+        Read from the per-vehicle subscriptions (already delivered with the step), so a live frame
+        costs no extra TraCI round trips however many vehicles there are.
+        """
+        results = self._guarded(lambda: self._conn.vehicle.getAllSubscriptionResults())
+        frames = []
+        for vid, values in results.items():
+            if tc.VAR_POSITION not in values:
+                continue
+            x, y = values[tc.VAR_POSITION]
+            speed = float(values[tc.VAR_SPEED])
+            braking = speed < STOPPED_SPEED or float(values[tc.VAR_ACCELERATION]) < BRAKING_DECEL
+            frames.append(
+                VehicleFrame(
+                    VehicleId(vid), float(x), float(y), float(values[tc.VAR_ANGLE]),
+                    str(values[tc.VAR_TYPE]), speed, braking,
+                )  # fmt: skip
+            )
+        return tuple(frames)
 
     # -------------------------------------------------------------------------------- helpers
     def _require_conn(self) -> Any:
@@ -472,33 +479,3 @@ class SumoTraciAdapter:
         except FatalTraCIError as e:
             self._discard_connection()
             raise TraciConnectionError(f"TraCI connection lost: {e}") from e
-
-
-class SumoSession:
-    """Context manager that ALWAYS closes the simulator, whatever happens inside the block.
-
-    ``with SumoSession(sim, cfg) as s: ...`` — Java equivalent: try-with-resources on an
-    AutoCloseable.
-    """
-
-    def __init__(self, simulator: TrafficSimulator, cfg: SimulationConfig) -> None:
-        self._simulator = simulator
-        self._cfg = cfg
-
-    def __enter__(self) -> TrafficSimulator:
-        try:
-            self._simulator.start(self._cfg)
-        except BaseException:
-            self._simulator.close()  # a half-started SUMO must not be left running
-            raise
-        return self._simulator
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
-        # SC: exception handling — cleanup runs on success AND on any error; returning None
-        # means the original exception (if any) keeps propagating.
-        self._simulator.close()

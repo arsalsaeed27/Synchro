@@ -15,7 +15,7 @@ import queue
 import time
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from functools import partial
 from pathlib import Path
@@ -47,7 +47,7 @@ from synchro.runtime import debug
 from synchro.runtime.events import RunEventListener, StepSnapshot
 from synchro.runtime.metrics_collector import MetricsCollector
 from synchro.sim.route_files import read_planned_trips
-from synchro.sim.sumo_traci_adapter import SumoSession
+from synchro.sim.session import SumoSession
 from synchro.sim.traffic_simulator import SimulationConfig, TrafficSimulator
 
 log = logging.getLogger(__name__)
@@ -68,6 +68,8 @@ class RunRequest:
 
 class IncidentSource(IncidentView, Protocol):
     """Applies and clears incidents on a running simulator (implemented by IncidentManager)."""
+
+    rejected: list[tuple[IncidentSpec, str]]
 
     def validate(self, incident: IncidentSpec) -> None:
         """Reject an impossible incident (InvalidTargetError) before it is queued."""
@@ -115,6 +117,7 @@ class _Signal:
     clearance: tuple[int, int] = (0, 0)  # (yellow, all-red) of the switch in progress
     preempting: bool = False  # an emergency vehicle was approaching at the last step
     all_red_since: float = 0.0
+    stage_since: float = 0.0  # when the current stage began
 
 
 class SimulationRunner:
@@ -163,23 +166,60 @@ class SimulationRunner:
         wanted = request.scenario.coordination_enabled and request.mode is ControlMode.ADAPTIVE
         if wanted and len(network.junctions) >= 2:
             self.coordination = CoordinationModule(network, arrival_weight=factory.weights.arrivals)
+        self._now = 0.0  # simulation time of the last step (read by enqueue_incident)
         # thread-safe: another thread (the API process in M3) may put incidents while we run
         self.incident_queue: queue.Queue[IncidentMessage] = queue.Queue()
         for incident in request.incidents:
             self.enqueue_incident(incident)
+        self._speed = request.speed
+        self._pace_wall = 0.0  # pacing reference: wall clock ...
+        self._pace_sim = 0.0  # ... and the simulation time it corresponds to
+        self._rejected_seen = 0
 
     # ---------------------------------------------------------------------------------- public
     def enqueue_incident(self, incident: IncidentSpec) -> None:
         """Add an incident; it takes effect at the first step at or after its start time.
 
-        Raises InvalidTargetError at once when the incident targets an unknown road.
+        Added to a running simulation, a start time that has already passed means "now": the
+        incident still lasts its whole duration. Raises InvalidTargetError at once when the
+        incident targets an unknown road.
         """
         self._incidents.validate(incident)
+        # the caller's idea of "now" may be old; expiry is counted from start_at_sec
+        next_step = int(self._now) + 1
+        if self._now > 0 and incident.start_at_sec < next_step:
+            incident = replace(incident, start_at_sec=next_step)
         self.incident_queue.put(incident)
 
     def enqueue_clear(self, incident_id: IncidentId) -> None:
         """Ask for an incident to end early."""
         self.incident_queue.put(ClearIncident(incident_id))
+
+    def set_speed(self, speed: RunSpeed) -> None:
+        """Change the pacing from now on (call between steps)."""
+        self._speed = speed
+        self.rebase_pace()
+
+    def rebase_pace(self) -> None:
+        """Pace from this moment: after a pause the run must not race to catch up."""
+        self._pace_wall, self._pace_sim = self._clock(), self._now
+
+    @property
+    def speed(self) -> RunSpeed:
+        """The pacing currently in force."""
+        return self._speed
+
+    def signal_states(self) -> dict[TlsId, tuple[str, str, float]]:
+        """Per junction: (phase name, stage "G" | "Y" | "R", seconds in this stage)."""
+        letters = {Stage.GREEN: "G", Stage.YELLOW: "Y", Stage.ALL_RED: "R"}
+        return {
+            tls: (
+                s.junction.phases[s.phase].name,
+                letters[s.stage],
+                max(0.0, self._now - s.stage_since),
+            )
+            for tls, s in self._signals.items()
+        }
 
     @property
     def controllers(self) -> list[SignalController]:
@@ -232,15 +272,15 @@ class SimulationRunner:
             req.scenario.random_seed, duration,
         )  # fmt: skip
         with SumoSession(self._simulator, cfg) as sim:
-            wall_start = self._clock()
             t = 0.0
+            self.rebase_pace()
             if self.coordination is not None:
                 for tls in self._signals:
                     self.coordination.record_green(tls, 0, t)
             try:
                 while t < duration:
                     report = sim.step()
-                    t = report.time_sec
+                    t = self._now = report.time_sec
                     self._update_incidents(sim, t, [c.vehicle_id for c in report.completed])
                     self._share_network_state(sim, t)
                     states: dict[TlsId, JunctionState] = {}
@@ -254,7 +294,7 @@ class SimulationRunner:
                     )
                     for listener in self._listeners:
                         listener.on_step(snapshot)
-                    self._pace(t, wall_start)
+                    self._pace(t)
             finally:
                 # SC: exception handling — try/finally: whatever ends the loop, the network is
                 # put back before SUMO is closed.
@@ -288,6 +328,10 @@ class SimulationRunner:
         self._notify_incidents(self._incidents.clear_expired(t, sim), "cleared", t)
         applied = self._incidents.apply_pending(self.incident_queue, sim, t)
         self._notify_incidents(applied, "applied", t)
+        for incident, reason in self._incidents.rejected[self._rejected_seen :]:
+            self._rejected_seen += 1
+            for listener in self._listeners:
+                listener.on_incident_rejected(incident, reason)
         self._incidents.maintain(t, sim, arrived)
 
     def _restore_incidents(self, sim: TrafficSimulator, t: float) -> None:
@@ -378,6 +422,7 @@ class SimulationRunner:
             return
         sim.set_phase(signal.junction.tls_id, signal.junction.phases[signal.phase].yellow_index)
         signal.stage, signal.stage_until = Stage.YELLOW, t + yellow
+        signal.stage_since = t
 
     def _enter_all_red(self, sim: TrafficSimulator, signal: _Signal, t: float) -> None:
         _, all_red = signal.clearance
@@ -386,12 +431,12 @@ class SimulationRunner:
             return
         sim.set_phase(signal.junction.tls_id, signal.junction.phases[signal.phase].all_red_index)
         signal.stage, signal.stage_until = Stage.ALL_RED, t + all_red
-        signal.all_red_since = t
+        signal.all_red_since = signal.stage_since = t
 
     def _enter_green(self, sim: TrafficSimulator, signal: _Signal, t: float) -> None:
         signal.phase = signal.target
         sim.set_phase(signal.junction.tls_id, signal.junction.phases[signal.phase].green_index)
-        signal.stage = Stage.GREEN
+        signal.stage, signal.stage_since = Stage.GREEN, t
         signal.next_decision = t + self.decision_interval_sec
         if self.coordination is not None:
             self.coordination.record_green(signal.junction.tls_id, signal.phase, t)
@@ -410,10 +455,10 @@ class SimulationRunner:
         for listener in self._listeners:
             listener.on_decision(entry)
 
-    def _pace(self, t: float, wall_start: float) -> None:
-        factor = self.request.speed.factor
+    def _pace(self, t: float) -> None:
+        factor = self._speed.factor
         if factor is None:
             return
-        delay = wall_start + t / factor - self._clock()
+        delay = self._pace_wall + (t - self._pace_sim) / factor - self._clock()
         if delay > 0:
             self._sleep(delay)

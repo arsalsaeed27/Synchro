@@ -16,6 +16,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, TextIO
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from synchro.config import NETWORK_BUILD_SCRIPT, Settings, get_settings
 from synchro.domain.enums import ControlMode, DemandType, RunSpeed
 from synchro.domain.incidents import (
@@ -26,12 +28,16 @@ from synchro.domain.incidents import (
     RoadBlockage,
     SpeedRestriction,
 )
+from synchro.domain.network_spec import load_network
 from synchro.domain.value_objects import ComparisonResult, RunSummary, ScenarioSpec
 from synchro.errors import DomainValidationError, SimulationError, SynchroError
 from synchro.ids import EdgeId, IncidentId, RunId
 from synchro.logging_context import LOG_FORMAT, RunIdFilter
+from synchro.repositories.database import Database
 from synchro.runtime.comparison import ComparisonRecord, compare_scenario, run_once
+from synchro.services.seed_service import SeedService
 from synchro.sim.demand_generator import DemandGenerator
+from synchro.sim.geometry import cached_geometry
 
 log = logging.getLogger("synchro.cli")
 
@@ -71,6 +77,25 @@ def _out(text: str) -> None:
 
 
 # ------------------------------------------------------------------------------------ commands
+def seed_database(settings: Settings) -> None:
+    """Create whatever the database is missing (run ``alembic upgrade head`` first)."""
+    database = Database(settings.database_url)
+    try:
+        with database.session() as session:
+            report = SeedService(session, settings).run()
+    except SQLAlchemyError as e:
+        raise DomainValidationError(
+            "Database error while seeding. Is Postgres running and migrated "
+            f"(docker compose up -d db; alembic upgrade head)? {type(e).__name__}"
+        ) from e
+    finally:
+        database.dispose()
+    _out(
+        f"seeded: {report.users} users, {report.networks} networks, "
+        f"{report.scenarios} scenarios created (existing ones left unchanged)"
+    )
+
+
 def build_networks(settings: Settings, only: str | None) -> None:
     """Run the reproducible network builders in sumo/build/."""
     cmd = [
@@ -84,6 +109,9 @@ def build_networks(settings: Settings, only: str | None) -> None:
     result = subprocess.run(cmd, check=False)
     if result.returncode != 0:
         raise SimulationError(f"network build failed (exit code {result.returncode})")
+    for name in [only] if only else NETWORKS:
+        network = load_network(settings.networks_dir, name)
+        cached_geometry(network.folder, network.net_file, network)  # geometry.json for the API
     _out(f"networks built in {settings.networks_dir}")
 
 
@@ -239,6 +267,8 @@ def _parser() -> argparse.ArgumentParser:
     b = sub.add_parser("build-networks", help="build every SUMO network from source")
     b.add_argument("--only", choices=NETWORKS)
 
+    sub.add_parser("seed", help="create demo users, networks and preset scenarios in the database")
+
     for name in ("run", "compare"):
         c = sub.add_parser(name, help=f"{name} a scenario")
         # compare --all picks networks, scenarios and the seed itself (checked in main)
@@ -311,6 +341,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         incidents = [parse_incident(x, n) for n, x in enumerate(getattr(args, "incident", []), 1)]
         if args.command == "build-networks":
             build_networks(settings, args.only)
+        elif args.command == "seed":
+            seed_database(settings)
         elif args.command == "run":
             scenario = _scenario(
                 args.network, args.scenario, args.seed, args.duration, not args.no_coordination
