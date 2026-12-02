@@ -39,3 +39,27 @@
 - **Root cause:** on Windows, piped/redirected stdio uses the ANSI code page; `→` cannot be encoded (logging fell back to an escape) and `–` was written as a cp1252 byte.
 - **Fix:** `synchro/cli.py` `use_utf8` reconfigures stdout and stderr to UTF-8 in `configure_logging`.
 - **Regression test:** `tests/unit/test_cli.py::test_use_utf8_fixes_cp1252_streams`
+
+## BUG-006 — Adding two vehicles in one step killed the whole simulation
+- **Date / milestone:** 2026-12-02 · M2 (found while adding the missing M1 tests for `add_vehicles`)
+- **Symptom:** the second `add_vehicles` call in the same step ended with `Error: ... The vehicle 'through.added.0.0' to add already exists.` followed by `Connection closed by SUMO` — not just a refused insert, the run was gone.
+- **How we traced it:** new sumo-marked test calling `add_vehicles` twice before `step()`; the error names the repeated id.
+- **Root cause:** `SumoTraciAdapter.add_vehicles` built ids from route, simulation second and loop index, which repeats across calls in one second. SUMO treats a duplicate id from TraCI as fatal. A demand surge (M2) adds vehicles exactly this way.
+- **Fix:** ids come from a per-adapter `itertools.count`.
+- **Regression test:** `tests/integration/test_sumo_network_changes.py::test_add_vehicles_twice_in_the_same_step`
+
+## BUG-007 — Blocking a road killed the whole simulation
+- **Date / milestone:** 2026-12-02 · M2 (found while building a spillback experiment: close every lane of one edge mid-run)
+- **Symptom:** a few steps after closing all lanes of `eb_p3_j3`, the run ended with `TraciConnectionError`; the adapter's one reconnect also failed.
+- **How we traced it:** the TraCI error only said the connection closed; SUMO's own log (`--log`) held the cause: `Error: Vehicle 'veh00518' has no valid route. No connection between edge 'eb_u_p3' and edge 'eb_p3_j3'. Quitting (on error).`
+- **Root cause:** SUMO checks a vehicle's route when it is inserted; a route through a fully closed edge is an error, and route errors are fatal by default. Closing a single lane never showed it. The ROAD_BLOCKAGE incident does exactly this.
+- **Fix:** the adapter starts SUMO with `--ignore-route-errors true` (vehicles queue before the closure) and offers `reroute_around(edge)` for vehicles that have an alternative.
+- **Regression test:** `tests/integration/test_sumo_network_changes.py::test_closing_every_lane_does_not_kill_the_run`
+
+## BUG-008 — Pedestrians got 5 s instead of 8 s when an ambulance arrived during WALK's clearance
+- **Date / milestone:** 2026-12-02 · M2 (found re-reading `_watch_emergency` before closing the milestone)
+- **Symptom:** if the WALK phase was already in its yellow, heading to the very phase the ambulance needed, the emergency green came after the normal 3 + 2 s, not the 8 s pedestrian clearance that pre-emption guarantees.
+- **How we traced it:** suspected from the condition in code, then confirmed with a new test that failed with `assert (30.0 - 25.0) >= 8`. The earlier pedestrian-clearance tests all raised the ambulance while WALK was still green, which takes the other code path.
+- **Root cause:** `_watch_emergency` returned early when the transition's target already equalled the ambulance's phase, and so never applied the longer emergency clearance.
+- **Fix:** return early only if the target matches **and** the running clearance is at least the emergency one; otherwise lengthen the all-red.
+- **Regression test:** `tests/unit/test_preemption.py::test_walk_already_clearing_towards_the_ambulance_still_gets_8_s`

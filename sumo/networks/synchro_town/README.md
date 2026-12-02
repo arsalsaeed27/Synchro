@@ -13,6 +13,8 @@ A 1.4 km synthetic corridor (main road W–E) with three signalised junctions J1
 - unsignalised median U-turn slot at node `U` (x=600, eastbound → westbound)
 - school zone: School Road south of J2 at 30 km/h with sidewalks and a pedestrian crossing at J2 that has its own WALK phase
 - two wagon stops (`busStop`) on the kerb lane: `ws_eb` (eastbound, between J1 and J2), `ws_wb` (westbound, between U and J2)
+- 45 m right-turn pockets on the side approaches Bazaar St, Canal St, Masjid Road and Mall Road; 100 m westbound pocket at J2 (M2 tuning)
+- side-road demand is the preset rate x 0.75 (M2 tuning)
 
 ## Signals
 - `J1` Bazaar Chowk: E–W (40 s), N–S (40 s); each + yellow 3 s + all-red 2 s

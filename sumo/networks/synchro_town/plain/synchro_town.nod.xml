@@ -11,8 +11,12 @@
     <node id="SBe" x="300" y="1" type="priority" />
     <node id="P2e" x="350" y="1" type="priority" />
     <node id="P3e" x="750" y="1" type="priority" />
-    <node id="P2w" x="450" y="-1" type="priority" />
+    <node id="P2w" x="500" y="-1" type="priority" />
     <node id="P1w" x="50" y="-1" type="priority" />
+    <node id="Q1n" x="0" y="45" type="priority" />
+    <node id="Q1s" x="0" y="-45" type="priority" />
+    <node id="Q2n" x="400" y="45" type="priority" />
+    <node id="Q3s" x="800" y="-45" type="priority" />
     <node id="J1N" x="0" y="300" type="priority" />
     <node id="J1S" x="0" y="-300" type="priority" />
     <node id="J4" x="400" y="300" type="traffic_light" />

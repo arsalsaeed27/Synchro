@@ -23,6 +23,9 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
+
+from links import EdgeInfo, signal_links, successors_and_predecessors, upstream_edges
 
 DEFAULT_SPEED = 13.89  # 50 km/h
 SCHOOL_SPEED = 8.33  # 30 km/h
@@ -137,6 +140,7 @@ class NetworkDesign:
     crossings: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (node, edges crossed)
     bus_stops: tuple[BusStop, ...] = ()
     school_walk: tuple[str, str] | None = None  # (edge, edge) pedestrians walk between
+    side_demand_scale: float = 1.0  # multiplies the preset's side-road rate for this network
     readme: str = ""
     features: tuple[str, ...] = field(default_factory=tuple)
 
@@ -262,6 +266,7 @@ class NetLane:
     index: int
     length: float
     passenger: bool
+    speed: float = DEFAULT_SPEED
 
 
 @dataclass(frozen=True)
@@ -328,6 +333,7 @@ def parse_net(path: Path) -> ParsedNet:
                 int(ln.attrib["index"]),
                 float(ln.attrib["length"]),
                 passenger,
+                float(ln.attrib["speed"]),
             )
             lanes[lane.id] = lane
             edge_lanes.setdefault(eid, []).append(lane)
@@ -367,8 +373,10 @@ def approach_edges(net: ParsedNet, tls_id: str) -> dict[str, str]:
 
 
 # ------------------------------------------------------------------------------ signal program
-def signal_program(net: ParsedNet, signal: Signal) -> tuple[ET.Element, list[dict[str, object]]]:
-    """Build our tlLogic for one signal and the phase metadata (SUMO phase indices)."""
+def signal_program(
+    net: ParsedNet, signal: Signal
+) -> tuple[ET.Element, list[dict[str, object]], list[str]]:
+    """Build our tlLogic, the phase metadata and the approach behind each signal link index."""
     links: dict[int, str] = {}  # link index -> approach id ("P" for the crossing)
     rights: set[int] = set()
     targets: dict[int, str] = {}  # vehicle link index -> target lane id
@@ -426,7 +434,7 @@ def signal_program(net: ParsedNet, signal: Signal) -> tuple[ET.Element, list[dic
             }
         )
         index += 3
-    return logic, phases_meta
+    return logic, phases_meta, [links[i] for i in range(size)]
 
 
 def _green_state(
@@ -556,12 +564,14 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
 
     tll_root = ET.Element("tlLogics")
     signals_meta: dict[str, list[dict[str, object]]] = {}
+    link_order: dict[str, list[str]] = {}
     for signal in design.signals:
         if net1.junctions.get(signal.tls_id, ("",))[0] != "traffic_light":
             raise ValueError(f"{signal.tls_id} is not a traffic_light node")
-        logic, phases = signal_program(net1, signal)
+        logic, phases, order = signal_program(net1, signal)
         tll_root.append(logic)
         signals_meta[signal.tls_id] = phases
+        link_order[signal.tls_id] = order
     tll = plain_dir / f"{design.name}.tll.xml"
     _write_xml(tll_root, tll)
 
@@ -579,6 +589,27 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
         raise RuntimeError("link indices changed between netconvert passes")
     _strip_header(net_file)
 
+    # signal-to-signal links
+    edge_info = {
+        eid: EdgeInfo(
+            src,
+            dst,
+            max(ln.length for ln in net.edge_lanes[eid] if ln.passenger),
+            max(ln.speed for ln in net.edge_lanes[eid] if ln.passenger),
+            sum(1 for ln in net.edge_lanes[eid] if ln.passenger),
+        )
+        for eid, (src, dst) in net.edge_nodes.items()
+        if any(ln.passenger for ln in net.edge_lanes[eid])
+    }
+    succ, pred = successors_and_predecessors(((c.src, c.dst) for c in net.connections), edge_info)
+    approach_map = {
+        (signal.tls_id, side): edge_id
+        for signal in design.signals
+        for side, edge_id in approach_edges(net, signal.tls_id).items()
+    }
+    signal_ids = {s.tls_id for s in design.signals}
+    links_meta = signal_links(edge_info, succ, pred, approach_map)
+
     # detectors + junction metadata
     det_root = ET.Element("additional")
     junctions_meta: list[dict[str, object]] = []
@@ -588,7 +619,15 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
             elements, e2, e1 = approach_detectors(net, signal.tls_id, side, edge_id)
             det_root.extend(elements)
             approaches_meta.append(
-                {"id": side, "kind": "vehicle", "edge": edge_id, "e2": e2, "e1": e1}
+                {
+                    "id": side,
+                    "kind": "vehicle",
+                    "edge": edge_id,
+                    "e2": e2,
+                    "e1": e1,
+                    "upstream_edges": upstream_edges(edge_id, edge_info, pred, signal_ids),
+                    **_fed_links(net, signal.tls_id, edge_id, links_meta),
+                }
             )
         crossings = [c for c, node in net.crossings.items() if node == signal.tls_id]
         if crossings:
@@ -606,6 +645,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
                 "name": signal.name,
                 "phases": signals_meta[signal.tls_id],
                 "approaches": approaches_meta,
+                "signal_links": link_order[signal.tls_id],
             }
         )
     detectors = out_dir / "detectors.add.xml"
@@ -638,6 +678,8 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
         "additional_files": additional,
         "vtypes_file": "../common/vtypes.add.xml",
         "junctions": junctions_meta,
+        "links": links_meta,
+        "edges": sorted(edge_info),
         "demand": {
             "origins": [
                 {"edge": o.edge, "role": o.role, "node": net.edge_nodes[o.edge][0]}
@@ -652,6 +694,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
                 for s in design.bus_stops
             ],
             "school_walk": _school_walk(net, design.school_walk),
+            "side_scale": design.side_demand_scale,
         },
     }
     (out_dir / "network.json").write_text(
@@ -662,6 +705,21 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     if "Warning" in netconvert_log:
         raise RuntimeError(f"netconvert warnings for {design.name}:\n{netconvert_log}")
     return out_dir
+
+
+def _fed_links(
+    net: ParsedNet, tls_id: str, approach_edge: str, links: list[dict[str, Any]]
+) -> dict[str, list[str]]:
+    """Links an approach feeds: ``through_links`` by straight movements, ``turn_links`` by turns."""
+    fed: dict[str, set[str]] = {"through_links": set(), "turn_links": set()}
+    for c in net.connections:
+        if c.src != approach_edge or c.tl != tls_id:
+            continue
+        key = "through_links" if c.direction == "s" else "turn_links"
+        fed[key].update(
+            link["id"] for link in links if link["from"] == tls_id and c.dst in link["entry_edges"]
+        )
+    return {k: sorted(v) for k, v in fed.items()}
 
 
 def _school_walk(net: ParsedNet, walk: tuple[str, str] | None) -> dict[str, object] | None:

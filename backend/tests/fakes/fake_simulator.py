@@ -8,20 +8,29 @@ also replace the model with a script: ``queue_script(tls_id, t) -> {approach: qu
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from synchro.domain.network_spec import (
     ApproachSpec,
+    DemandRole,
     JunctionSpec,
     NetworkSpec,
     PhaseSpec,
 )
-from synchro.domain.value_objects import CompletedTrip, JunctionState
+from synchro.domain.value_objects import (
+    CompletedTrip,
+    JunctionState,
+    LaneState,
+    NetworkState,
+    SignalAhead,
+)
 from synchro.ids import EdgeId, LaneId, TlsId, VehicleId
 from synchro.sim.traffic_simulator import SimulationConfig, StepReport, VehicleFrame
 
 QueueScript = Callable[[TlsId, float], Mapping[str, int]]
+OPEN_LANE = LaneState(("pedestrian",), 13.89)
 
 
 @dataclass
@@ -41,12 +50,24 @@ class FakeSimulator:
     saturation_per_sec: float = 0.5
     queue_script: QueueScript | None = None
     fail_on_step: int | None = None  # raise RuntimeError at this step (tests SumoSession cleanup)
+    # pedestrians: arrival times (s) per junction; they all cross as soon as WALK is green
+    ped_arrivals: Mapping[TlsId, Sequence[float]] = field(default_factory=dict)
+    ped_waits_served: list[float] = field(default_factory=list)
+    _peds_waiting: dict[TlsId, list[float]] = field(default_factory=dict)
+    _peds_pending: dict[TlsId, list[float]] = field(default_factory=dict)
 
+    network_script: Callable[[float], NetworkState] | None = None
+    signal_script: Callable[[VehicleId, float], SignalAhead | None] | None = None
     started: bool = False
     closed: bool = False
     now: float = 0.0
     set_phase_calls: list[tuple[float, TlsId, int]] = field(default_factory=list)
     closed_lanes: list[LaneId] = field(default_factory=list)
+    lanes_per_edge: int = 2
+    lanes: dict[LaneId, LaneState] = field(default_factory=dict)
+    routes: dict[str, tuple[EdgeId, ...]] = field(default_factory=dict)
+    rerouted_around: list[EdgeId] = field(default_factory=list)
+    added: list[tuple[float, str, str]] = field(default_factory=list)  # (time, route, vtype)
     _junctions: dict[TlsId, JunctionSpec] = field(default_factory=dict)
     _state: dict[TlsId, dict[str, _Approach]] = field(default_factory=dict)
     _sumo_phase: dict[TlsId, int] = field(default_factory=dict)
@@ -60,6 +81,8 @@ class FakeSimulator:
         for j in cfg.network.junctions:
             rates = self.rates.get(j.tls_id, {})
             self._state[j.tls_id] = {a.id: _Approach(rates.get(a.id, 0.0)) for a in j.approaches}
+            self._peds_waiting[j.tls_id] = []
+            self._peds_pending[j.tls_id] = sorted(self.ped_arrivals.get(j.tls_id, ()))
             self.set_phase(j.tls_id, j.phases[0].green_index)
 
     def step(self) -> StepReport:
@@ -89,7 +112,26 @@ class FakeSimulator:
                                 waiting_sec=a.queue,
                             )
                         )
+        for tls, pending in self._peds_pending.items():
+            while pending and pending[0] <= self.now:
+                self._peds_waiting[tls].append(pending.pop(0))
+            self._cross_if_walking(tls)
         return StepReport(self.now, tuple(completed), departed=0, running=0)
+
+    def _walk_is_green(self, tls_id: TlsId) -> bool:
+        junction = self._junctions[tls_id]
+        walk = junction.walk_phase
+        return walk is not None and self._sumo_phase[tls_id] == junction.phases[walk].green_index
+
+    def _cross_if_walking(self, tls_id: TlsId) -> None:
+        if tls_id in self._peds_waiting and self._walk_is_green(tls_id):
+            self.ped_waits_served += [self.now - a for a in self._peds_waiting[tls_id]]
+            self._peds_waiting[tls_id] = []
+
+    def longest_ped_wait(self) -> float:
+        """Longest wait of any pedestrian, served or still waiting."""
+        waiting = [self.now - a for peds in self._peds_waiting.values() for a in peds]
+        return max([*self.ped_waits_served, *waiting], default=0.0)
 
     def read_junction_state(self, tls_id: TlsId) -> JunctionState:
         approaches = self._state[tls_id]
@@ -101,15 +143,28 @@ class FakeSimulator:
         for aid, a in approaches.items():
             arrivals[aid] = int(a.arrived_since_read)
             a.arrived_since_read -= arrivals[aid]
+        waits = {aid: float(q) * 2.0 for aid, q in queues.items()}
+        peds = self._peds_waiting.get(tls_id, [])
+        walk_wait = max((self.now - a for a in peds), default=0.0)
+        if tls_id in self.ped_arrivals:
+            queues["P"] = len(peds)
+            waits["P"] = walk_wait
         return JunctionState(
             tls_id=tls_id,
             queues=queues,
-            waits={aid: float(q) * 2.0 for aid, q in queues.items()},
+            waits=waits,
             arrivals=arrivals,
             current_phase=self._phase[tls_id],
             elapsed_green_sec=self.now - self._green_since[tls_id],
             phase_count=self._junctions[tls_id].phase_count,
+            walk_phase=self._junctions[tls_id].walk_phase,
+            walk_wait_sec=walk_wait,
         )
+
+    def read_network_state(self) -> NetworkState:
+        if self.network_script is not None:
+            return self.network_script(self.now)
+        return NetworkState(time_sec=self.now)
 
     def set_phase(self, tls_id: TlsId, index: int) -> None:
         junction = self._junctions[tls_id]
@@ -119,15 +174,57 @@ class FakeSimulator:
         self._phase[tls_id] = logical
         if index == junction.phases[logical].green_index:
             self._green_since[tls_id] = self.now
+            self._cross_if_walking(tls_id)
 
     def close_lane(self, lane_id: LaneId) -> None:
         self.closed_lanes.append(lane_id)
+        # like SUMO, a closed lane forbids every class, "passenger" and "pedestrian" included
+        self.set_lane_disallowed(lane_id, ("all", "passenger", "pedestrian"))
 
     def set_edge_speed(self, edge_id: EdgeId, v: float) -> None:
-        del edge_id, v
+        for lane in self.edge_lanes(edge_id):
+            self.set_lane_speed(lane, v)
 
-    def add_vehicles(self, route_id: str, n: int, vtype: str) -> None:
-        del route_id, n, vtype
+    def edge_lanes(self, edge_id: EdgeId) -> tuple[LaneId, ...]:
+        return tuple(LaneId(f"{edge_id}_{i}") for i in range(self.lanes_per_edge))
+
+    def lane_state(self, lane_id: LaneId) -> LaneState:
+        return self.lanes.get(lane_id, OPEN_LANE)
+
+    def set_lane_disallowed(self, lane_id: LaneId, classes: Sequence[str]) -> None:
+        self.lanes[lane_id] = LaneState(tuple(classes), self.lane_state(lane_id).max_speed)
+
+    def set_lane_speed(self, lane_id: LaneId, v: float) -> None:
+        self.lanes[lane_id] = LaneState(self.lane_state(lane_id).disallowed, v)
+
+    def reroute_around(self, edge_id: EdgeId) -> int:
+        self.rerouted_around.append(edge_id)
+        return 0
+
+    def find_route(self, from_edge: EdgeId, to_edge: EdgeId) -> tuple[EdgeId, ...]:
+        # like SUMO: you cannot drive INTO a network entrance, nor onwards from an exit
+        if from_edge == to_edge:
+            return (from_edge,)
+        if to_edge.endswith("_in") or from_edge.endswith("_out"):
+            return ()
+        return (from_edge, to_edge)
+
+    def add_route(self, route_id: str, edges: Sequence[EdgeId]) -> None:
+        if route_id in self.routes:
+            raise ValueError(f"route {route_id} already exists")
+        self.routes[route_id] = tuple(edges)
+
+    def add_vehicles(self, route_id: str, n: int, vtype: str) -> tuple[VehicleId, ...]:
+        if route_id not in self.routes:
+            raise ValueError(f"unknown route {route_id}")
+        ids = tuple(VehicleId(f"{route_id}.added.{len(self.added) + k}") for k in range(n))
+        self.added += [(self.now, route_id, vtype)] * n
+        return ids
+
+    def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
+        if self.signal_script is None:
+            return None
+        return self.signal_script(vehicle_id, self.now)
 
     def vehicle_frames(self) -> tuple[VehicleFrame, ...]:
         return ()
@@ -161,19 +258,42 @@ def make_junction(
         for k, (name, approaches, green) in enumerate(phases)
     )
     ids = sorted({a for _, approaches, _ in phases for a in approaches})
+    # one signal link per arm, in the same order, so link_index -> arm is easy to script
     return JunctionSpec(
         TlsId(tls_id),
         f"Junction {tls_id}",
         specs,
         tuple(ApproachSpec(a, "pedestrian" if a == "P" else "vehicle") for a in ids),
+        signal_links=tuple(ids),
     )
 
 
 def make_network(*junctions: JunctionSpec) -> NetworkSpec:
-    """A NetworkSpec around fake junctions (paths are never opened by the fake)."""
+    """A NetworkSpec around fake junctions (paths are never opened by the fake).
+
+    Every vehicle approach "X" of a junction is fed by road edge "x_in"; "x_out" leaves it. The
+    western and eastern arms are the main road.
+    """
     from pathlib import Path
 
     folder = Path("fake")
+    junctions = tuple(
+        dataclasses.replace(
+            j,
+            approaches=tuple(
+                (
+                    dataclasses.replace(a, upstream_edges=(EdgeId(f"{a.id.lower()}_in"),))
+                    if a.kind == "vehicle" and not a.upstream_edges
+                    else a
+                )
+                for a in j.approaches
+            ),
+        )
+        for j in (junctions or (make_junction(),))
+    )
+    arms = ("e", "n", "s", "w")
+    role = {"w": "main_eb", "e": "main_wb", "n": "side", "s": "side"}
+    sink_role = {"w": "main_w", "e": "main_e", "n": "side", "s": "side"}
     return NetworkSpec(
         name="fake",
         title="fake network",
@@ -182,9 +302,10 @@ def make_network(*junctions: JunctionSpec) -> NetworkSpec:
         sumocfg=folder / "fake.sumocfg",
         vtypes_file=folder / "vtypes.add.xml",
         additional_files=(),
-        junctions=junctions or (make_junction(),),
-        origins=(),
-        sinks=(),
+        junctions=junctions,
+        origins=tuple(DemandRole(EdgeId(f"{a}_in"), role[a], a.upper()) for a in arms),
+        sinks=tuple(DemandRole(EdgeId(f"{a}_out"), sink_role[a], a.upper()) for a in arms),
         wagon_stops=(),
         school_walk=None,
+        road_edges=frozenset(EdgeId(f"{a}_{d}") for a in arms for d in ("in", "out")),
     )

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tlLogics>
+    <tlLogic id="CC" type="static" programID="0" offset="0">
+        <phase duration="40" state="rrrGGGGgrrrGGGGg" name="E–W" />
+        <phase duration="3" state="rrryyyyyrrryyyyy" name="E–W yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="E–W all-red" />
+        <phase duration="40" state="GGgrrrrrGGgrrrrr" name="N–S" />
+        <phase duration="3" state="yyyrrrrryyyrrrrr" name="N–S yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="N–S all-red" />
+    </tlLogic>
+    <tlLogic id="CH" type="static" programID="0" offset="0">
+        <phase duration="40" state="rrrGGGGgrrrGGGGg" name="E–W" />
+        <phase duration="3" state="rrryyyyyrrryyyyy" name="E–W yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="E–W all-red" />
+        <phase duration="40" state="GGgrrrrrGGgrrrrr" name="N–S" />
+        <phase duration="3" state="yyyrrrrryyyrrrrr" name="N–S yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="N–S all-red" />
+    </tlLogic>
+    <tlLogic id="SR" type="static" programID="0" offset="0">
+        <phase duration="40" state="rrrGGGGgrrrGGGGg" name="E–W" />
+        <phase duration="3" state="rrryyyyyrrryyyyy" name="E–W yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="E–W all-red" />
+        <phase duration="40" state="GGgrrrrrGGgrrrrr" name="N–S" />
+        <phase duration="3" state="yyyrrrrryyyrrrrr" name="N–S yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="N–S all-red" />
+    </tlLogic>
+    <tlLogic id="RR" type="static" programID="0" offset="0">
+        <phase duration="40" state="rrrGGGGgrrrGGGGg" name="E–W" />
+        <phase duration="3" state="rrryyyyyrrryyyyy" name="E–W yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="E–W all-red" />
+        <phase duration="40" state="GGgrrrrrGGgrrrrr" name="N–S" />
+        <phase duration="3" state="yyyrrrrryyyrrrrr" name="N–S yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="N–S all-red" />
+    </tlLogic>
+</tlLogics>

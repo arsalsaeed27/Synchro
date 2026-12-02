@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
+from synchro.domain.incidents import IncidentEvent
 from synchro.domain.network_spec import PEDESTRIAN_APPROACH
 from synchro.domain.value_objects import MetricSnapshot, PhaseDecisionLog, RunSummary
 from synchro.ids import TlsId
@@ -32,6 +33,7 @@ class MetricsCollector(RunEventListener):
         self._throughput: dict[TlsId, int] = {}
         self._snapshots: list[MetricSnapshot] = []
         self._decisions: list[PhaseDecisionLog] = []
+        self._incidents: list[IncidentEvent] = []
         self.final: RunSummary | None = None
 
     @property
@@ -74,6 +76,19 @@ class MetricsCollector(RunEventListener):
     def on_decision(self, log: PhaseDecisionLog) -> None:
         """Keep the audit trail."""
         self._decisions.append(log)
+
+    @property
+    def incident_events(self) -> tuple[IncidentEvent, ...]:
+        """Every incident start and end, in order."""
+        return tuple(self._incidents)
+
+    def on_incident_started(self, event: IncidentEvent) -> None:
+        """Remember the start."""
+        self._incidents.append(event)
+
+    def on_incident_ended(self, event: IncidentEvent) -> None:
+        """Remember the end."""
+        self._incidents.append(event)
 
     def on_run_end(self, summary: RunSummary) -> None:
         """Remember the final summary."""

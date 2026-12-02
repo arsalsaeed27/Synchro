@@ -13,7 +13,9 @@ from traci.exceptions import FatalTraCIError, TraCIException
 
 import synchro.sim.sumo_traci_adapter as adapter_module
 from synchro.config import Settings
+from synchro.domain.value_objects import LaneState
 from synchro.errors import SumoStartError, TraciConnectionError
+from synchro.ids import EdgeId, LaneId
 from synchro.sim.sumo_traci_adapter import SumoSession, SumoTraciAdapter
 from synchro.sim.traffic_simulator import SimulationConfig
 from tests.fakes.fake_simulator import FakeSimulator, make_network
@@ -140,6 +142,40 @@ def test_calls_before_start_raise() -> None:
 def test_libsumo_flag_is_honest(fake_sumo_home: Settings) -> None:
     with pytest.raises(SumoStartError, match="libsumo"):
         SumoTraciAdapter(fake_sumo_home, use_libsumo=True).start(cfg())
+
+
+def test_network_change_calls_reach_traci(
+    monkeypatch: pytest.MonkeyPatch, fake_sumo_home: Settings
+) -> None:
+    fake = FakeTraci()
+    monkeypatch.setattr(adapter_module, "traci", fake)
+    adapter = SumoTraciAdapter(fake_sumo_home)
+    adapter.start(cfg())
+    conn = fake.conn
+
+    adapter.close_lane(LaneId("e_0"))
+    conn.lane.setDisallowed.assert_called_with("e_0", ["all"])
+    adapter.set_edge_speed(EdgeId("e"), 4.0)
+    conn.edge.setMaxSpeed.assert_called_with("e", 4.0)
+    adapter.set_lane_disallowed(LaneId("e_0"), ("pedestrian",))
+    conn.lane.setDisallowed.assert_called_with("e_0", ["pedestrian"])
+    adapter.set_lane_speed(LaneId("e_0"), 13.89)
+    conn.lane.setMaxSpeed.assert_called_with("e_0", 13.89)
+
+    adapter.add_route("r", (EdgeId("a"), EdgeId("b")))
+    conn.route.add.assert_called_with("r", ["a", "b"])
+    adapter.add_vehicles("r", 2, "car")
+    adapter.add_vehicles("r", 1, "bus")
+    ids = [c.args[0] for c in conn.vehicle.add.call_args_list]
+    assert len(ids) == len(set(ids)) == 3  # BUG-006: never repeat an id
+
+    conn.lane.getDisallowed.return_value = ("pedestrian",)
+    conn.lane.getMaxSpeed.return_value = 8.33
+    assert adapter.lane_state(LaneId("e_0")) == LaneState(("pedestrian",), 8.33)
+    conn.edge.getLaneNumber.return_value = 2
+    assert adapter.edge_lanes(EdgeId("e")) == ("e_0", "e_1")
+    conn.simulation.findRoute.return_value.edges = ("a", "m", "b")
+    assert adapter.find_route(EdgeId("a"), EdgeId("b")) == ("a", "m", "b")
 
 
 def test_sumo_session_closes_on_error() -> None:

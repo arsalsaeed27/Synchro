@@ -6,12 +6,19 @@ The runner and controllers depend only on this Protocol, never on TraCI, so they
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from synchro.domain.network_spec import NetworkSpec
-from synchro.domain.value_objects import CompletedTrip, JunctionState
+from synchro.domain.value_objects import (
+    CompletedTrip,
+    JunctionState,
+    LaneState,
+    NetworkState,
+    SignalAhead,
+)
 from synchro.ids import EdgeId, LaneId, TlsId, VehicleId
 
 
@@ -69,6 +76,10 @@ class TrafficSimulator(Protocol):
         """Current detector readings and signal status; arrivals count since the previous read."""
         ...
 
+    def read_network_state(self) -> NetworkState:
+        """Occupancy and approaching platoons of every signal-to-signal link."""
+        ...
+
     def set_phase(self, tls_id: TlsId, index: int) -> None:
         """Show SUMO program phase ``index`` and hold it until the next ``set_phase``."""
         ...
@@ -81,8 +92,40 @@ class TrafficSimulator(Protocol):
         """Change the speed limit of an edge in m/s (incidents)."""
         ...
 
-    def add_vehicles(self, route_id: str, n: int, vtype: str) -> None:
-        """Insert ``n`` vehicles of ``vtype`` on an existing route now (incidents)."""
+    def edge_lanes(self, edge_id: EdgeId) -> tuple[LaneId, ...]:
+        """Lane ids of an edge."""
+        ...
+
+    def lane_state(self, lane_id: LaneId) -> LaneState:
+        """Current permissions and speed limit of a lane."""
+        ...
+
+    def set_lane_disallowed(self, lane_id: LaneId, classes: Sequence[str]) -> None:
+        """Set exactly which vehicle classes may not use a lane (restores a closed lane)."""
+        ...
+
+    def set_lane_speed(self, lane_id: LaneId, v: float) -> None:
+        """Set one lane's speed limit in m/s (restores a speed restriction)."""
+        ...
+
+    def reroute_around(self, edge_id: EdgeId) -> int:
+        """Reroute vehicles heading for a blocked edge where an alternative exists."""
+        ...
+
+    def find_route(self, from_edge: EdgeId, to_edge: EdgeId) -> tuple[EdgeId, ...]:
+        """Edges of a route between two edges, empty if there is none."""
+        ...
+
+    def add_route(self, route_id: str, edges: Sequence[EdgeId]) -> None:
+        """Define a named route that ``add_vehicles`` can use."""
+        ...
+
+    def add_vehicles(self, route_id: str, n: int, vtype: str) -> tuple[VehicleId, ...]:
+        """Insert ``n`` vehicles of ``vtype`` on an existing route now; return their ids."""
+        ...
+
+    def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
+        """The next signal on the vehicle's route; None if it is not driving or has none left."""
         ...
 
     def vehicle_frames(self) -> tuple[VehicleFrame, ...]:

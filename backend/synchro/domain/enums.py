@@ -45,6 +45,7 @@ class IncidentType(StrEnum):
     ROAD_BLOCKAGE = "ROAD_BLOCKAGE"
     DEMAND_SURGE = "DEMAND_SURGE"
     EMERGENCY_VEHICLE = "EMERGENCY_VEHICLE"
+    SPEED_RESTRICTION = "SPEED_RESTRICTION"  # added in M2 (docs/design-changes.md)
 
 
 class DetectorType(StrEnum):

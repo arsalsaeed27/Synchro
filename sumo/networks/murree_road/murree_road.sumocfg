@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <input>
+        <net-file value="murree_road.net.xml" />
+        <additional-files value="../common/vtypes.add.xml,detectors.add.xml,stops.add.xml" />
+    </input>
+    <time>
+        <step-length value="1" />
+    </time>
+    <processing>
+        <time-to-teleport value="300" />
+        <waiting-time-memory value="10000" />
+    </processing>
+    <report>
+        <no-step-log value="true" />
+    </report>
+</configuration>

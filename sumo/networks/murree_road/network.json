@@ -1,0 +1,885 @@
+{
+  "name": "murree_road",
+  "title": "synthetic corridor modelled on Murree Road, Rawalpindi",
+  "net_file": "murree_road.net.xml",
+  "sumocfg": "murree_road.sumocfg",
+  "additional_files": [
+    "detectors.add.xml",
+    "stops.add.xml"
+  ],
+  "vtypes_file": "../common/vtypes.add.xml",
+  "junctions": [
+    {
+      "tls_id": "CC",
+      "name": "Committee Chowk",
+      "phases": [
+        {
+          "name": "E–W",
+          "green": 0,
+          "yellow": 1,
+          "all_red": 2,
+          "approaches": [
+            "E",
+            "W"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "N–S",
+          "green": 3,
+          "yellow": 4,
+          "all_red": 5,
+          "approaches": [
+            "N",
+            "S"
+          ],
+          "fixed_green_sec": 40
+        }
+      ],
+      "approaches": [
+        {
+          "id": "E",
+          "kind": "vehicle",
+          "edge": "wb3_p",
+          "e2": [
+            "e2_CC_E_wb3_p_0",
+            "e2_CC_E_wb3_p_1",
+            "e2_CC_E_wb3_p_2",
+            "e2_CC_E_wb3_p_3",
+            "e2_CC_E_wb3_0",
+            "e2_CC_E_wb3_1",
+            "e2_CC_E_wb3_2"
+          ],
+          "e1": [
+            "e1_CC_E_wb3_0",
+            "e1_CC_E_wb3_1",
+            "e1_CC_E_wb3_2"
+          ],
+          "upstream_edges": [
+            "wb3",
+            "wb3_p"
+          ],
+          "through_links": [],
+          "turn_links": []
+        },
+        {
+          "id": "N",
+          "kind": "vehicle",
+          "edge": "CC_n_in",
+          "e2": [
+            "e2_CC_N_CC_n_in_0",
+            "e2_CC_N_CC_n_in_1"
+          ],
+          "e1": [
+            "e1_CC_N_CC_n_in_0",
+            "e1_CC_N_CC_n_in_1"
+          ],
+          "upstream_edges": [
+            "CC_n_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "CC>CH:W"
+          ]
+        },
+        {
+          "id": "S",
+          "kind": "vehicle",
+          "edge": "CC_s_in",
+          "e2": [
+            "e2_CC_S_CC_s_in_0",
+            "e2_CC_S_CC_s_in_1"
+          ],
+          "e1": [
+            "e1_CC_S_CC_s_in_0",
+            "e1_CC_S_CC_s_in_1"
+          ],
+          "upstream_edges": [
+            "CC_s_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "CC>CH:W"
+          ]
+        },
+        {
+          "id": "W",
+          "kind": "vehicle",
+          "edge": "eb0_p",
+          "e2": [
+            "e2_CC_W_eb0_p_0",
+            "e2_CC_W_eb0_p_1",
+            "e2_CC_W_eb0_p_2",
+            "e2_CC_W_eb0_p_3",
+            "e2_CC_W_eb0_0",
+            "e2_CC_W_eb0_1",
+            "e2_CC_W_eb0_2"
+          ],
+          "e1": [
+            "e1_CC_W_eb0_0",
+            "e1_CC_W_eb0_1",
+            "e1_CC_W_eb0_2"
+          ],
+          "upstream_edges": [
+            "eb0",
+            "eb0_p"
+          ],
+          "through_links": [
+            "CC>CH:W"
+          ],
+          "turn_links": []
+        }
+      ],
+      "signal_links": [
+        "S",
+        "S",
+        "S",
+        "E",
+        "E",
+        "E",
+        "E",
+        "E",
+        "N",
+        "N",
+        "N",
+        "W",
+        "W",
+        "W",
+        "W",
+        "W"
+      ]
+    },
+    {
+      "tls_id": "CH",
+      "name": "Chandni Chowk",
+      "phases": [
+        {
+          "name": "E–W",
+          "green": 0,
+          "yellow": 1,
+          "all_red": 2,
+          "approaches": [
+            "E",
+            "W"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "N–S",
+          "green": 3,
+          "yellow": 4,
+          "all_red": 5,
+          "approaches": [
+            "N",
+            "S"
+          ],
+          "fixed_green_sec": 40
+        }
+      ],
+      "approaches": [
+        {
+          "id": "E",
+          "kind": "vehicle",
+          "edge": "wb2_p",
+          "e2": [
+            "e2_CH_E_wb2_p_0",
+            "e2_CH_E_wb2_p_1",
+            "e2_CH_E_wb2_p_2",
+            "e2_CH_E_wb2_p_3",
+            "e2_CH_E_wb2_0",
+            "e2_CH_E_wb2_1",
+            "e2_CH_E_wb2_2"
+          ],
+          "e1": [
+            "e1_CH_E_wb2_0",
+            "e1_CH_E_wb2_1",
+            "e1_CH_E_wb2_2"
+          ],
+          "upstream_edges": [
+            "wb2",
+            "wb2_p"
+          ],
+          "through_links": [
+            "CH>CC:E"
+          ],
+          "turn_links": []
+        },
+        {
+          "id": "N",
+          "kind": "vehicle",
+          "edge": "CH_n_in",
+          "e2": [
+            "e2_CH_N_CH_n_in_0",
+            "e2_CH_N_CH_n_in_1"
+          ],
+          "e1": [
+            "e1_CH_N_CH_n_in_0",
+            "e1_CH_N_CH_n_in_1"
+          ],
+          "upstream_edges": [
+            "CH_n_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "CH>CC:E",
+            "CH>SR:W"
+          ]
+        },
+        {
+          "id": "S",
+          "kind": "vehicle",
+          "edge": "CH_s_in",
+          "e2": [
+            "e2_CH_S_CH_s_in_0",
+            "e2_CH_S_CH_s_in_1"
+          ],
+          "e1": [
+            "e1_CH_S_CH_s_in_0",
+            "e1_CH_S_CH_s_in_1"
+          ],
+          "upstream_edges": [
+            "CH_s_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "CH>CC:E",
+            "CH>SR:W"
+          ]
+        },
+        {
+          "id": "W",
+          "kind": "vehicle",
+          "edge": "eb1_p",
+          "e2": [
+            "e2_CH_W_eb1_p_0",
+            "e2_CH_W_eb1_p_1",
+            "e2_CH_W_eb1_p_2",
+            "e2_CH_W_eb1_p_3",
+            "e2_CH_W_eb1_0",
+            "e2_CH_W_eb1_1",
+            "e2_CH_W_eb1_2"
+          ],
+          "e1": [
+            "e1_CH_W_eb1_0",
+            "e1_CH_W_eb1_1",
+            "e1_CH_W_eb1_2"
+          ],
+          "upstream_edges": [
+            "eb1",
+            "eb1_p"
+          ],
+          "through_links": [
+            "CH>SR:W"
+          ],
+          "turn_links": []
+        }
+      ],
+      "signal_links": [
+        "S",
+        "S",
+        "S",
+        "E",
+        "E",
+        "E",
+        "E",
+        "E",
+        "N",
+        "N",
+        "N",
+        "W",
+        "W",
+        "W",
+        "W",
+        "W"
+      ]
+    },
+    {
+      "tls_id": "SR",
+      "name": "Sixth Road Chowk",
+      "phases": [
+        {
+          "name": "E–W",
+          "green": 0,
+          "yellow": 1,
+          "all_red": 2,
+          "approaches": [
+            "E",
+            "W"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "N–S",
+          "green": 3,
+          "yellow": 4,
+          "all_red": 5,
+          "approaches": [
+            "N",
+            "S"
+          ],
+          "fixed_green_sec": 40
+        }
+      ],
+      "approaches": [
+        {
+          "id": "E",
+          "kind": "vehicle",
+          "edge": "wb1_p",
+          "e2": [
+            "e2_SR_E_wb1_p_0",
+            "e2_SR_E_wb1_p_1",
+            "e2_SR_E_wb1_p_2",
+            "e2_SR_E_wb1_p_3",
+            "e2_SR_E_wb1_0",
+            "e2_SR_E_wb1_1",
+            "e2_SR_E_wb1_2"
+          ],
+          "e1": [
+            "e1_SR_E_wb1_0",
+            "e1_SR_E_wb1_1",
+            "e1_SR_E_wb1_2"
+          ],
+          "upstream_edges": [
+            "wb1",
+            "wb1_p"
+          ],
+          "through_links": [
+            "SR>CH:E"
+          ],
+          "turn_links": []
+        },
+        {
+          "id": "N",
+          "kind": "vehicle",
+          "edge": "SR_n_in",
+          "e2": [
+            "e2_SR_N_SR_n_in_0",
+            "e2_SR_N_SR_n_in_1"
+          ],
+          "e1": [
+            "e1_SR_N_SR_n_in_0",
+            "e1_SR_N_SR_n_in_1"
+          ],
+          "upstream_edges": [
+            "SR_n_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "SR>CH:E",
+            "SR>RR:W"
+          ]
+        },
+        {
+          "id": "S",
+          "kind": "vehicle",
+          "edge": "SR_s_in",
+          "e2": [
+            "e2_SR_S_SR_s_in_0",
+            "e2_SR_S_SR_s_in_1"
+          ],
+          "e1": [
+            "e1_SR_S_SR_s_in_0",
+            "e1_SR_S_SR_s_in_1"
+          ],
+          "upstream_edges": [
+            "SR_s_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "SR>CH:E",
+            "SR>RR:W"
+          ]
+        },
+        {
+          "id": "W",
+          "kind": "vehicle",
+          "edge": "eb2_p",
+          "e2": [
+            "e2_SR_W_eb2_p_0",
+            "e2_SR_W_eb2_p_1",
+            "e2_SR_W_eb2_p_2",
+            "e2_SR_W_eb2_p_3",
+            "e2_SR_W_eb2_0",
+            "e2_SR_W_eb2_1",
+            "e2_SR_W_eb2_2"
+          ],
+          "e1": [
+            "e1_SR_W_eb2_0",
+            "e1_SR_W_eb2_1",
+            "e1_SR_W_eb2_2"
+          ],
+          "upstream_edges": [
+            "eb2",
+            "eb2_p"
+          ],
+          "through_links": [
+            "SR>RR:W"
+          ],
+          "turn_links": []
+        }
+      ],
+      "signal_links": [
+        "S",
+        "S",
+        "S",
+        "E",
+        "E",
+        "E",
+        "E",
+        "E",
+        "N",
+        "N",
+        "N",
+        "W",
+        "W",
+        "W",
+        "W",
+        "W"
+      ]
+    },
+    {
+      "tls_id": "RR",
+      "name": "Rawal Road Mor",
+      "phases": [
+        {
+          "name": "E–W",
+          "green": 0,
+          "yellow": 1,
+          "all_red": 2,
+          "approaches": [
+            "E",
+            "W"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "N–S",
+          "green": 3,
+          "yellow": 4,
+          "all_red": 5,
+          "approaches": [
+            "N",
+            "S"
+          ],
+          "fixed_green_sec": 40
+        }
+      ],
+      "approaches": [
+        {
+          "id": "E",
+          "kind": "vehicle",
+          "edge": "wb0_p",
+          "e2": [
+            "e2_RR_E_wb0_p_0",
+            "e2_RR_E_wb0_p_1",
+            "e2_RR_E_wb0_p_2",
+            "e2_RR_E_wb0_p_3",
+            "e2_RR_E_wb0_0",
+            "e2_RR_E_wb0_1",
+            "e2_RR_E_wb0_2"
+          ],
+          "e1": [
+            "e1_RR_E_wb0_0",
+            "e1_RR_E_wb0_1",
+            "e1_RR_E_wb0_2"
+          ],
+          "upstream_edges": [
+            "wb0",
+            "wb0_p"
+          ],
+          "through_links": [
+            "RR>SR:E"
+          ],
+          "turn_links": []
+        },
+        {
+          "id": "N",
+          "kind": "vehicle",
+          "edge": "RR_n_in",
+          "e2": [
+            "e2_RR_N_RR_n_in_0",
+            "e2_RR_N_RR_n_in_1"
+          ],
+          "e1": [
+            "e1_RR_N_RR_n_in_0",
+            "e1_RR_N_RR_n_in_1"
+          ],
+          "upstream_edges": [
+            "RR_n_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "RR>SR:E"
+          ]
+        },
+        {
+          "id": "S",
+          "kind": "vehicle",
+          "edge": "RR_s_in",
+          "e2": [
+            "e2_RR_S_RR_s_in_0",
+            "e2_RR_S_RR_s_in_1"
+          ],
+          "e1": [
+            "e1_RR_S_RR_s_in_0",
+            "e1_RR_S_RR_s_in_1"
+          ],
+          "upstream_edges": [
+            "RR_s_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "RR>SR:E"
+          ]
+        },
+        {
+          "id": "W",
+          "kind": "vehicle",
+          "edge": "eb3_p",
+          "e2": [
+            "e2_RR_W_eb3_p_0",
+            "e2_RR_W_eb3_p_1",
+            "e2_RR_W_eb3_p_2",
+            "e2_RR_W_eb3_p_3",
+            "e2_RR_W_eb3_0",
+            "e2_RR_W_eb3_1",
+            "e2_RR_W_eb3_2"
+          ],
+          "e1": [
+            "e1_RR_W_eb3_0",
+            "e1_RR_W_eb3_1",
+            "e1_RR_W_eb3_2"
+          ],
+          "upstream_edges": [
+            "eb3",
+            "eb3_p"
+          ],
+          "through_links": [],
+          "turn_links": []
+        }
+      ],
+      "signal_links": [
+        "S",
+        "S",
+        "S",
+        "E",
+        "E",
+        "E",
+        "E",
+        "E",
+        "N",
+        "N",
+        "N",
+        "W",
+        "W",
+        "W",
+        "W",
+        "W"
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "CC>CH:W",
+      "from": "CC",
+      "to": "CH",
+      "to_approach": "W",
+      "entry_edges": [
+        "eb1"
+      ],
+      "edges": [
+        {
+          "id": "eb1",
+          "length": 2025.21,
+          "to_stop": 63.97
+        },
+        {
+          "id": "eb1_p",
+          "length": 63.97,
+          "to_stop": 0.0
+        }
+      ],
+      "length_m": 2089.2,
+      "free_flow_sec": 150.4,
+      "capacity_veh": 844
+    },
+    {
+      "id": "CH>SR:W",
+      "from": "CH",
+      "to": "SR",
+      "to_approach": "W",
+      "entry_edges": [
+        "eb2"
+      ],
+      "edges": [
+        {
+          "id": "eb2",
+          "length": 1135.21,
+          "to_stop": 63.97
+        },
+        {
+          "id": "eb2_p",
+          "length": 63.97,
+          "to_stop": 0.0
+        }
+      ],
+      "length_m": 1199.2,
+      "free_flow_sec": 86.3,
+      "capacity_veh": 488
+    },
+    {
+      "id": "CH>CC:E",
+      "from": "CH",
+      "to": "CC",
+      "to_approach": "E",
+      "entry_edges": [
+        "wb3"
+      ],
+      "edges": [
+        {
+          "id": "wb3",
+          "length": 2025.21,
+          "to_stop": 63.97
+        },
+        {
+          "id": "wb3_p",
+          "length": 63.97,
+          "to_stop": 0.0
+        }
+      ],
+      "length_m": 2089.2,
+      "free_flow_sec": 150.4,
+      "capacity_veh": 844
+    },
+    {
+      "id": "RR>SR:E",
+      "from": "RR",
+      "to": "SR",
+      "to_approach": "E",
+      "entry_edges": [
+        "wb1"
+      ],
+      "edges": [
+        {
+          "id": "wb1",
+          "length": 705.21,
+          "to_stop": 63.97
+        },
+        {
+          "id": "wb1_p",
+          "length": 63.97,
+          "to_stop": 0.0
+        }
+      ],
+      "length_m": 769.2,
+      "free_flow_sec": 55.4,
+      "capacity_veh": 316
+    },
+    {
+      "id": "SR>RR:W",
+      "from": "SR",
+      "to": "RR",
+      "to_approach": "W",
+      "entry_edges": [
+        "eb3"
+      ],
+      "edges": [
+        {
+          "id": "eb3",
+          "length": 705.21,
+          "to_stop": 63.97
+        },
+        {
+          "id": "eb3_p",
+          "length": 63.97,
+          "to_stop": 0.0
+        }
+      ],
+      "length_m": 769.2,
+      "free_flow_sec": 55.4,
+      "capacity_veh": 316
+    },
+    {
+      "id": "SR>CH:E",
+      "from": "SR",
+      "to": "CH",
+      "to_approach": "E",
+      "entry_edges": [
+        "wb2"
+      ],
+      "edges": [
+        {
+          "id": "wb2",
+          "length": 1135.21,
+          "to_stop": 63.97
+        },
+        {
+          "id": "wb2_p",
+          "length": 63.97,
+          "to_stop": 0.0
+        }
+      ],
+      "length_m": 1199.2,
+      "free_flow_sec": 86.3,
+      "capacity_veh": 488
+    }
+  ],
+  "edges": [
+    "CC_n_in",
+    "CC_n_out",
+    "CC_s_in",
+    "CC_s_out",
+    "CH_n_in",
+    "CH_n_out",
+    "CH_s_in",
+    "CH_s_out",
+    "RR_n_in",
+    "RR_n_out",
+    "RR_s_in",
+    "RR_s_out",
+    "SR_n_in",
+    "SR_n_out",
+    "SR_s_in",
+    "SR_s_out",
+    "eb0",
+    "eb0_p",
+    "eb1",
+    "eb1_p",
+    "eb2",
+    "eb2_p",
+    "eb3",
+    "eb3_p",
+    "eb4",
+    "wb0",
+    "wb0_p",
+    "wb1",
+    "wb1_p",
+    "wb2",
+    "wb2_p",
+    "wb3",
+    "wb3_p",
+    "wb4"
+  ],
+  "demand": {
+    "origins": [
+      {
+        "edge": "eb0",
+        "role": "main_eb",
+        "node": "MW"
+      },
+      {
+        "edge": "wb0",
+        "role": "main_wb",
+        "node": "ME"
+      },
+      {
+        "edge": "CC_n_in",
+        "role": "side",
+        "node": "CCN"
+      },
+      {
+        "edge": "CC_s_in",
+        "role": "side",
+        "node": "CCS"
+      },
+      {
+        "edge": "CH_n_in",
+        "role": "side",
+        "node": "CHN"
+      },
+      {
+        "edge": "CH_s_in",
+        "role": "side",
+        "node": "CHS"
+      },
+      {
+        "edge": "SR_n_in",
+        "role": "side",
+        "node": "SRN"
+      },
+      {
+        "edge": "SR_s_in",
+        "role": "side",
+        "node": "SRS"
+      },
+      {
+        "edge": "RR_n_in",
+        "role": "side",
+        "node": "RRN"
+      },
+      {
+        "edge": "RR_s_in",
+        "role": "side",
+        "node": "RRS"
+      }
+    ],
+    "sinks": [
+      {
+        "edge": "eb4",
+        "role": "main_e",
+        "node": "ME"
+      },
+      {
+        "edge": "wb4",
+        "role": "main_w",
+        "node": "MW"
+      },
+      {
+        "edge": "CC_n_out",
+        "role": "side",
+        "node": "CCN"
+      },
+      {
+        "edge": "CC_s_out",
+        "role": "side",
+        "node": "CCS"
+      },
+      {
+        "edge": "CH_n_out",
+        "role": "side",
+        "node": "CHN"
+      },
+      {
+        "edge": "CH_s_out",
+        "role": "side",
+        "node": "CHS"
+      },
+      {
+        "edge": "SR_n_out",
+        "role": "side",
+        "node": "SRN"
+      },
+      {
+        "edge": "SR_s_out",
+        "role": "side",
+        "node": "SRS"
+      },
+      {
+        "edge": "RR_n_out",
+        "role": "side",
+        "node": "RRN"
+      },
+      {
+        "edge": "RR_s_out",
+        "role": "side",
+        "node": "RRS"
+      }
+    ],
+    "bus_stops": [
+      {
+        "id": "ws_eb",
+        "edge": "eb1",
+        "from": "eb0",
+        "to": "eb4"
+      },
+      {
+        "id": "ws_wb",
+        "edge": "wb2",
+        "from": "wb0",
+        "to": "wb4"
+      }
+    ],
+    "school_walk": null,
+    "side_scale": 0.75
+  }
+}
