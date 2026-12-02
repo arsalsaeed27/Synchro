@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edges>
+    <edge id="eb_w_p1" from="MW" to="P1e" numLanes="2" speed="13.89" priority="3" shape="-300,0 -288,1 -50,1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_p1_j1" from="P1e" to="J1" numLanes="3" speed="13.89" priority="3" shape="-50,1 -12,1 0,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_j1_sa" from="J1" to="SAe" numLanes="2" speed="13.89" priority="3" shape="0,0 12,1 80,1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_sa_sb" from="SAe" to="SBe" numLanes="2" speed="13.89" priority="3" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_sb_p2" from="SBe" to="P2e" numLanes="2" speed="13.89" priority="3" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_p2_j2" from="P2e" to="J2" numLanes="3" speed="13.89" priority="3" shape="350,1 388,1 400,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_j2_u" from="J2" to="U" numLanes="2" speed="13.89" priority="3" shape="400,0 412,1 588,1 600,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_u_p3" from="U" to="P3e" numLanes="2" speed="13.89" priority="3" shape="600,0 612,1 750,1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_p3_j3" from="P3e" to="J3" numLanes="3" speed="13.89" priority="3" shape="750,1 788,1 800,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_j3_e" from="J3" to="ME" numLanes="2" speed="13.89" priority="3" shape="800,0 812,1 1088,1 1100,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_e_j3" from="ME" to="J3" numLanes="2" speed="13.89" priority="3" shape="1100,0 1088,-1 812,-1 800,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_j3_u" from="J3" to="U" numLanes="2" speed="13.89" priority="3" shape="800,0 788,-1 612,-1 600,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_u_p2" from="U" to="P2w" numLanes="2" speed="13.89" priority="3" shape="600,0 588,-1 450,-1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_p2_j2" from="P2w" to="J2" numLanes="3" speed="13.89" priority="3" shape="450,-1 412,-1 400,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_j2_p1" from="J2" to="P1w" numLanes="2" speed="13.89" priority="3" shape="400,0 388,-1 50,-1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_p1_j1" from="P1w" to="J1" numLanes="3" speed="13.89" priority="3" shape="50,-1 12,-1 0,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_j1_w" from="J1" to="MW" numLanes="2" speed="13.89" priority="3" shape="0,0 -12,-1 -288,-1 -300,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="svc" from="SAe" to="SBe" numLanes="1" speed="8.33" priority="1" shape="80,1 105,24 275,24 300,1" name="Service Road" disallow="pedestrian" />
+    <edge id="j1n_in" from="J1N" to="J1" numLanes="1" speed="13.89" priority="2" name="Bazaar Street" disallow="pedestrian" />
+    <edge id="j1n_out" from="J1" to="J1N" numLanes="1" speed="13.89" priority="2" name="Bazaar Street" disallow="pedestrian" />
+    <edge id="j1s_in" from="J1S" to="J1" numLanes="1" speed="13.89" priority="2" name="Canal Street" disallow="pedestrian" />
+    <edge id="j1s_out" from="J1" to="J1S" numLanes="1" speed="13.89" priority="2" name="Canal Street" disallow="pedestrian" />
+    <edge id="j2n_in" from="J4" to="J2" numLanes="1" speed="13.89" priority="2" name="Masjid Road" disallow="pedestrian" />
+    <edge id="j2n_out" from="J2" to="J4" numLanes="1" speed="13.89" priority="2" name="Masjid Road" disallow="pedestrian" />
+    <edge id="j4w_in" from="J4W" to="J4" numLanes="1" speed="13.89" priority="2" name="Masjid Lane" disallow="pedestrian" />
+    <edge id="j4w_out" from="J4" to="J4W" numLanes="1" speed="13.89" priority="2" name="Masjid Lane" disallow="pedestrian" />
+    <edge id="j4e_in" from="J4E" to="J4" numLanes="1" speed="13.89" priority="2" name="Masjid Lane" disallow="pedestrian" />
+    <edge id="j4e_out" from="J4" to="J4E" numLanes="1" speed="13.89" priority="2" name="Masjid Lane" disallow="pedestrian" />
+    <edge id="j2s_in" from="J2S" to="J2" numLanes="2" speed="8.33" priority="2" name="School Road">
+        <lane index="0" allow="pedestrian" width="2.0" />
+        <lane index="1" disallow="pedestrian" />
+    </edge>
+    <edge id="j2s_out" from="J2" to="J2S" numLanes="2" speed="8.33" priority="2" name="School Road">
+        <lane index="0" allow="pedestrian" width="2.0" />
+        <lane index="1" disallow="pedestrian" />
+    </edge>
+    <edge id="j3n_in" from="J3N" to="J3" numLanes="2" speed="13.89" priority="2" name="One-way Street" disallow="pedestrian" />
+    <edge id="j3s_in" from="J3S" to="J3" numLanes="1" speed="13.89" priority="2" name="Mall Road" disallow="pedestrian" />
+    <edge id="j3s_out" from="J3" to="J3S" numLanes="1" speed="13.89" priority="2" name="Mall Road" disallow="pedestrian" />
+</edges>

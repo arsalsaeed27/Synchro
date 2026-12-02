@@ -1,0 +1,459 @@
+{
+  "name": "synchro_town",
+  "title": "synthetic corridor with every Tier-1 road feature",
+  "net_file": "synchro_town.net.xml",
+  "sumocfg": "synchro_town.sumocfg",
+  "additional_files": [
+    "detectors.add.xml",
+    "stops.add.xml"
+  ],
+  "vtypes_file": "../common/vtypes.add.xml",
+  "junctions": [
+    {
+      "tls_id": "J1",
+      "name": "Bazaar Chowk",
+      "phases": [
+        {
+          "name": "E–W",
+          "green": 0,
+          "yellow": 1,
+          "all_red": 2,
+          "approaches": [
+            "E",
+            "W"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "N–S",
+          "green": 3,
+          "yellow": 4,
+          "all_red": 5,
+          "approaches": [
+            "N",
+            "S"
+          ],
+          "fixed_green_sec": 40
+        }
+      ],
+      "approaches": [
+        {
+          "id": "E",
+          "kind": "vehicle",
+          "edge": "wb_p1_j1",
+          "e2": [
+            "e2_J1_E_wb_p1_j1_0",
+            "e2_J1_E_wb_p1_j1_1",
+            "e2_J1_E_wb_p1_j1_2",
+            "e2_J1_E_wb_j2_p1_0",
+            "e2_J1_E_wb_j2_p1_1"
+          ],
+          "e1": [
+            "e1_J1_E_wb_j2_p1_0",
+            "e1_J1_E_wb_j2_p1_1"
+          ]
+        },
+        {
+          "id": "N",
+          "kind": "vehicle",
+          "edge": "j1n_in",
+          "e2": [
+            "e2_J1_N_j1n_in_0"
+          ],
+          "e1": [
+            "e1_J1_N_j1n_in_0"
+          ]
+        },
+        {
+          "id": "S",
+          "kind": "vehicle",
+          "edge": "j1s_in",
+          "e2": [
+            "e2_J1_S_j1s_in_0"
+          ],
+          "e1": [
+            "e1_J1_S_j1s_in_0"
+          ]
+        },
+        {
+          "id": "W",
+          "kind": "vehicle",
+          "edge": "eb_p1_j1",
+          "e2": [
+            "e2_J1_W_eb_p1_j1_0",
+            "e2_J1_W_eb_p1_j1_1",
+            "e2_J1_W_eb_p1_j1_2",
+            "e2_J1_W_eb_w_p1_0",
+            "e2_J1_W_eb_w_p1_1"
+          ],
+          "e1": [
+            "e1_J1_W_eb_w_p1_0",
+            "e1_J1_W_eb_w_p1_1"
+          ]
+        }
+      ]
+    },
+    {
+      "tls_id": "J2",
+      "name": "School Chowk",
+      "phases": [
+        {
+          "name": "E–W",
+          "green": 0,
+          "yellow": 1,
+          "all_red": 2,
+          "approaches": [
+            "E",
+            "W"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "N–S",
+          "green": 3,
+          "yellow": 4,
+          "all_red": 5,
+          "approaches": [
+            "N",
+            "S"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "WALK",
+          "green": 6,
+          "yellow": 7,
+          "all_red": 8,
+          "approaches": [
+            "P"
+          ],
+          "fixed_green_sec": 15
+        }
+      ],
+      "approaches": [
+        {
+          "id": "E",
+          "kind": "vehicle",
+          "edge": "wb_p2_j2",
+          "e2": [
+            "e2_J2_E_wb_p2_j2_0",
+            "e2_J2_E_wb_p2_j2_1",
+            "e2_J2_E_wb_p2_j2_2",
+            "e2_J2_E_wb_u_p2_0",
+            "e2_J2_E_wb_u_p2_1"
+          ],
+          "e1": [
+            "e1_J2_E_wb_u_p2_0",
+            "e1_J2_E_wb_u_p2_1"
+          ]
+        },
+        {
+          "id": "N",
+          "kind": "vehicle",
+          "edge": "j2n_in",
+          "e2": [
+            "e2_J2_N_j2n_in_0"
+          ],
+          "e1": [
+            "e1_J2_N_j2n_in_0"
+          ]
+        },
+        {
+          "id": "S",
+          "kind": "vehicle",
+          "edge": "j2s_in",
+          "e2": [
+            "e2_J2_S_j2s_in_1"
+          ],
+          "e1": [
+            "e1_J2_S_j2s_in_1"
+          ]
+        },
+        {
+          "id": "W",
+          "kind": "vehicle",
+          "edge": "eb_p2_j2",
+          "e2": [
+            "e2_J2_W_eb_p2_j2_0",
+            "e2_J2_W_eb_p2_j2_1",
+            "e2_J2_W_eb_p2_j2_2",
+            "e2_J2_W_eb_sb_p2_0",
+            "e2_J2_W_eb_sb_p2_1"
+          ],
+          "e1": [
+            "e1_J2_W_eb_sa_sb_0",
+            "e1_J2_W_svc_0",
+            "e1_J2_W_eb_sa_sb_1"
+          ]
+        },
+        {
+          "id": "P",
+          "kind": "pedestrian",
+          "crossings": [
+            ":J2_c0"
+          ],
+          "walkingareas": [
+            ":J2_w0",
+            ":J2_w1"
+          ]
+        }
+      ]
+    },
+    {
+      "tls_id": "J3",
+      "name": "Mall Chowk",
+      "phases": [
+        {
+          "name": "E–W",
+          "green": 0,
+          "yellow": 1,
+          "all_red": 2,
+          "approaches": [
+            "E",
+            "W"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "N–S",
+          "green": 3,
+          "yellow": 4,
+          "all_red": 5,
+          "approaches": [
+            "N",
+            "S"
+          ],
+          "fixed_green_sec": 40
+        }
+      ],
+      "approaches": [
+        {
+          "id": "E",
+          "kind": "vehicle",
+          "edge": "wb_e_j3",
+          "e2": [
+            "e2_J3_E_wb_e_j3_0",
+            "e2_J3_E_wb_e_j3_1"
+          ],
+          "e1": [
+            "e1_J3_E_wb_e_j3_0",
+            "e1_J3_E_wb_e_j3_1"
+          ]
+        },
+        {
+          "id": "N",
+          "kind": "vehicle",
+          "edge": "j3n_in",
+          "e2": [
+            "e2_J3_N_j3n_in_0",
+            "e2_J3_N_j3n_in_1"
+          ],
+          "e1": [
+            "e1_J3_N_j3n_in_0",
+            "e1_J3_N_j3n_in_1"
+          ]
+        },
+        {
+          "id": "S",
+          "kind": "vehicle",
+          "edge": "j3s_in",
+          "e2": [
+            "e2_J3_S_j3s_in_0"
+          ],
+          "e1": [
+            "e1_J3_S_j3s_in_0"
+          ]
+        },
+        {
+          "id": "W",
+          "kind": "vehicle",
+          "edge": "eb_p3_j3",
+          "e2": [
+            "e2_J3_W_eb_p3_j3_0",
+            "e2_J3_W_eb_p3_j3_1",
+            "e2_J3_W_eb_p3_j3_2",
+            "e2_J3_W_eb_u_p3_0",
+            "e2_J3_W_eb_u_p3_1"
+          ],
+          "e1": [
+            "e1_J3_W_eb_u_p3_0",
+            "e1_J3_W_eb_u_p3_1"
+          ]
+        }
+      ]
+    },
+    {
+      "tls_id": "J4",
+      "name": "Masjid T-junction",
+      "phases": [
+        {
+          "name": "E–W",
+          "green": 0,
+          "yellow": 1,
+          "all_red": 2,
+          "approaches": [
+            "E",
+            "W"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "S",
+          "green": 3,
+          "yellow": 4,
+          "all_red": 5,
+          "approaches": [
+            "S"
+          ],
+          "fixed_green_sec": 40
+        }
+      ],
+      "approaches": [
+        {
+          "id": "E",
+          "kind": "vehicle",
+          "edge": "j4e_in",
+          "e2": [
+            "e2_J4_E_j4e_in_0"
+          ],
+          "e1": [
+            "e1_J4_E_j4e_in_0"
+          ]
+        },
+        {
+          "id": "S",
+          "kind": "vehicle",
+          "edge": "j2n_out",
+          "e2": [
+            "e2_J4_S_j2n_out_0"
+          ],
+          "e1": [
+            "e1_J4_S_j2n_out_0"
+          ]
+        },
+        {
+          "id": "W",
+          "kind": "vehicle",
+          "edge": "j4w_in",
+          "e2": [
+            "e2_J4_W_j4w_in_0"
+          ],
+          "e1": [
+            "e1_J4_W_j4w_in_0"
+          ]
+        }
+      ]
+    }
+  ],
+  "demand": {
+    "origins": [
+      {
+        "edge": "eb_w_p1",
+        "role": "main_eb",
+        "node": "MW"
+      },
+      {
+        "edge": "wb_e_j3",
+        "role": "main_wb",
+        "node": "ME"
+      },
+      {
+        "edge": "j1n_in",
+        "role": "side",
+        "node": "J1N"
+      },
+      {
+        "edge": "j1s_in",
+        "role": "side",
+        "node": "J1S"
+      },
+      {
+        "edge": "j4w_in",
+        "role": "side",
+        "node": "J4W"
+      },
+      {
+        "edge": "j4e_in",
+        "role": "side",
+        "node": "J4E"
+      },
+      {
+        "edge": "j2s_in",
+        "role": "school",
+        "node": "J2S"
+      },
+      {
+        "edge": "j3n_in",
+        "role": "side",
+        "node": "J3N"
+      },
+      {
+        "edge": "j3s_in",
+        "role": "side",
+        "node": "J3S"
+      }
+    ],
+    "sinks": [
+      {
+        "edge": "eb_j3_e",
+        "role": "main_e",
+        "node": "ME"
+      },
+      {
+        "edge": "wb_j1_w",
+        "role": "main_w",
+        "node": "MW"
+      },
+      {
+        "edge": "j1n_out",
+        "role": "side",
+        "node": "J1N"
+      },
+      {
+        "edge": "j1s_out",
+        "role": "side",
+        "node": "J1S"
+      },
+      {
+        "edge": "j4w_out",
+        "role": "side",
+        "node": "J4W"
+      },
+      {
+        "edge": "j4e_out",
+        "role": "side",
+        "node": "J4E"
+      },
+      {
+        "edge": "j2s_out",
+        "role": "side",
+        "node": "J2S"
+      },
+      {
+        "edge": "j3s_out",
+        "role": "side",
+        "node": "J3S"
+      }
+    ],
+    "bus_stops": [
+      {
+        "id": "ws_eb",
+        "edge": "eb_sa_sb",
+        "from": "eb_w_p1",
+        "to": "eb_j3_e"
+      },
+      {
+        "id": "ws_wb",
+        "edge": "wb_u_p2",
+        "from": "wb_e_j3",
+        "to": "wb_j1_w"
+      }
+    ],
+    "school_walk": {
+      "from": "j2s_in",
+      "to": "j2s_out",
+      "from_pos": 212.93,
+      "to_pos": 25.0
+    }
+  }
+}

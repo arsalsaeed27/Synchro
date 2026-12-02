@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<additional>
+    <busStop id="ws_eb" lane="eb_sa_sb_0" startPos="100" endPos="120" name="Wagon stop (eastbound)" lines="wagon" />
+    <busStop id="ws_wb" lane="wb_u_p2_0" startPos="40" endPos="60" name="Wagon stop (westbound)" lines="wagon" />
+</additional>

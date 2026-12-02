@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<connections>
+    <connection from="w_in" to="w_in_p" fromLane="0" toLane="0" />
+    <connection from="w_in" to="w_in_p" fromLane="1" toLane="1" />
+    <connection from="w_in" to="w_in_p" fromLane="1" toLane="2" />
+    <connection from="e_in" to="e_in_p" fromLane="0" toLane="0" />
+    <connection from="e_in" to="e_in_p" fromLane="1" toLane="1" />
+    <connection from="e_in" to="e_in_p" fromLane="1" toLane="2" />
+    <connection from="w_in_p" to="n_out" fromLane="0" toLane="0" />
+    <connection from="w_in_p" to="e_out" fromLane="0" toLane="0" />
+    <connection from="w_in_p" to="e_out" fromLane="1" toLane="1" />
+    <connection from="w_in_p" to="s_out" fromLane="2" toLane="1" />
+    <connection from="e_in_p" to="s_out" fromLane="0" toLane="0" />
+    <connection from="e_in_p" to="w_out" fromLane="0" toLane="0" />
+    <connection from="e_in_p" to="w_out" fromLane="1" toLane="1" />
+    <connection from="e_in_p" to="n_out" fromLane="2" toLane="1" />
+    <connection from="n_in" to="e_out" fromLane="0" toLane="0" />
+    <connection from="n_in" to="s_out" fromLane="0" toLane="0" />
+    <connection from="n_in" to="s_out" fromLane="1" toLane="1" />
+    <connection from="n_in" to="w_out" fromLane="1" toLane="1" />
+    <connection from="s_in" to="w_out" fromLane="0" toLane="0" />
+    <connection from="s_in" to="n_out" fromLane="0" toLane="0" />
+    <connection from="s_in" to="n_out" fromLane="1" toLane="1" />
+    <connection from="s_in" to="e_out" fromLane="1" toLane="1" />
+</connections>

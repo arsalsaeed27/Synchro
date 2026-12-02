@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edges>
+    <edge id="w_in" from="W" to="PW" numLanes="2" speed="13.89" priority="3" name="Main Road" disallow="pedestrian" />
+    <edge id="w_in_p" from="PW" to="C" numLanes="3" speed="13.89" priority="3" name="Main Road" disallow="pedestrian" />
+    <edge id="w_out" from="C" to="W" numLanes="2" speed="13.89" priority="3" name="Main Road" disallow="pedestrian" />
+    <edge id="e_in" from="E" to="PE" numLanes="2" speed="13.89" priority="3" name="Main Road" disallow="pedestrian" />
+    <edge id="e_in_p" from="PE" to="C" numLanes="3" speed="13.89" priority="3" name="Main Road" disallow="pedestrian" />
+    <edge id="e_out" from="C" to="E" numLanes="2" speed="13.89" priority="3" name="Main Road" disallow="pedestrian" />
+    <edge id="n_in" from="N" to="C" numLanes="2" speed="13.89" priority="2" name="Side Road" disallow="pedestrian" />
+    <edge id="n_out" from="C" to="N" numLanes="2" speed="13.89" priority="2" name="Side Road" disallow="pedestrian" />
+    <edge id="s_in" from="S" to="C" numLanes="2" speed="13.89" priority="2" name="Side Road" disallow="pedestrian" />
+    <edge id="s_out" from="C" to="S" numLanes="2" speed="13.89" priority="2" name="Side Road" disallow="pedestrian" />
+</edges>

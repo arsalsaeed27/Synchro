@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<additional>
+    <vType id="car" vClass="passenger" length="4.3" maxSpeed="15" guiShape="passenger" color="0.75,0.78,0.82" />
+    <vType id="motorcycle" vClass="motorcycle" length="1.9" maxSpeed="14" width="0.8" guiShape="motorcycle" color="0.15,0.15,0.15" />
+    <vType id="rickshaw" vClass="taxi" length="2.7" maxSpeed="11" width="1.4" guiShape="passenger/hatchback" color="0.1,0.55,0.25" />
+    <vType id="wagon" vClass="taxi" length="4.6" maxSpeed="13" guiShape="passenger/van" color="1,1,1" />
+    <vType id="bus" vClass="bus" length="10" maxSpeed="11" guiShape="bus" color="0.95,0.6,0.1" />
+    <vType id="truck" vClass="truck" length="8" maxSpeed="11" guiShape="truck" color="0.55,0.35,0.2" />
+    <vType id="ambulance" vClass="emergency" length="5" maxSpeed="20" guiShape="emergency" color="1,0.2,0.2" />
+</additional>
