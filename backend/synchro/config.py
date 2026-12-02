@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = Field(default=60, gt=0)
     max_concurrent_runs: int = Field(default=4, gt=0)
     traci_base_port: int = Field(default=8813, gt=1024, lt=65536)
+    preempt_distance_m: float = Field(default=150.0, gt=0)  # emergency detection range
     timing: TimingLimits = Field(default_factory=TimingLimits)
     weights: ScoreWeights = Field(default_factory=ScoreWeights)
     networks_dir: Path = REPO_ROOT / "sumo" / "networks"

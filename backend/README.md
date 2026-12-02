@@ -53,13 +53,44 @@ black --config pyproject.toml --check ..\sumo\build\build_networks.py ..\sumo\bu
 ## 5. Simulation CLI (inside backend\ with the venv active)
 ```powershell
 python -m synchro.cli build-networks                 # rebuild sumo\networks\* from sumo\build\
-python -m synchro.cli build-networks --only demo_junction
-python -m synchro.cli compare --network demo_junction --scenario rush_hour --seed 2026
+python -m synchro.cli build-networks --only murree_road
+python -m synchro.cli compare --network synchro_town --scenario rush_hour --seed 2026
+python -m synchro.cli compare --all --json ..\docs\results\comparison-seed2026.json
 python -m synchro.cli run --network synchro_town --scenario school_dismissal --mode adaptive --seed 1 --duration 900
-python -m synchro.cli run --network demo_junction --scenario routine --mode fixed --seed 1 --gui --speed 3x
 python -m synchro.cli -v run ...                     # debug log: every controller decision + reason
 ```
-Scenarios: `routine`, `rush_hour`, `school_dismissal`, `uneven`. Default duration 3600 s. Route files and SUMO
-logs go to `sumo\runs\` (git-ignored).
+Networks: `demo_junction`, `synchro_town`, `murree_road`. Scenarios: `routine`, `rush_hour`,
+`school_dismissal`, `uneven` (murree_road has no school zone, so there `school_dismissal` equals
+`routine`). Default duration 3600 s. `--no-coordination` switches off the spillback guard and green
+wave. Route files and SUMO logs go to `sumo\runs\` (git-ignored).
 
-View a network without traffic: `sumo-gui -c ..\sumo\networks\synchro_town\synchro_town.sumocfg`.
+### Incidents
+`--incident TYPE:EDGE[:START[:DURATION[:VALUE]]]`, repeatable, in `run` and in a single `compare`.
+
+| TYPE | VALUE |
+|---|---|
+| `lane_closure` | lane index (0 = kerb lane) |
+| `road_blockage` | none |
+| `speed_restriction` | km/h |
+| `demand_surge` | multiplier (default 2.5) |
+| `ambulance` | none |
+
+### Watch it in sumo-gui
+`--gui` opens sumo-gui and starts at once; `--speed 3x` paces it to three times real time (without it
+the window runs at the GUI's own delay). Decision reasons appear in the terminal with `-v`.
+```powershell
+# networks alone (fixed 90 s plan, no traffic)
+& "$env:SUMO_HOME\bin\sumo-gui.exe" -c ..\sumo\networks\synchro_town\synchro_town.sumocfg
+& "$env:SUMO_HOME\bin\sumo-gui.exe" -c ..\sumo\networks\murree_road\murree_road.sumocfg
+
+# coordinated adaptive control
+python -m synchro.cli run --network synchro_town --scenario uneven --mode adaptive --seed 2026 --duration 900 --gui --speed 3x
+python -m synchro.cli run --network murree_road --scenario rush_hour --mode adaptive --seed 2026 --duration 900 --gui --speed 6x
+
+# ambulance pre-emption: watch J1 -> J2 -> J3 turn green ahead of the white-and-red vehicle (from t = 120 s)
+python -m synchro.cli -v run --network synchro_town --scenario rush_hour --mode adaptive --seed 2026 --duration 420 --incident ambulance:eb_p3_j3:120:300 --gui --speed 3x
+
+# incidents: lane closure between J2 and J3, then a blocked road (spillback back to J2)
+python -m synchro.cli -v run --network synchro_town --scenario rush_hour --mode adaptive --seed 2026 --duration 900 --incident lane_closure:eb_p3_j3:120:300:1 --incident road_blockage:eb_u_p3:500:240 --gui --speed 6x
+```
+In sumo-gui use *Locate → Vehicle* and pick `emergency_1.added.0` to follow the ambulance.

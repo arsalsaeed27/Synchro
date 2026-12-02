@@ -149,7 +149,7 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
     for origin in sorted(network.origins, key=lambda o: o.edge):
         rng = random.Random(f"{scenario.random_seed}/trips/{origin.edge}")
         sinks, weights = _destinations(origin, network.sinks)
-        rate = _rate(origin, rates)
+        rate = _rate(origin, rates, network.side_demand_scale)
         departs = list(_poisson(rng, rate, 0.0, duration))
         if origin.role == "school" and rates.school_surge > rate:
             surge_rng = random.Random(f"{scenario.random_seed}/surge/{origin.edge}")
@@ -225,12 +225,12 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
-def _rate(origin: DemandRole, rates: DemandRates) -> float:
+def _rate(origin: DemandRole, rates: DemandRates, side_scale: float) -> float:
     if origin.role == "main_eb":
         return rates.main_eb
     if origin.role == "main_wb":
         return rates.main_wb
-    return rates.side
+    return rates.side * side_scale
 
 
 def _destinations(

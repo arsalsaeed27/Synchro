@@ -41,6 +41,32 @@ class ApproachSpec:
     e1_detectors: tuple[str, ...] = ()
     crossings: tuple[str, ...] = ()
     walkingareas: tuple[str, ...] = ()
+    upstream_edges: tuple[EdgeId, ...] = ()  # edges of this arm back to the previous signal
+    through_links: tuple[str, ...] = ()  # links fed by straight-on movements
+    turn_links: tuple[str, ...] = ()  # links fed by turning movements
+
+
+@dataclass(frozen=True, slots=True)
+class LinkEdge:
+    """An edge of a signal-to-signal link."""
+
+    id: EdgeId
+    length: float
+    to_stop: float  # metres from the END of this edge to the downstream stop line
+
+
+@dataclass(frozen=True, slots=True)
+class LinkSpec:
+    """The road from one signal to the next (the RoadLink entity's simulation data)."""
+
+    id: str
+    from_tls: TlsId
+    to_tls: TlsId
+    to_approach: str
+    edges: tuple[LinkEdge, ...]
+    length_m: float
+    free_flow_sec: float
+    capacity_veh: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,11 +77,34 @@ class JunctionSpec:
     name: str
     phases: tuple[PhaseSpec, ...]
     approaches: tuple[ApproachSpec, ...]
+    signal_links: tuple[str, ...] = ()  # approach id behind each SUMO signal link index
+
+    def approach(self, approach_id: str) -> ApproachSpec:
+        """Look up an approach by id."""
+        for a in self.approaches:
+            if a.id == approach_id:
+                return a
+        raise NotFoundError(f"{self.tls_id} has no approach {approach_id!r}")
+
+    def phase_serving(self, approach_id: str) -> int:
+        """First logical phase that gives ``approach_id`` green."""
+        for p, phase in enumerate(self.phases):
+            if approach_id in phase.approaches:
+                return p
+        raise NotFoundError(f"{self.tls_id}: no phase serves {approach_id!r}")
 
     @property
     def phase_count(self) -> int:
         """Number of logical phases."""
         return len(self.phases)
+
+    @property
+    def walk_phase(self) -> int | None:
+        """Logical phase that serves the pedestrian crossing, if the junction has one."""
+        for p, phase in enumerate(self.phases):
+            if PEDESTRIAN_APPROACH in phase.approaches:
+                return p
+        return None
 
     def phase_of_sumo_index(self, index: int) -> int:
         """Logical phase whose green, yellow or all-red has SUMO program index ``index``."""
@@ -110,6 +159,9 @@ class NetworkSpec:
     sinks: tuple[DemandRole, ...]
     wagon_stops: tuple[WagonStop, ...]
     school_walk: SchoolWalk | None
+    side_demand_scale: float = 1.0
+    links: tuple[LinkSpec, ...] = ()
+    road_edges: frozenset[EdgeId] = frozenset()  # every road edge (incident targets)
 
     def junction(self, tls_id: TlsId) -> JunctionSpec:
         """Look up a junction by its traffic-light id."""
@@ -159,9 +211,13 @@ def _parse(folder: Path, meta: dict[str, Any]) -> NetworkSpec:
                     e1_detectors=tuple(a.get("e1", ())),
                     crossings=tuple(a.get("crossings", ())),
                     walkingareas=tuple(a.get("walkingareas", ())),
+                    upstream_edges=tuple(EdgeId(e) for e in a.get("upstream_edges", ())),
+                    through_links=tuple(a.get("through_links", ())),
+                    turn_links=tuple(a.get("turn_links", ())),
                 )
                 for a in j["approaches"]
             ),
+            signal_links=tuple(j.get("signal_links", ())),
         )
         for j in meta["junctions"]
     )
@@ -183,6 +239,24 @@ def _parse(folder: Path, meta: dict[str, Any]) -> NetworkSpec:
         wagon_stops=tuple(
             WagonStop(s["id"], EdgeId(s["edge"]), EdgeId(s["from"]), EdgeId(s["to"]))
             for s in demand["bus_stops"]
+        ),
+        road_edges=frozenset(EdgeId(e) for e in meta.get("edges", ())),
+        side_demand_scale=float(demand.get("side_scale", 1.0)),
+        links=tuple(
+            LinkSpec(
+                id=link["id"],
+                from_tls=TlsId(link["from"]),
+                to_tls=TlsId(link["to"]),
+                to_approach=link["to_approach"],
+                edges=tuple(
+                    LinkEdge(EdgeId(e["id"]), float(e["length"]), float(e["to_stop"]))
+                    for e in link["edges"]
+                ),
+                length_m=float(link["length_m"]),
+                free_flow_sec=float(link["free_flow_sec"]),
+                capacity_veh=int(link["capacity_veh"]),
+            )
+            for link in meta.get("links", ())
         ),
         school_walk=(
             SchoolWalk(

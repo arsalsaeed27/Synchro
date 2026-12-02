@@ -1,0 +1,167 @@
+"""What each kind of incident does to the simulator (SIMULATION.md §6), dispatched by type.
+
+SC: static vs dynamic binding — ``apply_incident`` is a ``functools.singledispatch`` function: one
+handler registered per incident class, and the handler is chosen from the CLASS OF THE ARGUMENT AT
+RUN TIME. That is unlike Java overloading, which binds ``apply(LaneClosure)`` or ``apply(Incident)``
+at compile time from the declared type; in Java this needs a visitor or ``instanceof`` chain. The
+statically bound calls in this project are the ``@staticmethod``s (see SafetyGuard).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from functools import singledispatch
+from typing import Final
+
+from synchro.control.network_changes import NetworkChanges
+from synchro.domain.incidents import (
+    DemandSurge,
+    EmergencyVehicle,
+    IncidentSpec,
+    LaneClosure,
+    RoadBlockage,
+    SpeedRestriction,
+)
+from synchro.domain.network_spec import DemandRole, NetworkSpec
+from synchro.domain.value_objects import PlannedTrip
+from synchro.errors import DomainValidationError, InvalidTargetError
+from synchro.ids import EdgeId, LaneId, VehicleId
+from synchro.sim.traffic_simulator import TrafficSimulator
+
+BLOCKAGE_CAPACITY: Final = 0.05  # SIMULATION.md §6
+MIN_CAPACITY: Final = 0.05
+CAR: Final = "car"
+AMBULANCE: Final = "ambulance"
+
+
+@dataclass
+class Surge:
+    """Extra vehicles inserted while a demand surge lasts."""
+
+    per_second: float
+    trips: Sequence[PlannedTrip]
+    owed: float = 0.0  # fraction of a vehicle accumulated so far
+    next_trip: int = 0
+    route_ids: dict[tuple[EdgeId, ...], str] = field(default_factory=dict)
+
+
+@dataclass
+class Effect:
+    """What the manager must remember about an applied incident."""
+
+    changes: NetworkChanges
+    capacity_factor: float = 1.0
+    closed_lanes: int = 0  # lane closures: how many of ``total_lanes`` this one closes
+    total_lanes: int = 0
+    reroute_edge: EdgeId | None = None
+    surge: Surge | None = None
+    ambulance: VehicleId | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class IncidentContext:
+    """Everything a handler may use."""
+
+    sim: TrafficSimulator
+    network: NetworkSpec
+    changes: NetworkChanges
+    planned_trips: Callable[[], Sequence[PlannedTrip]]
+    scenario_duration_sec: int
+
+
+def car_lanes(sim: TrafficSimulator, edge: EdgeId) -> list[LaneId]:
+    """Lanes of an edge that cars may use right now (sidewalks and closed lanes excluded)."""
+    return [x for x in sim.edge_lanes(edge) if _carries_cars(sim, x)]
+
+
+def _carries_cars(sim: TrafficSimulator, lane: LaneId) -> bool:
+    forbidden = sim.lane_state(lane).disallowed
+    return "passenger" not in forbidden and "all" not in forbidden
+
+
+@singledispatch
+def apply_incident(incident: IncidentSpec, ctx: IncidentContext) -> Effect:
+    """Apply ``incident``; the fallback rejects kinds nobody registered a handler for."""
+    del ctx
+    raise DomainValidationError(f"No handler for incident type {type(incident).__name__}")
+
+
+@apply_incident.register
+def _lane_closure(incident: LaneClosure, ctx: IncidentContext) -> Effect:
+    lanes = ctx.sim.edge_lanes(incident.target_edge_id)
+    if incident.lane_index >= len(lanes):
+        raise InvalidTargetError(
+            f"{incident.target_edge_id} has {len(lanes)} lanes; no lane {incident.lane_index}"
+        )
+    lane = lanes[incident.lane_index]
+    # lanes cars could use, counting those other closures have already shut
+    sidewalks = sum(1 for x in lanes if "pedestrian" not in ctx.sim.lane_state(x).disallowed)
+    total = len(lanes) - sidewalks
+    ctx.changes.close_lane(lane)
+    return Effect(ctx.changes, closed_lanes=1, total_lanes=max(1, total))
+
+
+@apply_incident.register
+def _road_blockage(incident: RoadBlockage, ctx: IncidentContext) -> Effect:
+    lanes = car_lanes(ctx.sim, incident.target_edge_id)
+    if not lanes:
+        raise InvalidTargetError(f"{incident.target_edge_id} has no open lane to block")
+    for lane in lanes:
+        ctx.changes.close_lane(lane)
+    ctx.sim.reroute_around(incident.target_edge_id)
+    return Effect(
+        ctx.changes, capacity_factor=BLOCKAGE_CAPACITY, reroute_edge=incident.target_edge_id
+    )
+
+
+@apply_incident.register
+def _speed_restriction(incident: SpeedRestriction, ctx: IncidentContext) -> Effect:
+    lanes = car_lanes(ctx.sim, incident.target_edge_id)
+    if not lanes:
+        raise InvalidTargetError(f"{incident.target_edge_id} has no open lane")
+    old = max(ctx.sim.lane_state(x).max_speed for x in lanes)
+    for lane in lanes:
+        ctx.changes.limit_speed(lane, incident.max_speed_mps)
+    factor = max(MIN_CAPACITY, min(1.0, incident.max_speed_mps / old))
+    return Effect(ctx.changes, capacity_factor=factor)
+
+
+@apply_incident.register
+def _demand_surge(incident: DemandSurge, ctx: IncidentContext) -> Effect:
+    through = [p for p in ctx.planned_trips() if incident.target_edge_id in p.edges]
+    if not through:
+        raise InvalidTargetError(f"No planned traffic uses {incident.target_edge_id}")
+    extra = (incident.severity - 1.0) * len(through)
+    return Effect(ctx.changes, surge=Surge(extra / ctx.scenario_duration_sec, through))
+
+
+@apply_incident.register
+def _emergency_vehicle(incident: EmergencyVehicle, ctx: IncidentContext) -> Effect:
+    route = emergency_route(ctx, incident.target_edge_id)
+    route_id = f"emergency_{incident.incident_id}"
+    ctx.sim.add_route(route_id, route)
+    (vehicle,) = ctx.sim.add_vehicles(route_id, 1, AMBULANCE)
+    return Effect(ctx.changes, ambulance=vehicle)
+
+
+def emergency_route(ctx: IncidentContext, via: EdgeId) -> tuple[EdgeId, ...]:
+    """A route from the network's fringe, through ``via``, to the fringe again.
+
+    Main-road entrances and exits are preferred, so the ambulance drives the corridor.
+    """
+
+    def main_first(role: DemandRole) -> tuple[int, str]:
+        return (0 if role.role.startswith("main") else 1, role.edge)
+
+    for origin in sorted(ctx.network.origins, key=main_first):
+        head = ctx.sim.find_route(origin.edge, via)
+        if not head:
+            continue
+        for sink in sorted(ctx.network.sinks, key=main_first):
+            if sink.node == origin.node:
+                continue
+            tail = ctx.sim.find_route(via, sink.edge)
+            if tail:
+                return (*head, *tail[1:])
+    raise InvalidTargetError(f"No route through {via} from the edge of the network")

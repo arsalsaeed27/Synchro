@@ -11,16 +11,26 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import queue
 import time
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
+from functools import partial
 from pathlib import Path
+from typing import Protocol
 
 from synchro.control.controller_factory import ControllerFactory
-from synchro.control.signal_controller import SignalController
+from synchro.control.coordination_module import CoordinationModule
+from synchro.control.incident_manager import (
+    PREEMPT_DISTANCE_M,
+    IncidentManager,
+    IncidentMessage,
+)
+from synchro.control.signal_controller import IncidentView, SignalController
 from synchro.domain.enums import ControlMode, RunSpeed
+from synchro.domain.incidents import ClearIncident, IncidentEvent, IncidentSpec, IncidentState
 from synchro.domain.network_spec import JunctionSpec, NetworkSpec
 from synchro.domain.value_objects import (
     JunctionState,
@@ -30,12 +40,13 @@ from synchro.domain.value_objects import (
     ScenarioSpec,
     TimingLimits,
 )
-from synchro.errors import SimulationError
-from synchro.ids import RunId, TlsId
+from synchro.errors import SimulationError, SynchroError
+from synchro.ids import IncidentId, RunId, TlsId, VehicleId
 from synchro.logging_context import current_run_id
 from synchro.runtime import debug
 from synchro.runtime.events import RunEventListener, StepSnapshot
 from synchro.runtime.metrics_collector import MetricsCollector
+from synchro.sim.route_files import read_planned_trips
 from synchro.sim.sumo_traci_adapter import SumoSession
 from synchro.sim.traffic_simulator import SimulationConfig, TrafficSimulator
 
@@ -52,6 +63,33 @@ class RunRequest:
     speed: RunSpeed = RunSpeed.MAX
     gui: bool = False
     worker_index: int = 0
+    incidents: tuple[IncidentSpec, ...] = ()  # the scenario's scheduled incidents
+
+
+class IncidentSource(IncidentView, Protocol):
+    """Applies and clears incidents on a running simulator (implemented by IncidentManager)."""
+
+    def validate(self, incident: IncidentSpec) -> None:
+        """Reject an impossible incident (InvalidTargetError) before it is queued."""
+        ...
+
+    def apply_pending(
+        self, incident_queue: queue.Queue[IncidentMessage], sim: TrafficSimulator, t: float
+    ) -> Sequence[IncidentSpec]:
+        """Take new messages off the queue; apply those that are due. Return the applied ones."""
+        ...
+
+    def maintain(self, t: float, sim: TrafficSimulator, arrived: Collection[VehicleId]) -> None:
+        """Per-step work of the active incidents."""
+        ...
+
+    def clear_expired(self, t: float, sim: TrafficSimulator) -> Sequence[IncidentSpec]:
+        """Undo incidents whose time is over; return them."""
+        ...
+
+    def restore_all(self, sim: TrafficSimulator) -> Sequence[IncidentSpec]:
+        """Undo every incident still active (end of run, or failure)."""
+        ...
 
 
 class Stage(Enum):
@@ -75,6 +113,8 @@ class _Signal:
     next_decision: float = 0.0
     pending_arrivals: Counter[str] = field(default_factory=Counter)
     clearance: tuple[int, int] = (0, 0)  # (yellow, all-red) of the switch in progress
+    preempting: bool = False  # an emergency vehicle was approaching at the last step
+    all_red_since: float = 0.0
 
 
 class SimulationRunner:
@@ -92,6 +132,8 @@ class SimulationRunner:
         log_dir: Path | None = None,
         clock: Callable[[], float] = time.perf_counter,
         sleep: Callable[[float], None] = time.sleep,
+        incidents: IncidentSource | None = None,
+        preempt_distance_m: float = PREEMPT_DISTANCE_M,
     ) -> None:
         self.request = request
         self.decision_interval_sec = limits.decision_interval
@@ -107,8 +149,38 @@ class SimulationRunner:
         # base type; the runner only ever calls RunEventListener methods on them.
         self._listeners: list[RunEventListener] = [self.collector, *listeners]
         self._signals: dict[TlsId, _Signal] = {}
+        self._incidents: IncidentSource = (
+            incidents
+            if incidents is not None
+            else IncidentManager(
+                network,
+                scenario_duration_sec=request.scenario.duration_sec,
+                planned_trips=partial(read_planned_trips, self._route_files),
+                preempt_distance_m=preempt_distance_m,
+            )
+        )
+        self.coordination: CoordinationModule | None = None
+        wanted = request.scenario.coordination_enabled and request.mode is ControlMode.ADAPTIVE
+        if wanted and len(network.junctions) >= 2:
+            self.coordination = CoordinationModule(network, arrival_weight=factory.weights.arrivals)
+        # thread-safe: another thread (the API process in M3) may put incidents while we run
+        self.incident_queue: queue.Queue[IncidentMessage] = queue.Queue()
+        for incident in request.incidents:
+            self.enqueue_incident(incident)
 
     # ---------------------------------------------------------------------------------- public
+    def enqueue_incident(self, incident: IncidentSpec) -> None:
+        """Add an incident; it takes effect at the first step at or after its start time.
+
+        Raises InvalidTargetError at once when the incident targets an unknown road.
+        """
+        self._incidents.validate(incident)
+        self.incident_queue.put(incident)
+
+    def enqueue_clear(self, incident_id: IncidentId) -> None:
+        """Ask for an incident to end early."""
+        self.incident_queue.put(ClearIncident(incident_id))
+
     @property
     def controllers(self) -> list[SignalController]:
         """One controller per junction, held as the base type."""
@@ -131,7 +203,15 @@ class SimulationRunner:
         duration = req.scenario.duration_sec
         # SC: upcasting — list[SignalController] holds AdaptiveController or FixedTimerController.
         controllers: list[SignalController] = [
-            self._factory.create(req.mode, j) for j in self._network.junctions
+            self._factory.create(
+                req.mode,
+                j,
+                incidents=self._incidents,
+                coordination=(
+                    self.coordination.for_junction(j.tls_id) if self.coordination else None
+                ),
+            )
+            for j in self._network.junctions
         ]
         self._signals = {
             c.junction.tls_id: _Signal(c.junction, c, next_decision=self.decision_interval_sec)
@@ -154,21 +234,31 @@ class SimulationRunner:
         with SumoSession(self._simulator, cfg) as sim:
             wall_start = self._clock()
             t = 0.0
-            while t < duration:
-                report = sim.step()
-                t = report.time_sec
-                states: dict[TlsId, JunctionState] = {}
-                for tls, signal in self._signals.items():
-                    state = sim.read_junction_state(tls)
-                    signal.pending_arrivals.update(state.arrivals)
-                    states[tls] = state
-                    self._advance(sim, signal, state, t)
-                snapshot = StepSnapshot(
-                    t, states, report.completed, report.running, report.departed
-                )
-                for listener in self._listeners:
-                    listener.on_step(snapshot)
-                self._pace(t, wall_start)
+            if self.coordination is not None:
+                for tls in self._signals:
+                    self.coordination.record_green(tls, 0, t)
+            try:
+                while t < duration:
+                    report = sim.step()
+                    t = report.time_sec
+                    self._update_incidents(sim, t, [c.vehicle_id for c in report.completed])
+                    self._share_network_state(sim, t)
+                    states: dict[TlsId, JunctionState] = {}
+                    for tls, signal in self._signals.items():
+                        state = sim.read_junction_state(tls)
+                        signal.pending_arrivals.update(state.arrivals)
+                        states[tls] = state
+                        self._advance(sim, signal, state, t)
+                    snapshot = StepSnapshot(
+                        t, states, report.completed, report.running, report.departed
+                    )
+                    for listener in self._listeners:
+                        listener.on_step(snapshot)
+                    self._pace(t, wall_start)
+            finally:
+                # SC: exception handling — try/finally: whatever ends the loop, the network is
+                # put back before SUMO is closed.
+                self._restore_incidents(sim, t)
         summary = self.collector.summary(duration)
         for listener in self._listeners:
             listener.on_run_end(summary)
@@ -178,11 +268,53 @@ class SimulationRunner:
         )  # fmt: skip
         return summary
 
+    # --------------------------------------------------------------------------- coordination
+    def _share_network_state(self, sim: TrafficSimulator, t: float) -> None:
+        """Give the controllers that decide in this step a fresh network measurement."""
+        if self.coordination is None:
+            return
+        due = [s for s in self._signals.values() if s.stage is Stage.GREEN and t >= s.next_decision]
+        if not due:
+            return
+        net = sim.read_network_state()
+        for signal in due:
+            signal.controller.observe_network(net)
+
+    # ----------------------------------------------------------------------------- incidents
+    def _update_incidents(
+        self, sim: TrafficSimulator, t: float, arrived: Collection[VehicleId]
+    ) -> None:
+        # clear first, so a new incident may reuse a lane freed in the same second
+        self._notify_incidents(self._incidents.clear_expired(t, sim), "cleared", t)
+        applied = self._incidents.apply_pending(self.incident_queue, sim, t)
+        self._notify_incidents(applied, "applied", t)
+        self._incidents.maintain(t, sim, arrived)
+
+    def _restore_incidents(self, sim: TrafficSimulator, t: float) -> None:
+        try:
+            self._notify_incidents(self._incidents.restore_all(sim), "cleared", t)
+        except SynchroError:
+            # the simulator is probably gone; do not hide the error that got us here
+            log.exception("could not restore incidents at the end of the run")
+
+    def _notify_incidents(
+        self, incidents: Sequence[IncidentSpec], state: IncidentState, t: float
+    ) -> None:
+        for incident in incidents:
+            log.info("t=%s incident %s: %s", int(t), state, incident.describe())
+            event = IncidentEvent(t, incident, state)
+            for listener in self._listeners:
+                if state == "applied":
+                    listener.on_incident_started(event)
+                else:
+                    listener.on_incident_ended(event)
+
     # -------------------------------------------------------------------------------- stages
     def _advance(
         self, sim: TrafficSimulator, signal: _Signal, state: JunctionState, t: float
     ) -> None:
         j = signal.junction
+        self._watch_emergency(sim, signal, state, t)
         if signal.stage is Stage.YELLOW and t >= signal.stage_until:
             self._enter_all_red(sim, signal, t)
         elif signal.stage is Stage.ALL_RED and t >= signal.stage_until:
@@ -207,6 +339,38 @@ class SimulationRunner:
             else:
                 signal.next_decision = t + max(1, cmd.duration_sec)
 
+    def _watch_emergency(
+        self, sim: TrafficSimulator, signal: _Signal, state: JunctionState, t: float
+    ) -> None:
+        """React to an ambulance at once instead of waiting for the next decision time.
+
+        Green: decide now (when it appears, and again when it has passed, to recover). Yellow or
+        all-red: never cut the clearance; only change what comes after it, and lengthen the
+        all-red if pedestrians need more time.
+        """
+        wanted = signal.controller.emergency_phase(state)
+        if (wanted is not None) != signal.preempting:
+            signal.preempting = wanted is not None
+            if signal.stage is Stage.GREEN:
+                signal.next_decision = t
+                if self.coordination is not None:  # an unscheduled decision needs fresh data too
+                    signal.controller.observe_network(sim.read_network_state())
+        if wanted is None or signal.stage is Stage.GREEN:
+            return
+        clearing = dataclasses.replace(state, current_phase=signal.phase)
+        cmd = signal.controller.redirect_clearance(clearing)
+        if cmd is None:
+            return
+        # Nothing to do only if the transition already leads to the ambulance's phase AND its
+        # clearance is long enough: leaving WALK needs more than a normal switch gave (BUG-008).
+        if signal.target == cmd.target_phase and signal.clearance[1] >= cmd.all_red_sec:
+            return
+        self._record(signal, clearing, cmd, t)
+        signal.target = cmd.target_phase
+        signal.clearance = (signal.clearance[0], max(signal.clearance[1], cmd.all_red_sec))
+        if signal.stage is Stage.ALL_RED:
+            signal.stage_until = max(signal.stage_until, signal.all_red_since + signal.clearance[1])
+
     def _enter_yellow(self, sim: TrafficSimulator, signal: _Signal, t: float) -> None:
         yellow, _ = signal.clearance
         if yellow <= 0:
@@ -222,12 +386,15 @@ class SimulationRunner:
             return
         sim.set_phase(signal.junction.tls_id, signal.junction.phases[signal.phase].all_red_index)
         signal.stage, signal.stage_until = Stage.ALL_RED, t + all_red
+        signal.all_red_since = t
 
     def _enter_green(self, sim: TrafficSimulator, signal: _Signal, t: float) -> None:
         signal.phase = signal.target
         sim.set_phase(signal.junction.tls_id, signal.junction.phases[signal.phase].green_index)
         signal.stage = Stage.GREEN
         signal.next_decision = t + self.decision_interval_sec
+        if self.coordination is not None:
+            self.coordination.record_green(signal.junction.tls_id, signal.phase, t)
 
     def _record(self, signal: _Signal, state: JunctionState, cmd: PhaseCommand, t: float) -> None:
         entry = PhaseDecisionLog(

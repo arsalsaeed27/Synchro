@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from synchro.domain.incidents import IncidentEvent
 from synchro.domain.value_objects import (
     CompletedTrip,
     JunctionState,
@@ -27,7 +28,8 @@ class StepSnapshot:
 
 
 # SC: abstract functions — Observer interface as an ABC: listeners MUST implement on_step and
-# on_run_end; on_decision is an optional hook with a default (Java: interface + default method).
+# on_run_end; on_decision and the incident hooks are optional, with defaults
+# (Java: interface with default methods).
 class RunEventListener(ABC):
     """Receives events from a SimulationRunner (MetricsCollector now, LiveStreamBroadcaster in M3)."""
 
@@ -41,3 +43,9 @@ class RunEventListener(ABC):
 
     def on_decision(self, log: PhaseDecisionLog) -> None:  # noqa: B027 - optional hook
         """Called for every controller decision (default: ignore)."""
+
+    def on_incident_started(self, event: IncidentEvent) -> None:  # noqa: B027 - optional hook
+        """Called when an incident takes effect (default: ignore)."""
+
+    def on_incident_ended(self, event: IncidentEvent) -> None:  # noqa: B027 - optional hook
+        """Called when an incident is cleared and the network restored (default: ignore)."""

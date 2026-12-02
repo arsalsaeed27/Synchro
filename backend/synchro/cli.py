@@ -8,31 +8,38 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import logging
 import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TextIO
+from typing import Any, TextIO
 
 from synchro.config import NETWORK_BUILD_SCRIPT, Settings, get_settings
-from synchro.control.controller_factory import ControllerFactory
 from synchro.domain.enums import ControlMode, DemandType, RunSpeed
-from synchro.domain.network_spec import load_network
+from synchro.domain.incidents import (
+    DemandSurge,
+    EmergencyVehicle,
+    IncidentSpec,
+    LaneClosure,
+    RoadBlockage,
+    SpeedRestriction,
+)
 from synchro.domain.value_objects import ComparisonResult, RunSummary, ScenarioSpec
-from synchro.errors import SimulationError, SynchroError
-from synchro.ids import RunId
+from synchro.errors import DomainValidationError, SimulationError, SynchroError
+from synchro.ids import EdgeId, IncidentId, RunId
 from synchro.logging_context import LOG_FORMAT, RunIdFilter
-from synchro.runtime.simulation_runner import RunRequest, SimulationRunner
+from synchro.runtime.comparison import ComparisonRecord, compare_scenario, run_once
 from synchro.sim.demand_generator import DemandGenerator
-from synchro.sim.sumo_traci_adapter import SumoTraciAdapter
 
 log = logging.getLogger("synchro.cli")
 
 DEFAULT_DURATION_SEC = 3600
+DEFAULT_SEED = 2026
 MODES = {"adaptive": ControlMode.ADAPTIVE, "fixed": ControlMode.FIXED_TIMER}
 SCENARIOS = {d.value.lower(): d for d in DemandType}
-NETWORKS = ("demo_junction", "synchro_town")
+NETWORKS = ("demo_junction", "synchro_town", "murree_road")
 
 
 def use_utf8(stream: TextIO) -> None:
@@ -80,7 +87,52 @@ def build_networks(settings: Settings, only: str | None) -> None:
     _out(f"networks built in {settings.networks_dir}")
 
 
-def _scenario(network: str, scenario: str, seed: int, duration: int) -> ScenarioSpec:
+INCIDENT_HELP = (
+    "TYPE:EDGE[:START[:DURATION[:VALUE]]], repeatable. TYPE = lane_closure (VALUE = lane index), "
+    "road_blockage, speed_restriction (VALUE = km/h), demand_surge (VALUE = multiplier), ambulance. "
+    "E.g. ambulance:eb_j2_u:300"
+)
+_INCIDENT_TYPES: dict[str, type[IncidentSpec]] = {
+    "lane_closure": LaneClosure,
+    "road_blockage": RoadBlockage,
+    "speed_restriction": SpeedRestriction,
+    "demand_surge": DemandSurge,
+    "ambulance": EmergencyVehicle,
+}
+
+
+def parse_incident(text: str, number: int) -> IncidentSpec:
+    """Turn a ``--incident`` argument into an incident (see ``INCIDENT_HELP``)."""
+    parts = text.split(":")
+    if not 2 <= len(parts) <= 5 or parts[0] not in _INCIDENT_TYPES:
+        raise DomainValidationError(f"Bad --incident {text!r}: {INCIDENT_HELP}")
+    kind, edge, *rest = parts
+    try:
+        options: dict[str, Any] = {
+            "incident_id": IncidentId(number),
+            "target_edge_id": EdgeId(edge),
+        }
+        if rest:
+            options["start_at_sec"] = int(rest[0])
+        if len(rest) > 1:
+            options["duration_sec"] = int(rest[1])
+        if len(rest) > 2:
+            if kind == "lane_closure":
+                options["lane_index"] = int(rest[2])
+            elif kind == "speed_restriction":
+                options["max_speed_mps"] = float(rest[2]) / 3.6
+            elif kind == "demand_surge":
+                options["severity"] = float(rest[2])
+            else:
+                raise DomainValidationError(f"{kind} takes no VALUE")
+    except ValueError as e:
+        raise DomainValidationError(f"Bad number in --incident {text!r}") from e
+    return _INCIDENT_TYPES[kind](**options)
+
+
+def _scenario(
+    network: str, scenario: str, seed: int, duration: int, coordination: bool = True
+) -> ScenarioSpec:
     demand = SCENARIOS[scenario]
     return ScenarioSpec(
         name=f"{network}/{scenario}/seed{seed}",
@@ -88,35 +140,8 @@ def _scenario(network: str, scenario: str, seed: int, duration: int) -> Scenario
         demand_type=demand,
         duration_sec=duration,
         random_seed=seed,
+        coordination_enabled=coordination,
     )
-
-
-def run_once(
-    settings: Settings,
-    scenario: ScenarioSpec,
-    mode: ControlMode,
-    run_id: RunId,
-    routes: Path,
-    speed: RunSpeed = RunSpeed.MAX,
-    gui: bool = False,
-) -> RunSummary:
-    """Run one scenario with one controller and return its summary."""
-    network = load_network(settings.networks_dir, scenario.network)
-    runner = SimulationRunner(
-        RunRequest(run_id, scenario, mode, speed=speed, gui=gui),
-        network,
-        [routes],
-        SumoTraciAdapter(settings),
-        ControllerFactory.from_settings(settings),
-        settings.timing,
-        log_dir=settings.runs_dir / network.name / "logs" / f"run{run_id}-{mode.value.lower()}",
-    )
-    summary = runner.execute()
-    if mode is ControlMode.ADAPTIVE:
-        for junction in network.junctions:
-            scores = runner.scores_of(junction.tls_id)
-            log.debug("%s final phase scores %s", junction.tls_id, dict(scores))
-    return summary
 
 
 def _summary_rows(s: RunSummary) -> list[tuple[str, str]]:
@@ -152,17 +177,57 @@ def format_comparison(title: str, fixed: RunSummary, adaptive: RunSummary) -> st
     return "\n".join(lines)
 
 
-def compare(settings: Settings, network: str, scenario_name: str, seed: int, duration: int) -> str:
-    """Run fixed-timer then adaptive on identical demand; return the comparison table."""
-    scenario = _scenario(network, scenario_name, seed, duration)
-    routes = DemandGenerator(settings).generate_routes(scenario)
-    fixed = run_once(settings, scenario, ControlMode.FIXED_TIMER, RunId(1), routes)
-    adaptive = run_once(settings, scenario, ControlMode.ADAPTIVE, RunId(2), routes)
-    title = (
-        f"SYNCHRO compare | network {network} | scenario {scenario.demand_type.value} | "
-        f"seed {seed} | {duration} s"
+def _title(record: ComparisonRecord) -> str:
+    sc = record.scenario
+    return (
+        f"SYNCHRO compare | network {sc.network} | scenario {sc.demand_type.value} | "
+        f"seed {sc.random_seed} | {sc.duration_sec} s"
     )
-    return format_comparison(title, fixed, adaptive)
+
+
+def compare(
+    settings: Settings,
+    network: str,
+    scenario_name: str,
+    seed: int,
+    duration: int,
+    coordination: bool = True,
+    incidents: Sequence[IncidentSpec] = (),
+) -> ComparisonRecord:
+    """Run fixed-timer then adaptive on identical demand."""
+    scenario = _scenario(network, scenario_name, seed, duration, coordination)
+    return compare_scenario(settings, scenario, incidents)
+
+
+def compare_all(
+    settings: Settings,
+    networks: Sequence[str],
+    scenarios: Sequence[str],
+    seed: int,
+    duration: int,
+    coordination: bool = True,
+) -> list[ComparisonRecord]:
+    """Every network x scenario, printing each table as soon as it is ready."""
+    records = []
+    for network in networks:
+        for scenario_name in scenarios:
+            record = compare(settings, network, scenario_name, seed, duration, coordination)
+            _out(format_comparison(_title(record), record.fixed, record.adaptive) + "\n")
+            records.append(record)
+    return records
+
+
+def write_json(path: Path, records: Sequence[ComparisonRecord], coordination: bool) -> None:
+    """Write comparison results; identical inputs give an identical file."""
+    first = records[0].scenario
+    document = {
+        "seed": first.random_seed,
+        "duration_sec": first.duration_sec,
+        "coordination": coordination,
+        "comparisons": [r.to_dict() for r in records],
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 # ---------------------------------------------------------------------------------------- main
@@ -176,15 +241,65 @@ def _parser() -> argparse.ArgumentParser:
 
     for name in ("run", "compare"):
         c = sub.add_parser(name, help=f"{name} a scenario")
-        c.add_argument("--network", required=True, choices=NETWORKS)
-        c.add_argument("--scenario", required=True, choices=sorted(SCENARIOS))
-        c.add_argument("--seed", type=int, required=True)
+        # compare --all picks networks, scenarios and the seed itself (checked in main)
+        required = name == "run"
+        c.add_argument("--network", required=required, choices=NETWORKS)
+        c.add_argument("--scenario", required=required, choices=sorted(SCENARIOS))
+        c.add_argument("--seed", type=int, required=required)
         c.add_argument("--duration", type=int, default=DEFAULT_DURATION_SEC)
+        c.add_argument(
+            "--no-coordination",
+            action="store_true",
+            help="adaptive control without the spillback guard and green wave",
+        )
+        c.add_argument("--incident", action="append", default=[], help=INCIDENT_HELP)
         if name == "run":
             c.add_argument("--mode", required=True, choices=sorted(MODES))
             c.add_argument("--speed", choices=[s.value for s in RunSpeed], default="max")
             c.add_argument("--gui", action="store_true", help="use sumo-gui (visual debugging)")
+        else:
+            c.add_argument(
+                "--all",
+                action="store_true",
+                help="every network and scenario (narrow with --network / --scenario)",
+            )
+            c.add_argument("--json", type=Path, help="also write the results to this JSON file")
     return p
+
+
+def run_compare(
+    settings: Settings, args: argparse.Namespace, incidents: Sequence[IncidentSpec]
+) -> None:
+    """The ``compare`` command: one scenario, or all of them with ``--all``."""
+    coordination = not args.no_coordination
+    if args.all:
+        if incidents:
+            raise DomainValidationError("--incident needs one network; do not combine with --all")
+        records = compare_all(
+            settings,
+            [args.network] if args.network else NETWORKS,
+            [args.scenario] if args.scenario else sorted(SCENARIOS),
+            DEFAULT_SEED if args.seed is None else args.seed,
+            args.duration,
+            coordination,
+        )
+    else:
+        if not (args.network and args.scenario and args.seed is not None):
+            raise DomainValidationError("compare needs --network, --scenario and --seed, or --all")
+        record = compare(
+            settings,
+            args.network,
+            args.scenario,
+            args.seed,
+            args.duration,
+            coordination,
+            incidents,
+        )
+        _out(format_comparison(_title(record), record.fixed, record.adaptive))
+        records = [record]
+    if args.json:
+        write_json(args.json, records, coordination)
+        _out(f"results written to {args.json}")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -193,10 +308,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_logging(args.verbose)
     settings = get_settings()
     try:
+        incidents = [parse_incident(x, n) for n, x in enumerate(getattr(args, "incident", []), 1)]
         if args.command == "build-networks":
             build_networks(settings, args.only)
         elif args.command == "run":
-            scenario = _scenario(args.network, args.scenario, args.seed, args.duration)
+            scenario = _scenario(
+                args.network, args.scenario, args.seed, args.duration, not args.no_coordination
+            )
             routes = DemandGenerator(settings).generate_routes(scenario)
             mode = MODES[args.mode]
             summary = run_once(
@@ -207,11 +325,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 routes,
                 RunSpeed(args.speed),
                 args.gui,
+                incidents,
             )
             _out(f"SYNCHRO run | {scenario.name} | {mode.value} | {args.duration} s\n")
             _out("\n".join(f"{label:<24}{value:>12}" for label, value in _summary_rows(summary)))
         else:
-            _out(compare(settings, args.network, args.scenario, args.seed, args.duration))
+            run_compare(settings, args, incidents)
     except SynchroError as e:
         log.error("%s: %s", type(e).__name__, e.message)
         return 1

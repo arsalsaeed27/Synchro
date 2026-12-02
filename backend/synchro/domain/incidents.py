@@ -1,0 +1,141 @@
+"""Incident value objects (SIMULATION.md §6) and the events they raise.
+
+``IncidentSpec`` is the common, frozen base; one subclass per kind. They describe *what* should
+happen; ``control/incident_manager.py`` applies them to a simulator. (The database entity named
+``Incident`` arrives in M3, hence the ``Spec`` suffix.)
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import ClassVar, Final, Literal
+
+from synchro.domain.enums import IncidentType
+from synchro.errors import DomainValidationError
+from synchro.ids import EdgeId, IncidentId
+
+DEFAULT_SURGE_MULTIPLIER: Final = 2.5  # SIMULATION.md §6: demand ×2.5 for the duration
+
+
+# SC: immutability — every incident is a frozen dataclass; "changing" one means making a new one
+# (dataclasses.replace), so the manager, the runner and listeners can share it safely.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class IncidentSpec:
+    """Common data of every incident: where, when and for how long."""
+
+    kind: ClassVar[IncidentType]
+
+    incident_id: IncidentId
+    target_edge_id: EdgeId
+    start_at_sec: int = 0
+    duration_sec: int = 300
+
+    def __post_init__(self) -> None:
+        if not self.target_edge_id:
+            raise DomainValidationError("An incident needs a target edge")
+        if self.start_at_sec < 0:
+            raise DomainValidationError(f"start_at_sec must be >= 0, got {self.start_at_sec}")
+        if self.duration_sec <= 0:
+            raise DomainValidationError(f"duration_sec must be > 0, got {self.duration_sec}")
+
+    @property
+    def end_at_sec(self) -> int:
+        """Simulation second at which the incident expires."""
+        return self.start_at_sec + self.duration_sec
+
+    def describe(self) -> str:
+        """Short human-readable label used in decision reasons."""
+        return f"{type(self).__name__} on {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LaneClosure(IncidentSpec):
+    """One lane of an edge is closed to all vehicles."""
+
+    kind: ClassVar[IncidentType] = IncidentType.LANE_CLOSURE
+    lane_index: int = 0
+
+    def __post_init__(self) -> None:
+        IncidentSpec.__post_init__(self)
+        if self.lane_index < 0:
+            raise DomainValidationError(f"lane_index must be >= 0, got {self.lane_index}")
+
+    def describe(self) -> str:
+        """E.g. 'lane 0 closed on eb_j2_u'."""
+        return f"lane {self.lane_index} closed on {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RoadBlockage(IncidentSpec):
+    """Every lane of an edge is closed; traffic must reroute or wait."""
+
+    kind: ClassVar[IncidentType] = IncidentType.ROAD_BLOCKAGE
+
+    def describe(self) -> str:
+        """E.g. 'road blocked at eb_j2_u'."""
+        return f"road blocked at {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpeedRestriction(IncidentSpec):
+    """A temporary lower speed limit on an edge (water on the road, road works)."""
+
+    kind: ClassVar[IncidentType] = IncidentType.SPEED_RESTRICTION
+    max_speed_mps: float = 3.0
+
+    def __post_init__(self) -> None:
+        IncidentSpec.__post_init__(self)
+        if not math.isfinite(self.max_speed_mps) or self.max_speed_mps <= 0:
+            raise DomainValidationError(f"max_speed_mps must be > 0, got {self.max_speed_mps}")
+
+    def describe(self) -> str:
+        """E.g. 'speed limit 11 km/h on eb_j2_u'."""
+        return f"speed limit {self.max_speed_mps * 3.6:.0f} km/h on {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DemandSurge(IncidentSpec):
+    """Traffic on routes through the target edge is multiplied while the incident lasts."""
+
+    kind: ClassVar[IncidentType] = IncidentType.DEMAND_SURGE
+    severity: float = DEFAULT_SURGE_MULTIPLIER
+
+    def __post_init__(self) -> None:
+        IncidentSpec.__post_init__(self)
+        if not math.isfinite(self.severity) or self.severity <= 1.0:
+            raise DomainValidationError(f"surge multiplier must be > 1, got {self.severity}")
+
+    def describe(self) -> str:
+        """E.g. 'demand x2.5 through eb_j2_u'."""
+        return f"demand x{self.severity:g} through {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EmergencyVehicle(IncidentSpec):
+    """One ambulance drives a route through the target edge and gets signal pre-emption."""
+
+    kind: ClassVar[IncidentType] = IncidentType.EMERGENCY_VEHICLE
+
+    def describe(self) -> str:
+        """E.g. 'ambulance via eb_j2_u'."""
+        return f"ambulance via {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True)
+class ClearIncident:
+    """A request to end an incident early (``DELETE /incidents/{id}`` in M3)."""
+
+    incident_id: IncidentId
+
+
+IncidentState = Literal["applied", "cleared"]
+
+
+@dataclass(frozen=True, slots=True)
+class IncidentEvent:
+    """An incident started or ended (FRONTEND.md live stream ``incident`` message)."""
+
+    time_sec: float
+    incident: IncidentSpec
+    state: IncidentState

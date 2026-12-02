@@ -18,7 +18,7 @@ from typing import Any, Final, Literal, get_args
 
 from synchro.domain.enums import DemandType
 from synchro.errors import DomainValidationError
-from synchro.ids import TlsId, VehicleId
+from synchro.ids import EdgeId, TlsId, VehicleId
 
 PhaseAction = Literal["EXTEND", "SWITCH", "HOLD"]
 PHASE_ACTIONS: Final[frozenset[str]] = frozenset(get_args(PhaseAction))
@@ -82,6 +82,9 @@ class TimingLimits:
     all_red: int = 2
     decision_interval: int = 5
     extend_step: int = 5
+    ped_max_wait: int = 60  # a pedestrian waiting this long must be served (SafetyGuard)
+    preempt_extension: int = 30  # an emergency green may exceed max_green by this much
+    ped_clearance: int = 8  # yellow + all-red when an emergency cuts a pedestrian phase
 
     def __post_init__(self) -> None:
         for f in fields(self):
@@ -90,6 +93,12 @@ class TimingLimits:
             raise DomainValidationError(
                 f"TimingLimits.min_green ({self.min_green}) must not exceed "
                 f"max_green ({self.max_green})"
+            )
+        floor = self.yellow + self.all_red + self.min_green + self.decision_interval
+        if self.ped_max_wait < floor:
+            raise DomainValidationError(
+                f"TimingLimits.ped_max_wait ({self.ped_max_wait}) must be at least {floor} s "
+                "(clearance + min green + one decision interval), or it cannot be honoured"
             )
 
     @property
@@ -129,6 +138,8 @@ class JunctionState(_Picklable):
     current_phase: int
     elapsed_green_sec: float
     phase_count: int
+    walk_phase: int | None = None  # logical phase that serves the pedestrian crossing
+    walk_wait_sec: float = 0.0  # longest time any pedestrian has been waiting at the crossing
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "queues", _freeze(self.queues))
@@ -141,10 +152,14 @@ class JunctionState(_Picklable):
                 f"JunctionState.current_phase {self.current_phase} out of range "
                 f"(phase_count {self.phase_count})"
             )
-        if not math.isfinite(self.elapsed_green_sec) or self.elapsed_green_sec < 0:
-            raise DomainValidationError(
-                f"JunctionState.elapsed_green_sec must be >= 0, got {self.elapsed_green_sec}"
-            )
+        for name in ("elapsed_green_sec", "walk_wait_sec"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value < 0:
+                raise DomainValidationError(f"JunctionState.{name} must be >= 0, got {value}")
+        if self.walk_phase is not None:
+            _require_int("JunctionState", "walk_phase", self.walk_phase)
+            if self.walk_phase >= self.phase_count:
+                raise DomainValidationError(f"JunctionState.walk_phase {self.walk_phase} invalid")
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,7 +169,8 @@ class PhaseCommand:
     ``duration_sec`` is the green granted: the extension for EXTEND/HOLD, the initial green of the
     target phase for SWITCH. ``yellow_sec``/``all_red_sec`` are the clearance the runner must show
     before the new green; SafetyGuard sets them on every SWITCH (Phase 2 change, see
-    docs/design-changes.md).
+    docs/design-changes.md). ``emergency`` marks a pre-emption command: it may cut min green and
+    exceed max green within limits, but never skips clearance.
     """
 
     action: PhaseAction
@@ -163,6 +179,7 @@ class PhaseCommand:
     reason: str
     yellow_sec: int = 0
     all_red_sec: int = 0
+    emergency: bool = False
 
     def __post_init__(self) -> None:
         if self.action not in PHASE_ACTIONS:
@@ -174,13 +191,28 @@ class PhaseCommand:
 
 
 @dataclass(frozen=True, slots=True)
+class Platoon:
+    """A group of vehicles that will reach a stop line soon."""
+
+    size: int
+    eta_sec: float
+
+
+@dataclass(frozen=True, slots=True)
 class NetworkState(_Picklable):
-    """Network-wide view for coordination: occupancy (vehicles / capacity, 0..1+) per link."""
+    """Network-wide view for coordination.
+
+    ``link_occupancy``: vehicles / capacity (0..1+) per link id. ``platoons``: the platoon about to
+    arrive at the downstream stop line of a link, if any. ``time_sec``: when it was measured.
+    """
 
     link_occupancy: Mapping[str, float] = field(default_factory=dict)
+    platoons: Mapping[str, Platoon] = field(default_factory=dict)
+    time_sec: float = 0.0
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "link_occupancy", _freeze(self.link_occupancy))
+        object.__setattr__(self, "platoons", _freeze(self.platoons))
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,6 +242,44 @@ class ScenarioSpec(_Picklable):
             raise DomainValidationError(
                 f"vehicle_mix shares must sum to 1 ± {VEHICLE_MIX_TOLERANCE}, got {total:.4f}"
             )
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedTrip:
+    """Route and vehicle type of one planned vehicle."""
+
+    edges: tuple[EdgeId, ...]
+    vtype: str
+
+
+@dataclass(frozen=True, slots=True)
+class SignalAhead:
+    """The next signal a vehicle is driving towards."""
+
+    tls_id: TlsId
+    link_index: int
+    distance_m: float
+
+
+@dataclass(frozen=True, slots=True)
+class EmergencyAlert:
+    """An emergency vehicle close to a junction."""
+
+    vehicle_id: VehicleId
+    approach: str
+    distance_m: float
+
+
+@dataclass(frozen=True, slots=True)
+class LaneState:
+    """The changeable properties of a lane, captured so an incident can be undone exactly."""
+
+    disallowed: tuple[str, ...]  # vehicle classes that may not use the lane
+    max_speed: float  # m/s
+
+    def __post_init__(self) -> None:
+        # SC: defensive copy — a list passed in is copied into an immutable tuple.
+        object.__setattr__(self, "disallowed", tuple(self.disallowed))
 
 
 @dataclass(frozen=True, slots=True)
