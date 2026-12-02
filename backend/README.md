@@ -41,8 +41,25 @@ docker compose ps                    # STATUS should show "(healthy)"
 ruff check .
 black --check .
 mypy --strict synchro
-pytest                               # everything, including the SUMO smoke test
+pytest                               # everything, including the SUMO tests
 pytest -m "not sumo"                 # what CI runs (no SUMO on CI)
-pytest -m sumo -v                    # only the SUMO smoke test
+pytest -m sumo -v                    # only the tests that start a real SUMO
 pytest --cov=synchro --cov-report=term-missing
+# network builders (outside the package):
+ruff check --config pyproject.toml ..\sumo\build
+black --config pyproject.toml --check ..\sumo\build\build_networks.py ..\sumo\build\netbuild.py ..\sumo\build\demo_junction.py ..\sumo\build\synchro_town.py
 ```
+
+## 5. Simulation CLI (inside backend\ with the venv active)
+```powershell
+python -m synchro.cli build-networks                 # rebuild sumo\networks\* from sumo\build\
+python -m synchro.cli build-networks --only demo_junction
+python -m synchro.cli compare --network demo_junction --scenario rush_hour --seed 2026
+python -m synchro.cli run --network synchro_town --scenario school_dismissal --mode adaptive --seed 1 --duration 900
+python -m synchro.cli run --network demo_junction --scenario routine --mode fixed --seed 1 --gui --speed 3x
+python -m synchro.cli -v run ...                     # debug log: every controller decision + reason
+```
+Scenarios: `routine`, `rush_hour`, `school_dismissal`, `uneven`. Default duration 3600 s. Route files and SUMO
+logs go to `sumo\runs\` (git-ignored).
+
+View a network without traffic: `sumo-gui -c ..\sumo\networks\synchro_town\synchro_town.sumocfg`.

@@ -12,11 +12,13 @@ from pathlib import Path
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from synchro.domain.value_objects import TimingLimits
+from synchro.domain.value_objects import ScoreWeights, TimingLimits
 from synchro.errors import SumoStartError
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = BACKEND_DIR.parent
 ENV_FILE = BACKEND_DIR / ".env"
+NETWORK_BUILD_SCRIPT = REPO_ROOT / "sumo" / "build" / "build_networks.py"
 
 
 class Settings(BaseSettings):
@@ -40,6 +42,9 @@ class Settings(BaseSettings):
     max_concurrent_runs: int = Field(default=4, gt=0)
     traci_base_port: int = Field(default=8813, gt=1024, lt=65536)
     timing: TimingLimits = Field(default_factory=TimingLimits)
+    weights: ScoreWeights = Field(default_factory=ScoreWeights)
+    networks_dir: Path = REPO_ROOT / "sumo" / "networks"
+    runs_dir: Path = REPO_ROOT / "sumo" / "runs"  # generated routes and SUMO logs (git-ignored)
 
     def require_sumo_home(self) -> Path:
         """Return SUMO_HOME as a Path, or raise if it is not configured or does not exist."""

@@ -23,11 +23,18 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
       - name: Ruff
-        run: ruff check .
+        run: |
+          ruff check .
+          ruff check --config pyproject.toml ../sumo/build
       - name: Black
-        run: black --check .
+        # sumo/build files are passed explicitly: black excludes "build" folders by default
+        run: |
+          black --check .
+          black --config pyproject.toml --check ../sumo/build/*.py
       - name: Mypy
-        run: mypy --strict synchro
+        run: |
+          mypy --strict synchro
+          cd ../sumo/build && mypy --strict --config-file ../../backend/pyproject.toml build_networks.py
       - name: Pytest (no SUMO on CI)
         run: pytest -m "not sumo"
 
