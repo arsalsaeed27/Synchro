@@ -1,0 +1,82 @@
+"""Build every SYNCHRO network from source (normally run via ``python -m synchro.cli build-networks``).
+
+Usage: python sumo/build/build_networks.py --sumo-home PATH [--out DIR] [--only NAME]
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from pathlib import Path
+
+import demo_junction
+import synchro_town
+from netbuild import NetworkDesign, build_network
+
+log = logging.getLogger("synchro.build")
+
+BUILDERS: dict[str, Callable[[], NetworkDesign]] = {
+    "demo_junction": demo_junction.design,
+    "synchro_town": synchro_town.design,
+}
+
+# SIMULATION.md §2. Shares are defaults for Scenario.vehicle_mix; ambulance only via incidents.
+VTYPES: tuple[dict[str, str], ...] = (
+    {"id": "car", "vClass": "passenger", "length": "4.3", "maxSpeed": "15",
+     "guiShape": "passenger", "color": "0.75,0.78,0.82"},
+    {"id": "motorcycle", "vClass": "motorcycle", "length": "1.9", "maxSpeed": "14",
+     "width": "0.8", "guiShape": "motorcycle", "color": "0.15,0.15,0.15"},
+    {"id": "rickshaw", "vClass": "taxi", "length": "2.7", "maxSpeed": "11", "width": "1.4",
+     "guiShape": "passenger/hatchback", "color": "0.1,0.55,0.25"},
+    {"id": "wagon", "vClass": "taxi", "length": "4.6", "maxSpeed": "13",
+     "guiShape": "passenger/van", "color": "1,1,1"},
+    {"id": "bus", "vClass": "bus", "length": "10", "maxSpeed": "11", "guiShape": "bus",
+     "color": "0.95,0.6,0.1"},
+    {"id": "truck", "vClass": "truck", "length": "8", "maxSpeed": "11", "guiShape": "truck",
+     "color": "0.55,0.35,0.2"},
+    {"id": "ambulance", "vClass": "emergency", "length": "5", "maxSpeed": "20",
+     "guiShape": "emergency", "color": "1,0.2,0.2"},
+)  # fmt: skip
+
+
+def write_vtypes(common_dir: Path) -> Path:
+    """Write the shared vehicle types file."""
+    common_dir.mkdir(parents=True, exist_ok=True)
+    root = ET.Element("additional")
+    for attrs in VTYPES:
+        ET.SubElement(root, "vType", attrs)
+    ET.indent(root, space="    ")
+    path = common_dir / "vtypes.add.xml"
+    path.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    return path
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sumo-home", type=Path, required=True)
+    parser.add_argument(
+        "--out", type=Path, default=Path(__file__).resolve().parent.parent / "networks"
+    )
+    parser.add_argument("--only", choices=sorted(BUILDERS))
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    out: Path = args.out.resolve()
+    write_vtypes(out / "common")
+    names = [args.only] if args.only else list(BUILDERS)
+    for name in names:
+        folder = build_network(BUILDERS[name](), out, args.sumo_home.resolve())
+        log.info("built %s -> %s", name, folder)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

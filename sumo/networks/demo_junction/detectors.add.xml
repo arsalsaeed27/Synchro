@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<additional>
+    <laneAreaDetector id="e2_C_E_e_in_p_0" lane="e_in_p_0" pos="0" length="35.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_E_e_in_p_1" lane="e_in_p_1" pos="0" length="35.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_E_e_in_p_2" lane="e_in_p_2" pos="0" length="35.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_E_e_in_0" lane="e_in_0" pos="201.6" length="44.4" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_E_e_in_1" lane="e_in_1" pos="201.6" length="44.4" period="3600" file="NUL" />
+    <inductionLoop id="e1_C_E_e_in_0" lane="e_in_0" pos="181.6" period="3600" file="NUL" />
+    <inductionLoop id="e1_C_E_e_in_1" lane="e_in_1" pos="181.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_N_n_in_0" lane="n_in_0" pos="206.4" length="80" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_N_n_in_1" lane="n_in_1" pos="206.4" length="80" period="3600" file="NUL" />
+    <inductionLoop id="e1_C_N_n_in_0" lane="n_in_0" pos="186.4" period="3600" file="NUL" />
+    <inductionLoop id="e1_C_N_n_in_1" lane="n_in_1" pos="186.4" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_S_s_in_0" lane="s_in_0" pos="206.4" length="80" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_S_s_in_1" lane="s_in_1" pos="206.4" length="80" period="3600" file="NUL" />
+    <inductionLoop id="e1_C_S_s_in_0" lane="s_in_0" pos="186.4" period="3600" file="NUL" />
+    <inductionLoop id="e1_C_S_s_in_1" lane="s_in_1" pos="186.4" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_W_w_in_p_0" lane="w_in_p_0" pos="0" length="35.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_W_w_in_p_1" lane="w_in_p_1" pos="0" length="35.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_W_w_in_p_2" lane="w_in_p_2" pos="0" length="35.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_W_w_in_0" lane="w_in_0" pos="201.6" length="44.4" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_C_W_w_in_1" lane="w_in_1" pos="201.6" length="44.4" period="3600" file="NUL" />
+    <inductionLoop id="e1_C_W_w_in_0" lane="w_in_0" pos="181.6" period="3600" file="NUL" />
+    <inductionLoop id="e1_C_W_w_in_1" lane="w_in_1" pos="181.6" period="3600" file="NUL" />
+</additional>

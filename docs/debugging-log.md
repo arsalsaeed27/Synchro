@@ -1,9 +1,41 @@
 # Debugging log (real bugs only)
 
-## BUG-001 — short title
-- **Date / milestone:**
-- **Symptom:** what we saw
-- **How we traced it:** logs, breakpoints, sumo-gui, failing test…
-- **Root cause:**
-- **Fix:** commit
-- **Regression test:** test name
+## BUG-001 — School crossing silently discarded by netconvert
+- **Date / milestone:** 2026-12-02 · M1
+- **Symptom:** building synchro_town failed with `J2: phase groups name unknown approaches ['P']` — the WALK phase had no pedestrian links to control.
+- **How we traced it:** grepped the pass-1 `.net.xml` for `function="crossing"` (none) and saw walking areas at *every* junction; re-ran netconvert by hand and got `Warning: Invalid pedestrian topology at junction 'J2'; crossing ':J2_c0' starts and ends at walkingarea ':J2_w0'`. Our builder only failed on warnings in the second pass, so the first-pass warning was invisible.
+- **Root cause:** road lanes allow pedestrians by default, so the whole of J2 became one walkable area and the crossing had the same walking area at both ends; netconvert dropped it.
+- **Fix:** `sumo/build/netbuild.py` `write_plain` sets `disallow="pedestrian"` on every road edge (only School Road sidewalks are walkable); `build_network` now fails on warnings from *both* netconvert passes.
+- **Regression test:** `tests/unit/test_network_spec.py::test_synchro_town_has_every_feature`, `tests/integration/test_sumo_e2e.py::test_school_crossing_pedestrians_get_the_walk_phase`
+
+## BUG-002 — "Unsafe green phase" at J3
+- **Date / milestone:** 2026-12-02 · M1
+- **Symptom:** the build's load check failed: `Warning: Unsafe green phase 3 in tlLogic 'J3' … Lane 'j3s_out_0' is targeted by 2 'G'-links. (use 'g' instead)`.
+- **How we traced it:** the lane named in the warning is the single-lane Mall Road exit; both lanes of the two-lane one-way street go straight into it.
+- **Root cause:** the generated program gave every non-right-turn link a protected `G`, even when two green links merge into the same target lane.
+- **Fix:** `netbuild._green_state` — within a phase, only the first link into a target lane keeps `G`; the others become permissive `g` (yield).
+- **Regression test:** `tests/unit/test_network_spec.py::test_green_state_demotes_merging_links`, `tests/integration/test_sumo_e2e.py::test_network_loads_without_errors_or_warnings`
+
+## BUG-003 — Route files differ between identical runs
+- **Date / milestone:** 2026-12-02 · M1
+- **Symptom:** two duarouter runs with the same trips and `--seed` produced files that `cmp` reported as different (`char 79, line 3`).
+- **How we traced it:** `head` on both files: the header comment contains `generated on <timestamp>` and the full configuration with absolute paths.
+- **Root cause:** SUMO tools always write a provenance comment; duarouter 1.28 has no option to omit it.
+- **Fix:** `DemandGenerator._route` strips the leading comment block; the trip generator itself uses only seeded `random.Random` streams.
+- **Regression test:** `tests/integration/test_sumo_e2e.py::test_route_files_are_byte_identical`, `tests/unit/test_demand_trips.py::test_same_inputs_give_identical_trips`
+
+## BUG-004 — "Another vehicle type with the id 'wagon' exists"
+- **Date / milestone:** 2026-12-02 · M1
+- **Symptom:** SUMO refused to load a generated route file together with the network's `.sumocfg`: `Error: Another vehicle type (or distribution) with the id 'wagon' exists.`
+- **How we traced it:** the routed file contained `<vType id="wagon" …>` and `<vType id="car" …>` copies although the trips file had none.
+- **Root cause:** duarouter writes every vType a vehicle uses into its output; the `.sumocfg` already loads `common/vtypes.add.xml`.
+- **Fix:** `DemandGenerator._route` removes `<vType …/>` lines from duarouter's output, so `vtypes.add.xml` stays the single source (the ambulance type, never used in routes, is still defined for M2).
+- **Regression test:** `tests/integration/test_sumo_e2e.py::test_route_files_are_byte_identical` (asserts no `<vType`), `test_demo_junction_300_s`
+
+## BUG-005 — Garbled decision reasons in Windows logs
+- **Date / milestone:** 2026-12-02 · M1
+- **Symptom:** with `-v`, decision lines read `SWITCH → WALK: queue 8 veh vs 5 on E�W`.
+- **How we traced it:** only non-ASCII characters were affected (`→`, the en dash in `E–W`); Python reported `cp1252` as the encoding of the redirected stderr.
+- **Root cause:** on Windows, piped/redirected stdio uses the ANSI code page; `→` cannot be encoded (logging fell back to an escape) and `–` was written as a cp1252 byte.
+- **Fix:** `synchro/cli.py` `use_utf8` reconfigures stdout and stderr to UTF-8 in `configure_logging`.
+- **Regression test:** `tests/unit/test_cli.py::test_use_utf8_fixes_cp1252_streams`

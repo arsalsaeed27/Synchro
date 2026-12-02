@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tlLogics>
+    <tlLogic id="C" type="static" programID="0" offset="0">
+        <phase duration="40" state="rrrrGGGgrrrrGGGg" name="E–W" />
+        <phase duration="3" state="rrrryyyyrrrryyyy" name="E–W yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="E–W all-red" />
+        <phase duration="40" state="GGGgrrrrGGGgrrrr" name="N–S" />
+        <phase duration="3" state="yyyyrrrryyyyrrrr" name="N–S yellow" />
+        <phase duration="2" state="rrrrrrrrrrrrrrrr" name="N–S all-red" />
+    </tlLogic>
+</tlLogics>

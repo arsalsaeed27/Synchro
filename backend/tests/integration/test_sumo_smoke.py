@@ -43,7 +43,12 @@ EDGES_XML = "<edges>\n{}\n</edges>\n".format(
 def _run(cmd: list[str | Path], env: dict[str, str], cwd: Path) -> None:
     """Run a SUMO tool without a shell; fail the test with its output if it errors."""
     result = subprocess.run(
-        [str(c) for c in cmd], env=env, cwd=cwd, capture_output=True, text=True, check=False
+        [str(c) for c in cmd],
+        env=env,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0, f"{cmd[0]} failed:\n{result.stdout}\n{result.stderr}"
 

@@ -1,0 +1,148 @@
+{
+  "name": "demo_junction",
+  "title": "single signalised 4-way junction",
+  "net_file": "demo_junction.net.xml",
+  "sumocfg": "demo_junction.sumocfg",
+  "additional_files": [
+    "detectors.add.xml"
+  ],
+  "vtypes_file": "../common/vtypes.add.xml",
+  "junctions": [
+    {
+      "tls_id": "C",
+      "name": "Demo Junction",
+      "phases": [
+        {
+          "name": "E–W",
+          "green": 0,
+          "yellow": 1,
+          "all_red": 2,
+          "approaches": [
+            "E",
+            "W"
+          ],
+          "fixed_green_sec": 40
+        },
+        {
+          "name": "N–S",
+          "green": 3,
+          "yellow": 4,
+          "all_red": 5,
+          "approaches": [
+            "N",
+            "S"
+          ],
+          "fixed_green_sec": 40
+        }
+      ],
+      "approaches": [
+        {
+          "id": "E",
+          "kind": "vehicle",
+          "edge": "e_in_p",
+          "e2": [
+            "e2_C_E_e_in_p_0",
+            "e2_C_E_e_in_p_1",
+            "e2_C_E_e_in_p_2",
+            "e2_C_E_e_in_0",
+            "e2_C_E_e_in_1"
+          ],
+          "e1": [
+            "e1_C_E_e_in_0",
+            "e1_C_E_e_in_1"
+          ]
+        },
+        {
+          "id": "N",
+          "kind": "vehicle",
+          "edge": "n_in",
+          "e2": [
+            "e2_C_N_n_in_0",
+            "e2_C_N_n_in_1"
+          ],
+          "e1": [
+            "e1_C_N_n_in_0",
+            "e1_C_N_n_in_1"
+          ]
+        },
+        {
+          "id": "S",
+          "kind": "vehicle",
+          "edge": "s_in",
+          "e2": [
+            "e2_C_S_s_in_0",
+            "e2_C_S_s_in_1"
+          ],
+          "e1": [
+            "e1_C_S_s_in_0",
+            "e1_C_S_s_in_1"
+          ]
+        },
+        {
+          "id": "W",
+          "kind": "vehicle",
+          "edge": "w_in_p",
+          "e2": [
+            "e2_C_W_w_in_p_0",
+            "e2_C_W_w_in_p_1",
+            "e2_C_W_w_in_p_2",
+            "e2_C_W_w_in_0",
+            "e2_C_W_w_in_1"
+          ],
+          "e1": [
+            "e1_C_W_w_in_0",
+            "e1_C_W_w_in_1"
+          ]
+        }
+      ]
+    }
+  ],
+  "demand": {
+    "origins": [
+      {
+        "edge": "w_in",
+        "role": "main_eb",
+        "node": "W"
+      },
+      {
+        "edge": "e_in",
+        "role": "main_wb",
+        "node": "E"
+      },
+      {
+        "edge": "n_in",
+        "role": "side",
+        "node": "N"
+      },
+      {
+        "edge": "s_in",
+        "role": "side",
+        "node": "S"
+      }
+    ],
+    "sinks": [
+      {
+        "edge": "e_out",
+        "role": "main_e",
+        "node": "E"
+      },
+      {
+        "edge": "w_out",
+        "role": "main_w",
+        "node": "W"
+      },
+      {
+        "edge": "n_out",
+        "role": "side",
+        "node": "N"
+      },
+      {
+        "edge": "s_out",
+        "role": "side",
+        "node": "S"
+      }
+    ],
+    "bus_stops": [],
+    "school_walk": null
+  }
+}
