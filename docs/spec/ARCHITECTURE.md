@@ -9,7 +9,15 @@ Enums (`enums.py`, `enum.StrEnum`):
 - `ControlMode`: ADAPTIVE, FIXED_TIMER
 - `RunStatus`: QUEUED, RUNNING, COMPLETED, FAILED
 - `DemandType`: ROUTINE, RUSH_HOUR, SCHOOL_DISMISSAL, UNEVEN
-- `IncidentType`: LANE_CLOSURE, ROAD_BLOCKAGE, DEMAND_SURGE, EMERGENCY_VEHICLE
+- `IncidentType`: LANE_CLOSURE, ROAD_BLOCKAGE, DEMAND_SURGE, EMERGENCY_VEHICLE, SPEED_RESTRICTION (added in M2)
+
+Incident rules (M2):
+- Two incidents may not change the same setting (access, or speed limit) of the same lane while both are in
+  effect: the second is rejected with `ConflictError` → **409**. A road blockage holds the access setting of
+  every car lane of its edge; a speed restriction holds the speed setting of every car lane. Demand surges and
+  emergency vehicles change no lane setting.
+- While a junction is pre-empted for an emergency vehicle the pedestrian maximum-wait rule is **suspended**
+  there, so a pedestrian may wait longer than 60 s + clearance during an emergency.
 - `DetectorType`: E1, E2
 
 Entities (attributes; every entity has `id: int` PK unless noted):
@@ -76,15 +84,17 @@ FastAPI dependency on every route except `/auth/login`.
 ### Endpoints (base `/api`)
 | Method + path | Roles | Success | Errors |
 |---|---|---|---|
-| POST /auth/login | public | 200 {access_token} | 401 (same message for unknown user and wrong password) |
+| POST /auth/login | public | 200 {access_token} | 401 (same message for unknown user and wrong password), 422, 429 (too many failures) |
 | GET /auth/me | all | 200 | 401 |
 | GET /users · POST /users | ADMIN | 200 · 201 | 401, 403, 422, 409 (username taken) |
-| PATCH /users/{id}/role · DELETE /users/{id} | ADMIN | 200 · 204 | 401, 403, 404 |
+| PATCH /users/{id}/role · DELETE /users/{id} | ADMIN | 200 · 204 | 401, 403, 404, 409 (last admin), 422 |
 | GET /networks · GET /networks/{id} | all | 200 | 401, 404 |
 | POST /networks (import .net.xml + optional .poly.xml) | ADMIN | 201 | 401, 403, 422 |
 | GET /networks/{id}/geometry | all | 200 (cached JSON, see FRONTEND.md) | 401, 404 |
 | GET /scenarios · GET /scenarios/{id} | all | 200 | 401, 404 |
-| POST /scenarios · DELETE /scenarios/{id} | ADMIN, ANALYST | 201 · 204 | 401, 403, 422 |
+| POST /scenarios · PATCH /scenarios/{id} · DELETE /scenarios/{id} | ADMIN, ANALYST | 201 · 200 · 204 | 401, 403, 404, 409 (has runs, or overlapping incidents), 422 |
+| PATCH /runs/{id} {paused?, speed?} | ADMIN, ANALYST | 200 | 401, 403, 404, 409 (not running), 422 |
+| GET /runs/{id}/decisions · /metrics · /incidents | all | 200 | 401, 404 |
 | POST /runs {scenario_id, mode, speed} | ADMIN, ANALYST | **202** {run_id} (status QUEUED) | 401, 403, 404, 422, 429 (4 runs active) |
 | GET /runs · GET /runs/{id} | all | 200 | 401, 404 |
 | DELETE /runs/{id} (stop) | ADMIN, ANALYST | 202 | 401, 403, 404, 409 (not running) |
@@ -93,6 +103,26 @@ FastAPI dependency on every route except `/auth/login`.
 | DELETE /incidents/{id} (clear) | ADMIN, ANALYST | 202 | 401, 403, 404, 409 |
 | GET /results/{run_id}/compare | all | 200 ComparisonResult · **202** baseline started (ADMIN/ANALYST) | 401, 404 (no baseline and caller is VIEWER) |
 | GET /results/{comparison_id}/export?format=csv\|pdf | all | 200 file | 401, 404, 422 |
+
+List endpoints (users, networks, scenarios, runs, decisions, metrics) take `limit` and `offset` and return
+`{items, total, limit, offset}`; `GET /runs/{id}/incidents` returns a plain array. WebSocket messages and close codes: FRONTEND.md.
+
+### Comparison results JSON (`python -m synchro.cli compare --all --json FILE`)
+```json
+{ "seed": 2026, "duration_sec": 3600, "coordination": true,
+  "comparisons": [{
+    "network": "synchro_town", "scenario": "RUSH_HOUR",
+    "fixed":    {"avg_waiting_time_sec": 143.4, "avg_queue_length": 24.83, "max_queue_length": 84,
+                 "avg_travel_time_sec": 293.0, "throughput_veh": 2597, "vehicles_completed": 2597,
+                 "duration_sec": 3600},
+    "adaptive": { "...same fields...": 0 },
+    "change_pct": {"waiting_time": -77.55, "queue": -67.78, "max_queue": -50.0,
+                   "travel_time": -45.53, "throughput": 21.91}
+  }] }
+```
+`change_pct` = (adaptive − fixed) / fixed × 100, rounded to 2 decimals; `null` when the fixed value is 0 and
+the adaptive value is not. `throughput_veh` is vehicles per hour. The API's comparison response (M3) uses the
+same `fixed` / `adaptive` / `change_pct` objects.
 
 ## 5. Exception hierarchy (`synchro/errors.py`) → HTTP mapping (`api/error_handlers.py`)
 ```
@@ -103,11 +133,13 @@ SynchroError
 │   ├── RunNotActiveError        → 409
 │   └── UsernameTakenError       → 409
 ├── CapacityExceededError        → 429  (too many concurrent runs)
+│   └── TooManyAttemptsError     → 429  (too many failed logins)
 ├── AuthError                    → 401
 ├── PermissionDeniedError        → 403
 ├── InvalidTargetError (DomainValidationError) → 422
 └── SimulationError              → 500 (run marked FAILED)
     ├── SumoStartError
+    ├── UnknownMessageError      (unknown inter-process message)
     └── TraciConnectionError     (one reconnect attempt, then FAILED)
 ```
 Every error response body: `{"error": "<ClassName>", "message": "<human text>", "run_id"?: int}`.

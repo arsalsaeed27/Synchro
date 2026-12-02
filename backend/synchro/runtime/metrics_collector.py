@@ -1,6 +1,6 @@
 """MetricsCollector: turns run events into MetricSnapshots, a decision log and a RunSummary (§8).
 
-In-memory for M1; in M3 it bulk-inserts into the database every 10 sim-seconds.
+It only aggregates in memory; the API stores the samples through RunPersister.
 """
 
 from __future__ import annotations

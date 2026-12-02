@@ -150,6 +150,7 @@
     "w_in_p",
     "w_out"
   ],
+  "one_way": [],
   "demand": {
     "origins": [
       {

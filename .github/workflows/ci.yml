@@ -8,6 +8,20 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: synchro
+          POSTGRES_DB: synchro
+          # a throw-away database inside the CI job: no password to store in the repository
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U synchro" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://synchro@localhost:5432/synchro
     defaults:
       run:
         working-directory: backend
@@ -25,17 +39,18 @@ jobs:
       - name: Ruff
         run: |
           ruff check .
-          ruff check --config pyproject.toml ../sumo/build
+          ruff check --config pyproject.toml ../sumo/build ../scripts
       - name: Black
         # sumo/build files are passed explicitly: black excludes "build" folders by default
         run: |
           black --check .
-          black --config pyproject.toml --check ../sumo/build/*.py
+          black --config pyproject.toml --check ../sumo/build/*.py ../scripts/*.py
       - name: Mypy
         run: |
-          mypy --strict synchro
+          mypy --strict synchro tests
+          mypy --strict ../scripts/demo_flow.py ../scripts/optimised_fixed_baseline.py
           cd ../sumo/build && mypy --strict --config-file ../../backend/pyproject.toml build_networks.py
-      - name: Pytest (no SUMO on CI)
+      - name: Pytest (PostgreSQL service, no SUMO on CI)
         run: pytest -m "not sumo"
 
   frontend:

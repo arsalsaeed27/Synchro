@@ -35,6 +35,22 @@ class Settings(BaseSettings):
     )
 
     database_url: str = "postgresql+psycopg://synchro:synchro@localhost:5432/synchro"
+    # Accounts created by `python -m synchro.cli seed`. No defaults here on purpose: they come from
+    # the environment (see .env.example for the development values).
+    seed_admin_username: str | None = None
+    seed_admin_password: SecretStr | None = None
+    seed_analyst_username: str | None = None
+    seed_analyst_password: SecretStr | None = None
+    seed_viewer_username: str | None = None
+    seed_viewer_password: SecretStr | None = None
+    # API
+    cors_origins: tuple[str, ...] = ("http://localhost:5173",)
+    login_max_failures: int = Field(default=5, gt=0)  # per client and username ...
+    login_window_sec: int = Field(default=60, gt=0)  # ... within this many seconds
+    bcrypt_rounds: int = Field(default=12, ge=4, le=16)  # tests lower it to stay fast
+    max_upload_mb: int = Field(default=20, gt=0)  # network import
+    imports_dir: Path = REPO_ROOT / "sumo" / "imported"  # uploaded networks (git-ignored)
+    stream_queue_size: int = Field(default=100, ge=10)  # messages buffered per live viewer
     sumo_home: Path | None = None
     jwt_secret: SecretStr = SecretStr("change-me")
     jwt_algorithm: str = "HS256"

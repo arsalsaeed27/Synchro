@@ -75,6 +75,7 @@ class StubSource:
     """Applies queued incidents at their start time, clears them at their end."""
 
     def __init__(self) -> None:
+        self.rejected: list[tuple[IncidentSpec, str]] = []
         self.waiting: list[IncidentSpec] = []
         self.active: list[IncidentSpec] = []
         self.restored_all = 0

@@ -760,6 +760,7 @@
     "wb3_p",
     "wb4"
   ],
+  "one_way": [],
   "demand": {
     "origins": [
       {

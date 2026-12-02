@@ -58,6 +58,10 @@ class CapacityExceededError(SynchroError):
     """Too many simulation runs are active at once → 429."""
 
 
+class TooManyAttemptsError(CapacityExceededError):
+    """Too many failed logins from one client → 429 (login throttling)."""
+
+
 class AuthError(SynchroError):
     """Missing, invalid or expired credentials → 401."""
 
@@ -72,6 +76,10 @@ class SimulationError(SynchroError):
 
 class SumoStartError(SimulationError):
     """The SUMO process (or a SUMO tool) could not be found or started."""
+
+
+class UnknownMessageError(SimulationError):
+    """A process received a command or event of a type it does not know → 500."""
 
 
 class TraciConnectionError(SimulationError):

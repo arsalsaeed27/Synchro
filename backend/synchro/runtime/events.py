@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from synchro.domain.incidents import IncidentEvent
+from synchro.domain.incidents import IncidentEvent, IncidentSpec
 from synchro.domain.value_objects import (
     CompletedTrip,
     JunctionState,
+    MetricSnapshot,
     PhaseDecisionLog,
     RunSummary,
 )
@@ -49,3 +50,9 @@ class RunEventListener(ABC):
 
     def on_incident_ended(self, event: IncidentEvent) -> None:  # noqa: B027 - optional hook
         """Called when an incident is cleared and the network restored (default: ignore)."""
+
+    def on_incident_rejected(self, incident: IncidentSpec, reason: str) -> None:  # noqa: B027
+        """Called when an incident could not be applied (default: ignore)."""
+
+    def on_metrics(self, samples: Sequence[MetricSnapshot]) -> None:  # noqa: B027
+        """Called with new metric samples (used across the process boundary; default: ignore)."""

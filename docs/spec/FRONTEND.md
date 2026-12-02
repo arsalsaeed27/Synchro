@@ -18,7 +18,7 @@ Red/amber/green are reserved for traffic state.
 | Dashboard | / | all | KPIs of latest comparison, recent runs, quick "New scenario", network cards |
 | Scenario Builder | /scenarios/new, /scenarios | ADMIN, ANALYST (VIEWER read-only list) | network cards, demand preset cards, duration, seed, demand level, vehicle-mix sliders (sum 100 %), coordination + wagon-stop toggles, summary panel, "Save and run adaptive", "Run both and compare" |
 | Live Monitor | /runs/:id | all (incident panel hidden for VIEWER) | 3D view + overlay panels (below) |
-| Results | /results/:runId | all | headline % card, KPI change cards, per-junction bars (fixed vs adaptive), queue-over-time line chart, incident list, recent runs, CSV/PDF export; 202 → "baseline running" state with polling |
+| Results (data shape: ARCHITECTURE.md "Comparison results JSON") | /results/:runId | all | headline % card, KPI change cards, per-junction bars (fixed vs adaptive), queue-over-time line chart, incident list, recent runs, CSV/PDF export; 202 → "baseline running" state with polling |
 | Admin · Users | /admin/users | ADMIN | list, create, change role, delete |
 | Admin · Networks | /admin/networks | ADMIN | list, import .net.xml (+ .poly.xml) |
 
@@ -30,8 +30,10 @@ Full-viewport 3D canvas; translucent panels on top (as in the prototype):
 - Top bar: run name, network, scenario, seed, status pill, sim clock, speed select (1×/3×/6×), Stop.
 - Left: live KPIs (avg wait, queued now, throughput, vehicles); signal list (per junction: phase, stage, seconds);
   Konva **minimap** of the corridor with vehicles as dots and the camera frustum.
-- Right: incident panel (Lane closure, Road blockage, Demand surge, Emergency vehicle; road select from geometry;
-  duration) and the **controller decision feed** (time · junction · action · reason, colour by action).
+- Right: incident panel (Lane closure, Road blockage, Speed restriction, Demand surge, Emergency vehicle; road
+  select from geometry; duration) and the **controller decision feed** (time · junction · action · reason, colour
+  by action). An incident that would change the same lane setting as an active one is refused (409). While a
+  junction is pre-empted for an ambulance, pedestrians there may wait longer than usual.
 - Bottom: camera presets (Overview, each junction close-up, Follow ambulance), Adaptive/Fixed label (read-only —
   mode is chosen when the run starts).
 - Bottom-left: queue-length-over-time chart (Recharts, last 10 min).
@@ -78,3 +80,20 @@ Generated once per network with sumolib (+ the .poly.xml) and cached as `network
 {"type":"run_end","status":"COMPLETED|FAILED","summary":{…}}
 ```
 Max 10 snapshots/s; vehicles as compact arrays to keep messages small.
+
+Two further message types, and the extra fields of the ones above:
+```json
+{"type":"status","run_id":5,"status":"QUEUED|RUNNING|COMPLETED|FAILED","speed":"1x","paused":false,"t":40}
+{"type":"metrics","t":750,"samples":[{"sim_time_sec":750,"tls_id":"J2","queue_length":9,"avg_waiting_time_sec":21.4,"throughput_veh":6}]}
+```
+- `decision` also carries `tls_id`. `incident` carries `state` `applied|cleared|rejected`; a rejected one has
+  `reason`, and its `incident_type` and `edge` may be absent (take them from the POST response by `id`).
+- `run_end` has `summary: null` and an `error` string when the run FAILED or was stopped ("Stopped by user").
+- Authentication: the `token` query parameter (browsers cannot set WebSocket headers). Path `/ws/runs/{id}`,
+  also served at `/api/ws/runs/{id}`.
+- Close codes: 1000 after `run_end`; 4401 missing or invalid token; 4404 unknown run.
+- On connect: `status`, then the latest `snapshot` if the run is live. A finished run sends `status`, `run_end`.
+  Decisions and incidents from before the connection are not replayed: use `GET /runs/{id}/decisions|incidents`.
+- Slow clients never stall the simulation: each viewer has a bounded buffer (100 messages, `STREAM_QUEUE_SIZE`).
+  When it is full the oldest `snapshot`/`metrics` is dropped first, then the oldest `decision`; `incident`,
+  `status` and `run_end` are never dropped.

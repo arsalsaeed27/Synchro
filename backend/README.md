@@ -36,17 +36,27 @@ docker compose up -d db
 docker compose ps                    # STATUS should show "(healthy)"
 ```
 
+Then create the tables and the demo data, and start the API (inside backend/, venv active):
+```powershell
+alembic upgrade head
+python -m synchro.cli seed          # users from SEED_* in .env, 3 networks, 12 scenarios
+uvicorn synchro.api.main:app        # http://localhost:8000/docs
+```
+Run ONE uvicorn worker: the simulation manager lives in that process. Endpoints, the live stream and
+the end-to-end check (`scripts/demo_flow.py`) are described in [HANDOFF.md](../HANDOFF.md).
+
 ## 4. Quality gate (run inside backend\ with the venv active)
 ```powershell
 ruff check .
 black --check .
-mypy --strict synchro
-pytest                               # everything, including the SUMO tests
-pytest -m "not sumo"                 # what CI runs (no SUMO on CI)
+mypy --strict synchro tests
+pytest                               # everything; needs the database and SUMO
+pytest -m "not sumo"                 # what CI runs (PostgreSQL service, no SUMO)
 pytest -m sumo -v                    # only the tests that start a real SUMO
 pytest --cov=synchro --cov-report=term-missing
-# network builders (outside the package):
-ruff check --config pyproject.toml ..\sumo\build
+# tests use their own database, synchro_test, on the same server (created automatically)
+# network builders and scripts (outside the package):
+ruff check --config pyproject.toml ..\sumo\build ..\scripts
 black --config pyproject.toml --check ..\sumo\build\build_networks.py ..\sumo\build\netbuild.py ..\sumo\build\demo_junction.py ..\sumo\build\synchro_town.py
 ```
 
