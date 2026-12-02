@@ -13,6 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import demo_junction
+import murree_road
 import synchro_town
 from netbuild import NetworkDesign, build_network
 
@@ -21,6 +22,7 @@ log = logging.getLogger("synchro.build")
 BUILDERS: dict[str, Callable[[], NetworkDesign]] = {
     "demo_junction": demo_junction.design,
     "synchro_town": synchro_town.design,
+    "murree_road": murree_road.design,
 }
 
 # SIMULATION.md §2. Shares are defaults for Scenario.vehicle_mix; ambulance only via incidents.

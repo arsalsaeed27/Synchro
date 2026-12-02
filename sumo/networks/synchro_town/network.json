@@ -51,28 +51,54 @@
           "e1": [
             "e1_J1_E_wb_j2_p1_0",
             "e1_J1_E_wb_j2_p1_1"
-          ]
+          ],
+          "upstream_edges": [
+            "wb_j2_p1",
+            "wb_p1_j1"
+          ],
+          "through_links": [],
+          "turn_links": []
         },
         {
           "id": "N",
           "kind": "vehicle",
-          "edge": "j1n_in",
+          "edge": "j1n_in_p",
           "e2": [
+            "e2_J1_N_j1n_in_p_0",
+            "e2_J1_N_j1n_in_p_1",
             "e2_J1_N_j1n_in_0"
           ],
           "e1": [
             "e1_J1_N_j1n_in_0"
+          ],
+          "upstream_edges": [
+            "j1n_in",
+            "j1n_in_p"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "J1>J2:W"
           ]
         },
         {
           "id": "S",
           "kind": "vehicle",
-          "edge": "j1s_in",
+          "edge": "j1s_in_p",
           "e2": [
+            "e2_J1_S_j1s_in_p_0",
+            "e2_J1_S_j1s_in_p_1",
             "e2_J1_S_j1s_in_0"
           ],
           "e1": [
             "e1_J1_S_j1s_in_0"
+          ],
+          "upstream_edges": [
+            "j1s_in",
+            "j1s_in_p"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "J1>J2:W"
           ]
         },
         {
@@ -89,8 +115,32 @@
           "e1": [
             "e1_J1_W_eb_w_p1_0",
             "e1_J1_W_eb_w_p1_1"
-          ]
+          ],
+          "upstream_edges": [
+            "eb_p1_j1",
+            "eb_w_p1"
+          ],
+          "through_links": [
+            "J1>J2:W"
+          ],
+          "turn_links": []
         }
+      ],
+      "signal_links": [
+        "S",
+        "S",
+        "S",
+        "E",
+        "E",
+        "E",
+        "E",
+        "N",
+        "N",
+        "N",
+        "W",
+        "W",
+        "W",
+        "W"
       ]
     },
     {
@@ -138,24 +188,45 @@
           "e2": [
             "e2_J2_E_wb_p2_j2_0",
             "e2_J2_E_wb_p2_j2_1",
-            "e2_J2_E_wb_p2_j2_2",
-            "e2_J2_E_wb_u_p2_0",
-            "e2_J2_E_wb_u_p2_1"
+            "e2_J2_E_wb_p2_j2_2"
           ],
           "e1": [
             "e1_J2_E_wb_u_p2_0",
             "e1_J2_E_wb_u_p2_1"
+          ],
+          "upstream_edges": [
+            "eb_j2_u",
+            "wb_j3_u",
+            "wb_p2_j2",
+            "wb_u_p2"
+          ],
+          "through_links": [
+            "J2>J1:E"
+          ],
+          "turn_links": [
+            "J2>J4:S"
           ]
         },
         {
           "id": "N",
           "kind": "vehicle",
-          "edge": "j2n_in",
+          "edge": "j2n_in_p",
           "e2": [
+            "e2_J2_N_j2n_in_p_0",
+            "e2_J2_N_j2n_in_p_1",
             "e2_J2_N_j2n_in_0"
           ],
           "e1": [
             "e1_J2_N_j2n_in_0"
+          ],
+          "upstream_edges": [
+            "j2n_in",
+            "j2n_in_p"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "J2>J1:E",
+            "J2>J3:W"
           ]
         },
         {
@@ -167,6 +238,16 @@
           ],
           "e1": [
             "e1_J2_S_j2s_in_1"
+          ],
+          "upstream_edges": [
+            "j2s_in"
+          ],
+          "through_links": [
+            "J2>J4:S"
+          ],
+          "turn_links": [
+            "J2>J1:E",
+            "J2>J3:W"
           ]
         },
         {
@@ -184,6 +265,19 @@
             "e1_J2_W_eb_sa_sb_0",
             "e1_J2_W_svc_0",
             "e1_J2_W_eb_sa_sb_1"
+          ],
+          "upstream_edges": [
+            "eb_j1_sa",
+            "eb_p2_j2",
+            "eb_sa_sb",
+            "eb_sb_p2",
+            "svc"
+          ],
+          "through_links": [
+            "J2>J3:W"
+          ],
+          "turn_links": [
+            "J2>J4:S"
           ]
         },
         {
@@ -197,6 +291,23 @@
             ":J2_w1"
           ]
         }
+      ],
+      "signal_links": [
+        "S",
+        "S",
+        "S",
+        "E",
+        "E",
+        "E",
+        "E",
+        "N",
+        "N",
+        "N",
+        "W",
+        "W",
+        "W",
+        "W",
+        "P"
       ]
     },
     {
@@ -238,7 +349,14 @@
           "e1": [
             "e1_J3_E_wb_e_j3_0",
             "e1_J3_E_wb_e_j3_1"
-          ]
+          ],
+          "upstream_edges": [
+            "wb_e_j3"
+          ],
+          "through_links": [
+            "J3>J2:E"
+          ],
+          "turn_links": []
         },
         {
           "id": "N",
@@ -251,17 +369,34 @@
           "e1": [
             "e1_J3_N_j3n_in_0",
             "e1_J3_N_j3n_in_1"
+          ],
+          "upstream_edges": [
+            "j3n_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "J3>J2:E"
           ]
         },
         {
           "id": "S",
           "kind": "vehicle",
-          "edge": "j3s_in",
+          "edge": "j3s_in_p",
           "e2": [
+            "e2_J3_S_j3s_in_p_0",
+            "e2_J3_S_j3s_in_p_1",
             "e2_J3_S_j3s_in_0"
           ],
           "e1": [
             "e1_J3_S_j3s_in_0"
+          ],
+          "upstream_edges": [
+            "j3s_in",
+            "j3s_in_p"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "J3>J2:E"
           ]
         },
         {
@@ -278,8 +413,29 @@
           "e1": [
             "e1_J3_W_eb_u_p3_0",
             "e1_J3_W_eb_u_p3_1"
-          ]
+          ],
+          "upstream_edges": [
+            "eb_j2_u",
+            "eb_p3_j3",
+            "eb_u_p3"
+          ],
+          "through_links": [],
+          "turn_links": []
         }
+      ],
+      "signal_links": [
+        "S",
+        "S",
+        "E",
+        "E",
+        "E",
+        "N",
+        "N",
+        "N",
+        "N",
+        "W",
+        "W",
+        "W"
       ]
     },
     {
@@ -318,6 +474,13 @@
           ],
           "e1": [
             "e1_J4_E_j4e_in_0"
+          ],
+          "upstream_edges": [
+            "j4e_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "J4>J2:N"
           ]
         },
         {
@@ -329,7 +492,12 @@
           ],
           "e1": [
             "e1_J4_S_j2n_out_0"
-          ]
+          ],
+          "upstream_edges": [
+            "j2n_out"
+          ],
+          "through_links": [],
+          "turn_links": []
         },
         {
           "id": "W",
@@ -340,10 +508,230 @@
           ],
           "e1": [
             "e1_J4_W_j4w_in_0"
+          ],
+          "upstream_edges": [
+            "j4w_in"
+          ],
+          "through_links": [],
+          "turn_links": [
+            "J4>J2:N"
           ]
         }
+      ],
+      "signal_links": [
+        "S",
+        "S",
+        "E",
+        "E",
+        "W",
+        "W"
       ]
     }
+  ],
+  "links": [
+    {
+      "id": "J1>J2:W",
+      "from": "J1",
+      "to": "J2",
+      "to_approach": "W",
+      "entry_edges": [
+        "eb_j1_sa"
+      ],
+      "edges": [
+        {
+          "id": "eb_j1_sa",
+          "length": 70.05,
+          "to_stop": 287.49
+        },
+        {
+          "id": "eb_p2_j2",
+          "length": 37.85,
+          "to_stop": 0.0
+        },
+        {
+          "id": "eb_sa_sb",
+          "length": 202.97,
+          "to_stop": 84.52
+        },
+        {
+          "id": "eb_sb_p2",
+          "length": 46.67,
+          "to_stop": 37.85
+        },
+        {
+          "id": "svc",
+          "length": 218.41,
+          "to_stop": 84.52
+        }
+      ],
+      "length_m": 357.5,
+      "free_flow_sec": 25.7,
+      "capacity_veh": 129
+    },
+    {
+      "id": "J2>J3:W",
+      "from": "J2",
+      "to": "J3",
+      "to_approach": "W",
+      "entry_edges": [
+        "eb_j2_u"
+      ],
+      "edges": [
+        {
+          "id": "eb_j2_u",
+          "length": 191.15,
+          "to_stop": 180.95
+        },
+        {
+          "id": "eb_p3_j3",
+          "length": 34.64,
+          "to_stop": 0.0
+        },
+        {
+          "id": "eb_u_p3",
+          "length": 146.31,
+          "to_stop": 34.64
+        }
+      ],
+      "length_m": 372.1,
+      "free_flow_sec": 26.8,
+      "capacity_veh": 103
+    },
+    {
+      "id": "J2>J4:S",
+      "from": "J2",
+      "to": "J4",
+      "to_approach": "S",
+      "entry_edges": [
+        "j2n_out"
+      ],
+      "edges": [
+        {
+          "id": "j2n_out",
+          "length": 280.9,
+          "to_stop": 0.0
+        }
+      ],
+      "length_m": 280.9,
+      "free_flow_sec": 20.2,
+      "capacity_veh": 37
+    },
+    {
+      "id": "J2>J1:E",
+      "from": "J2",
+      "to": "J1",
+      "to_approach": "E",
+      "entry_edges": [
+        "wb_j2_p1"
+      ],
+      "edges": [
+        {
+          "id": "wb_j2_p1",
+          "length": 338.58,
+          "to_stop": 34.64
+        },
+        {
+          "id": "wb_p1_j1",
+          "length": 34.64,
+          "to_stop": 0.0
+        }
+      ],
+      "length_m": 373.2,
+      "free_flow_sec": 26.9,
+      "capacity_veh": 104
+    },
+    {
+      "id": "J3>J2:E",
+      "from": "J3",
+      "to": "J2",
+      "to_approach": "E",
+      "entry_edges": [
+        "wb_j3_u"
+      ],
+      "edges": [
+        {
+          "id": "wb_j3_u",
+          "length": 189.15,
+          "to_stop": 182.96
+        },
+        {
+          "id": "wb_p2_j2",
+          "length": 86.65,
+          "to_stop": 0.0
+        },
+        {
+          "id": "wb_u_p2",
+          "length": 96.31,
+          "to_stop": 86.65
+        }
+      ],
+      "length_m": 372.1,
+      "free_flow_sec": 26.8,
+      "capacity_veh": 110
+    },
+    {
+      "id": "J4>J2:N",
+      "from": "J4",
+      "to": "J2",
+      "to_approach": "N",
+      "entry_edges": [
+        "j2n_in"
+      ],
+      "edges": [
+        {
+          "id": "j2n_in",
+          "length": 243.8,
+          "to_stop": 29.1
+        },
+        {
+          "id": "j2n_in_p",
+          "length": 29.1,
+          "to_stop": 0.0
+        }
+      ],
+      "length_m": 272.9,
+      "free_flow_sec": 19.6,
+      "capacity_veh": 40
+    }
+  ],
+  "edges": [
+    "eb_j1_sa",
+    "eb_j2_u",
+    "eb_j3_e",
+    "eb_p1_j1",
+    "eb_p2_j2",
+    "eb_p3_j3",
+    "eb_sa_sb",
+    "eb_sb_p2",
+    "eb_u_p3",
+    "eb_w_p1",
+    "j1n_in",
+    "j1n_in_p",
+    "j1n_out",
+    "j1s_in",
+    "j1s_in_p",
+    "j1s_out",
+    "j2n_in",
+    "j2n_in_p",
+    "j2n_out",
+    "j2s_in",
+    "j2s_out",
+    "j3n_in",
+    "j3s_in",
+    "j3s_in_p",
+    "j3s_out",
+    "j4e_in",
+    "j4e_out",
+    "j4w_in",
+    "j4w_out",
+    "svc",
+    "wb_e_j3",
+    "wb_j1_w",
+    "wb_j2_p1",
+    "wb_j3_u",
+    "wb_p1_j1",
+    "wb_p2_j2",
+    "wb_u_p2"
   ],
   "demand": {
     "origins": [
@@ -454,6 +842,7 @@
       "to": "j2s_out",
       "from_pos": 212.93,
       "to_pos": 25.0
-    }
+    },
+    "side_scale": 0.75
   }
 }

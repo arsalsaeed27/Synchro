@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edges>
+    <edge id="eb0" from="MW" to="ECC" numLanes="3" speed="13.89" priority="3" shape="-300,0 -285,1.5 -80,1.5" name="Murree Road" disallow="pedestrian" />
+    <edge id="eb0_p" from="ECC" to="CC" numLanes="4" speed="13.89" priority="3" shape="-80,1.5 -15,1.5 0,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="eb1" from="CC" to="ECH" numLanes="3" speed="13.89" priority="3" shape="0,0 15,1.5 2040,1.5" name="Murree Road" disallow="pedestrian" />
+    <edge id="eb1_p" from="ECH" to="CH" numLanes="4" speed="13.89" priority="3" shape="2040,1.5 2105,1.5 2120,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="eb2" from="CH" to="ESR" numLanes="3" speed="13.89" priority="3" shape="2120,0 2135,1.5 3270,1.5" name="Murree Road" disallow="pedestrian" />
+    <edge id="eb2_p" from="ESR" to="SR" numLanes="4" speed="13.89" priority="3" shape="3270,1.5 3335,1.5 3350,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="eb3" from="SR" to="ERR" numLanes="3" speed="13.89" priority="3" shape="3350,0 3365,1.5 4070,1.5" name="Murree Road" disallow="pedestrian" />
+    <edge id="eb3_p" from="ERR" to="RR" numLanes="4" speed="13.89" priority="3" shape="4070,1.5 4135,1.5 4150,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="eb4" from="RR" to="ME" numLanes="3" speed="13.89" priority="3" shape="4150,0 4165,1.5 4435,1.5 4450,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="wb0" from="ME" to="WRR" numLanes="3" speed="13.89" priority="3" shape="4450,0 4435,-1.5 4230,-1.5" name="Murree Road" disallow="pedestrian" />
+    <edge id="wb0_p" from="WRR" to="RR" numLanes="4" speed="13.89" priority="3" shape="4230,-1.5 4165,-1.5 4150,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="wb1" from="RR" to="WSR" numLanes="3" speed="13.89" priority="3" shape="4150,0 4135,-1.5 3430,-1.5" name="Murree Road" disallow="pedestrian" />
+    <edge id="wb1_p" from="WSR" to="SR" numLanes="4" speed="13.89" priority="3" shape="3430,-1.5 3365,-1.5 3350,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="wb2" from="SR" to="WCH" numLanes="3" speed="13.89" priority="3" shape="3350,0 3335,-1.5 2200,-1.5" name="Murree Road" disallow="pedestrian" />
+    <edge id="wb2_p" from="WCH" to="CH" numLanes="4" speed="13.89" priority="3" shape="2200,-1.5 2135,-1.5 2120,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="wb3" from="CH" to="WCC" numLanes="3" speed="13.89" priority="3" shape="2120,0 2105,-1.5 80,-1.5" name="Murree Road" disallow="pedestrian" />
+    <edge id="wb3_p" from="WCC" to="CC" numLanes="4" speed="13.89" priority="3" shape="80,-1.5 15,-1.5 0,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="wb4" from="CC" to="MW" numLanes="3" speed="13.89" priority="3" shape="0,0 -15,-1.5 -285,-1.5 -300,0" name="Murree Road" disallow="pedestrian" />
+    <edge id="CC_n_in" from="CCN" to="CC" numLanes="2" speed="13.89" priority="2" name="Iqbal Road" disallow="pedestrian" />
+    <edge id="CC_n_out" from="CC" to="CCN" numLanes="2" speed="13.89" priority="2" name="Iqbal Road" disallow="pedestrian" />
+    <edge id="CC_s_in" from="CCS" to="CC" numLanes="2" speed="13.89" priority="2" name="Abdul Hameed Khan Road" disallow="pedestrian" />
+    <edge id="CC_s_out" from="CC" to="CCS" numLanes="2" speed="13.89" priority="2" name="Abdul Hameed Khan Road" disallow="pedestrian" />
+    <edge id="CH_n_in" from="CHN" to="CH" numLanes="2" speed="13.89" priority="2" name="Commercial Market Road" disallow="pedestrian" />
+    <edge id="CH_n_out" from="CH" to="CHN" numLanes="2" speed="13.89" priority="2" name="Commercial Market Road" disallow="pedestrian" />
+    <edge id="CH_s_in" from="CHS" to="CH" numLanes="2" speed="13.89" priority="2" name="Iran Road" disallow="pedestrian" />
+    <edge id="CH_s_out" from="CH" to="CHS" numLanes="2" speed="13.89" priority="2" name="Iran Road" disallow="pedestrian" />
+    <edge id="SR_n_in" from="SRN" to="SR" numLanes="2" speed="13.89" priority="2" name="6th Road" disallow="pedestrian" />
+    <edge id="SR_n_out" from="SR" to="SRN" numLanes="2" speed="13.89" priority="2" name="6th Road" disallow="pedestrian" />
+    <edge id="SR_s_in" from="SRS" to="SR" numLanes="2" speed="13.89" priority="2" name="6th Road" disallow="pedestrian" />
+    <edge id="SR_s_out" from="SR" to="SRS" numLanes="2" speed="13.89" priority="2" name="6th Road" disallow="pedestrian" />
+    <edge id="RR_n_in" from="RRN" to="RR" numLanes="2" speed="13.89" priority="2" name="Rawal Road" disallow="pedestrian" />
+    <edge id="RR_n_out" from="RR" to="RRN" numLanes="2" speed="13.89" priority="2" name="Rawal Road" disallow="pedestrian" />
+    <edge id="RR_s_in" from="RRS" to="RR" numLanes="2" speed="13.89" priority="2" name="Rawal Road" disallow="pedestrian" />
+    <edge id="RR_s_out" from="RR" to="RRS" numLanes="2" speed="13.89" priority="2" name="Rawal Road" disallow="pedestrian" />
+</edges>

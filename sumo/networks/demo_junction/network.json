@@ -50,7 +50,13 @@
           "e1": [
             "e1_C_E_e_in_0",
             "e1_C_E_e_in_1"
-          ]
+          ],
+          "upstream_edges": [
+            "e_in",
+            "e_in_p"
+          ],
+          "through_links": [],
+          "turn_links": []
         },
         {
           "id": "N",
@@ -63,7 +69,12 @@
           "e1": [
             "e1_C_N_n_in_0",
             "e1_C_N_n_in_1"
-          ]
+          ],
+          "upstream_edges": [
+            "n_in"
+          ],
+          "through_links": [],
+          "turn_links": []
         },
         {
           "id": "S",
@@ -76,7 +87,12 @@
           "e1": [
             "e1_C_S_s_in_0",
             "e1_C_S_s_in_1"
-          ]
+          ],
+          "upstream_edges": [
+            "s_in"
+          ],
+          "through_links": [],
+          "turn_links": []
         },
         {
           "id": "W",
@@ -92,10 +108,47 @@
           "e1": [
             "e1_C_W_w_in_0",
             "e1_C_W_w_in_1"
-          ]
+          ],
+          "upstream_edges": [
+            "w_in",
+            "w_in_p"
+          ],
+          "through_links": [],
+          "turn_links": []
         }
+      ],
+      "signal_links": [
+        "S",
+        "S",
+        "S",
+        "S",
+        "E",
+        "E",
+        "E",
+        "E",
+        "N",
+        "N",
+        "N",
+        "N",
+        "W",
+        "W",
+        "W",
+        "W"
       ]
     }
+  ],
+  "links": [],
+  "edges": [
+    "e_in",
+    "e_in_p",
+    "e_out",
+    "n_in",
+    "n_out",
+    "s_in",
+    "s_out",
+    "w_in",
+    "w_in_p",
+    "w_out"
   ],
   "demand": {
     "origins": [
@@ -143,6 +196,7 @@
       }
     ],
     "bus_stops": [],
-    "school_walk": null
+    "school_walk": null,
+    "side_scale": 1.0
   }
 }

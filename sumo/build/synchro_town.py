@@ -33,6 +33,10 @@ TAPER = 12.0
 SIDE = 300.0
 MAIN_PRIORITY = 3
 SIDE_PRIORITY = 2
+SIDE_POCKET = 45.0  # right-turn pocket on single-lane side approaches (M2 tuning)
+# M2 tuning: the town has seven side approaches; at the preset's full side rate the network
+# grid-locks in RUSH_HOUR. Main-road rates are the preset's, unchanged (docs/results/tuning.md).
+SIDE_DEMAND_SCALE = 0.75
 SERVICE_PRIORITY = 1
 SERVICE_SPEED = 8.33
 
@@ -83,9 +87,14 @@ def design() -> NetworkDesign:
         Node("P2e", 350, MEDIAN_OFFSET),
         Node("P3e", 750, MEDIAN_OFFSET),
         # westbound carriageway (y = -1)
-        Node("P2w", 450, -MEDIAN_OFFSET),
+        Node("P2w", 500, -MEDIAN_OFFSET),  # long westbound pocket at J2 (M2 tuning)
         Node("P1w", 50, -MEDIAN_OFFSET),
         # side roads
+        # start of the side-road right-turn pockets
+        Node("Q1n", 0, SIDE_POCKET),
+        Node("Q1s", 0, -SIDE_POCKET),
+        Node("Q2n", 400, SIDE_POCKET),
+        Node("Q3s", 800, -SIDE_POCKET),
         Node("J1N", 0, SIDE),
         Node("J1S", 0, -SIDE),
         Node("J4", 400, SIDE, "traffic_light"),  # T-junction north of J2
@@ -99,6 +108,9 @@ def design() -> NetworkDesign:
 
     def side(edge_id: str, a: str, b: str, name: str, **kw: object) -> Edge:
         return Edge(edge_id, a, b, 1, priority=SIDE_PRIORITY, name=name, **kw)  # type: ignore[arg-type]
+
+    def pocket(edge_id: str, a: str, b: str, name: str) -> Edge:
+        return Edge(edge_id, a, b, 2, priority=SIDE_PRIORITY, name=name)
 
     edges = (
         # eastbound main road
@@ -132,11 +144,14 @@ def design() -> NetworkDesign:
             name="Service Road",
         ),
         # side roads
-        side("j1n_in", "J1N", "J1", "Bazaar Street"),
+        side("j1n_in", "J1N", "Q1n", "Bazaar Street"),
+        pocket("j1n_in_p", "Q1n", "J1", "Bazaar Street"),
         side("j1n_out", "J1", "J1N", "Bazaar Street"),
-        side("j1s_in", "J1S", "J1", "Canal Street"),
+        side("j1s_in", "J1S", "Q1s", "Canal Street"),
+        pocket("j1s_in_p", "Q1s", "J1", "Canal Street"),
         side("j1s_out", "J1", "J1S", "Canal Street"),
-        side("j2n_in", "J4", "J2", "Masjid Road"),
+        side("j2n_in", "J4", "Q2n", "Masjid Road"),
+        pocket("j2n_in_p", "Q2n", "J2", "Masjid Road"),
         side("j2n_out", "J2", "J4", "Masjid Road"),
         side("j4w_in", "J4W", "J4", "Masjid Lane"),
         side("j4w_out", "J4", "J4W", "Masjid Lane"),
@@ -145,7 +160,8 @@ def design() -> NetworkDesign:
         side("j2s_in", "J2S", "J2", "School Road", speed=SCHOOL_SPEED, sidewalk=True),
         side("j2s_out", "J2", "J2S", "School Road", speed=SCHOOL_SPEED, sidewalk=True),
         Edge("j3n_in", "J3N", "J3", 2, priority=SIDE_PRIORITY, name="One-way Street"),
-        side("j3s_in", "J3S", "J3", "Mall Road"),
+        side("j3s_in", "J3S", "Q3s", "Mall Road"),
+        pocket("j3s_in_p", "Q3s", "J3", "Mall Road"),
         side("j3s_out", "J3", "J3S", "Mall Road"),
     )
 
@@ -170,12 +186,17 @@ def design() -> NetworkDesign:
         Conn("wb_p1_j1", "j1s_out", 0, 0),
         *_straight("wb_p1_j1", "wb_j1_w"),
         Conn("wb_p1_j1", "j1n_out", 2, 0),
-        Conn("j1n_in", "eb_j1_sa", 0, 0),
-        Conn("j1n_in", "j1s_out", 0, 0),
-        Conn("j1n_in", "wb_j1_w", 0, 1),
-        Conn("j1s_in", "wb_j1_w", 0, 0),
-        Conn("j1s_in", "j1n_out", 0, 0),
-        Conn("j1s_in", "eb_j1_sa", 0, 1),
+        # side pockets: kerb lane = left + through, median-side pocket lane = right turn
+        Conn("j1n_in", "j1n_in_p", 0, 0),
+        Conn("j1n_in", "j1n_in_p", 0, 1),
+        Conn("j1n_in_p", "eb_j1_sa", 0, 0),
+        Conn("j1n_in_p", "j1s_out", 0, 0),
+        Conn("j1n_in_p", "wb_j1_w", 1, 1),
+        Conn("j1s_in", "j1s_in_p", 0, 0),
+        Conn("j1s_in", "j1s_in_p", 0, 1),
+        Conn("j1s_in_p", "wb_j1_w", 0, 0),
+        Conn("j1s_in_p", "j1n_out", 0, 0),
+        Conn("j1s_in_p", "eb_j1_sa", 1, 1),
         # J2 (4-way + pedestrian crossing over School Road)
         Conn("eb_p2_j2", "j2n_out", 0, 0),
         *_straight("eb_p2_j2", "eb_j2_u"),
@@ -183,9 +204,11 @@ def design() -> NetworkDesign:
         Conn("wb_p2_j2", "j2s_out", 0, 0),
         *_straight("wb_p2_j2", "wb_j2_p1"),
         Conn("wb_p2_j2", "j2n_out", 2, 0),
-        Conn("j2n_in", "eb_j2_u", 0, 0),
-        Conn("j2n_in", "j2s_out", 0, 0),
-        Conn("j2n_in", "wb_j2_p1", 0, 1),
+        Conn("j2n_in", "j2n_in_p", 0, 0),
+        Conn("j2n_in", "j2n_in_p", 0, 1),
+        Conn("j2n_in_p", "eb_j2_u", 0, 0),
+        Conn("j2n_in_p", "j2s_out", 0, 0),
+        Conn("j2n_in_p", "wb_j2_p1", 1, 1),
         Conn("j2s_in", "wb_j2_p1", 0, 0),
         Conn("j2s_in", "j2n_out", 0, 0),
         Conn("j2s_in", "eb_j2_u", 0, 1),
@@ -198,8 +221,10 @@ def design() -> NetworkDesign:
         Conn("j3n_in", "j3s_out", 0, 0),
         Conn("j3n_in", "j3s_out", 1, 0),
         Conn("j3n_in", "wb_j3_u", 1, 1),
-        Conn("j3s_in", "wb_j3_u", 0, 0),
-        Conn("j3s_in", "eb_j3_e", 0, 1),
+        Conn("j3s_in", "j3s_in_p", 0, 0),
+        Conn("j3s_in", "j3s_in_p", 0, 1),
+        Conn("j3s_in_p", "wb_j3_u", 0, 0),
+        Conn("j3s_in_p", "eb_j3_e", 1, 1),
         # J4 (T-junction: Masjid Lane W-E, stem = Masjid Road from J2)
         Conn("j4w_in", "j4e_out", 0, 0),
         Conn("j4w_in", "j2n_in", 0, 0),
@@ -257,6 +282,7 @@ def design() -> NetworkDesign:
             BusStop("ws_wb", "wb_u_p2", 0, 40, 60, "Wagon stop (westbound)", "wb_e_j3", "wb_j1_w"),
         ),
         school_walk=("j2s_in", "j2s_out"),
+        side_demand_scale=SIDE_DEMAND_SCALE,
         readme=(
             "A 1.4 km synthetic corridor (main road W–E) with three signalised junctions "
             "J1, J2, J3 400 m apart plus a signalised T-junction J4 north of J2. Used for "
@@ -275,5 +301,8 @@ def design() -> NetworkDesign:
             "pedestrian crossing at J2 that has its own WALK phase",
             "two wagon stops (`busStop`) on the kerb lane: `ws_eb` (eastbound, between J1 "
             "and J2), `ws_wb` (westbound, between U and J2)",
+            "45 m right-turn pockets on the side approaches Bazaar St, Canal St, Masjid Road "
+            "and Mall Road; 100 m westbound pocket at J2 (M2 tuning)",
+            f"side-road demand is the preset rate x {SIDE_DEMAND_SCALE} (M2 tuning)",
         ),
     )

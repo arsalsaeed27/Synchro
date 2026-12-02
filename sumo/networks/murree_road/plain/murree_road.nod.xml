@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nodes>
+    <node id="MW" x="-300" y="0" type="priority" />
+    <node id="ME" x="4450" y="0" type="priority" />
+    <node id="CC" x="0" y="0" type="traffic_light" />
+    <node id="CH" x="2120" y="0" type="traffic_light" />
+    <node id="SR" x="3350" y="0" type="traffic_light" />
+    <node id="RR" x="4150" y="0" type="traffic_light" />
+    <node id="ECC" x="-80" y="1.5" type="priority" />
+    <node id="ECH" x="2040" y="1.5" type="priority" />
+    <node id="ESR" x="3270" y="1.5" type="priority" />
+    <node id="ERR" x="4070" y="1.5" type="priority" />
+    <node id="WRR" x="4230" y="-1.5" type="priority" />
+    <node id="WSR" x="3430" y="-1.5" type="priority" />
+    <node id="WCH" x="2200" y="-1.5" type="priority" />
+    <node id="WCC" x="80" y="-1.5" type="priority" />
+    <node id="CCN" x="0" y="250" type="priority" />
+    <node id="CHN" x="2120" y="250" type="priority" />
+    <node id="SRN" x="3350" y="250" type="priority" />
+    <node id="RRN" x="4150" y="250" type="priority" />
+    <node id="CCS" x="0" y="-250" type="priority" />
+    <node id="CHS" x="2120" y="-250" type="priority" />
+    <node id="SRS" x="3350" y="-250" type="priority" />
+    <node id="RRS" x="4150" y="-250" type="priority" />
+</nodes>

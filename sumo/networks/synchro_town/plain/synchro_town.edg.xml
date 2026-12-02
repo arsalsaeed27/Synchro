@@ -12,17 +12,20 @@
     <edge id="eb_j3_e" from="J3" to="ME" numLanes="2" speed="13.89" priority="3" shape="800,0 812,1 1088,1 1100,0" name="Main Boulevard" disallow="pedestrian" />
     <edge id="wb_e_j3" from="ME" to="J3" numLanes="2" speed="13.89" priority="3" shape="1100,0 1088,-1 812,-1 800,0" name="Main Boulevard" disallow="pedestrian" />
     <edge id="wb_j3_u" from="J3" to="U" numLanes="2" speed="13.89" priority="3" shape="800,0 788,-1 612,-1 600,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="wb_u_p2" from="U" to="P2w" numLanes="2" speed="13.89" priority="3" shape="600,0 588,-1 450,-1" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="wb_p2_j2" from="P2w" to="J2" numLanes="3" speed="13.89" priority="3" shape="450,-1 412,-1 400,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_u_p2" from="U" to="P2w" numLanes="2" speed="13.89" priority="3" shape="600,0 588,-1 500,-1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_p2_j2" from="P2w" to="J2" numLanes="3" speed="13.89" priority="3" shape="500,-1 412,-1 400,0" name="Main Boulevard" disallow="pedestrian" />
     <edge id="wb_j2_p1" from="J2" to="P1w" numLanes="2" speed="13.89" priority="3" shape="400,0 388,-1 50,-1" name="Main Boulevard" disallow="pedestrian" />
     <edge id="wb_p1_j1" from="P1w" to="J1" numLanes="3" speed="13.89" priority="3" shape="50,-1 12,-1 0,0" name="Main Boulevard" disallow="pedestrian" />
     <edge id="wb_j1_w" from="J1" to="MW" numLanes="2" speed="13.89" priority="3" shape="0,0 -12,-1 -288,-1 -300,0" name="Main Boulevard" disallow="pedestrian" />
     <edge id="svc" from="SAe" to="SBe" numLanes="1" speed="8.33" priority="1" shape="80,1 105,24 275,24 300,1" name="Service Road" disallow="pedestrian" />
-    <edge id="j1n_in" from="J1N" to="J1" numLanes="1" speed="13.89" priority="2" name="Bazaar Street" disallow="pedestrian" />
+    <edge id="j1n_in" from="J1N" to="Q1n" numLanes="1" speed="13.89" priority="2" name="Bazaar Street" disallow="pedestrian" />
+    <edge id="j1n_in_p" from="Q1n" to="J1" numLanes="2" speed="13.89" priority="2" name="Bazaar Street" disallow="pedestrian" />
     <edge id="j1n_out" from="J1" to="J1N" numLanes="1" speed="13.89" priority="2" name="Bazaar Street" disallow="pedestrian" />
-    <edge id="j1s_in" from="J1S" to="J1" numLanes="1" speed="13.89" priority="2" name="Canal Street" disallow="pedestrian" />
+    <edge id="j1s_in" from="J1S" to="Q1s" numLanes="1" speed="13.89" priority="2" name="Canal Street" disallow="pedestrian" />
+    <edge id="j1s_in_p" from="Q1s" to="J1" numLanes="2" speed="13.89" priority="2" name="Canal Street" disallow="pedestrian" />
     <edge id="j1s_out" from="J1" to="J1S" numLanes="1" speed="13.89" priority="2" name="Canal Street" disallow="pedestrian" />
-    <edge id="j2n_in" from="J4" to="J2" numLanes="1" speed="13.89" priority="2" name="Masjid Road" disallow="pedestrian" />
+    <edge id="j2n_in" from="J4" to="Q2n" numLanes="1" speed="13.89" priority="2" name="Masjid Road" disallow="pedestrian" />
+    <edge id="j2n_in_p" from="Q2n" to="J2" numLanes="2" speed="13.89" priority="2" name="Masjid Road" disallow="pedestrian" />
     <edge id="j2n_out" from="J2" to="J4" numLanes="1" speed="13.89" priority="2" name="Masjid Road" disallow="pedestrian" />
     <edge id="j4w_in" from="J4W" to="J4" numLanes="1" speed="13.89" priority="2" name="Masjid Lane" disallow="pedestrian" />
     <edge id="j4w_out" from="J4" to="J4W" numLanes="1" speed="13.89" priority="2" name="Masjid Lane" disallow="pedestrian" />
@@ -37,6 +40,7 @@
         <lane index="1" disallow="pedestrian" />
     </edge>
     <edge id="j3n_in" from="J3N" to="J3" numLanes="2" speed="13.89" priority="2" name="One-way Street" disallow="pedestrian" />
-    <edge id="j3s_in" from="J3S" to="J3" numLanes="1" speed="13.89" priority="2" name="Mall Road" disallow="pedestrian" />
+    <edge id="j3s_in" from="J3S" to="Q3s" numLanes="1" speed="13.89" priority="2" name="Mall Road" disallow="pedestrian" />
+    <edge id="j3s_in_p" from="Q3s" to="J3" numLanes="2" speed="13.89" priority="2" name="Mall Road" disallow="pedestrian" />
     <edge id="j3s_out" from="J3" to="J3S" numLanes="1" speed="13.89" priority="2" name="Mall Road" disallow="pedestrian" />
 </edges>
