@@ -9,6 +9,7 @@ import pytest
 
 from synchro.control.adaptive_controller import AdaptiveController
 from synchro.control.controller_factory import ControllerFactory
+from synchro.control.coordinated_controller import CoordinatedController
 from synchro.control.fixed_timer_controller import FixedTimerController
 from synchro.control.safety_guard import SafetyGuard
 from synchro.control.signal_controller import SignalController
@@ -127,6 +128,12 @@ def test_adaptive_capacity_factors_scale_scores() -> None:
         def emergency_approach(self, tls_id: TlsId) -> str | None:
             return None
 
+        def emergency_alert(self, tls_id: TlsId) -> None:
+            return None
+
+        def notes(self, tls_id: TlsId) -> tuple[str, ...]:
+            return ()
+
     ctrl = adaptive(incidents=HalfCapacityNorth())
     cmd = ctrl.decide(state(queues={"E": 2, "N": 20}), 0)
     assert cmd.action == "EXTEND"  # 20 * 0.05 = 1 < 2
@@ -137,30 +144,27 @@ def test_adaptive_coordination_extension_point() -> None:
     seen: list[NetworkState] = []
 
     class BlockNorthSouth:
+        def approach_factors(self, net: NetworkState) -> Mapping[str, float]:
+            return {}
+
         def adjust_scores(
             self, scores: Mapping[int, float], net: NetworkState
         ) -> Mapping[int, float]:
             seen.append(net)
             return {p: (0.0 if p == 1 else s) for p, s in scores.items()}
 
-    ctrl = adaptive(coordination=BlockNorthSouth())
+        def spill_note(self, approach_id: str, net: NetworkState) -> str:
+            return ""
+
+        def wave_note(self, phase: int, net: NetworkState) -> str | None:
+            return None
+
+    ctrl = CoordinatedController(JUNCTION, GUARD, LIMITS, ScoreWeights(), BlockNorthSouth())
     net = NetworkState({"e_out": 0.95})
     ctrl.observe_network(net)
     cmd = ctrl.decide(state(queues={"E": 1, "N": 9}), 0)
     assert cmd.action == "EXTEND"
     assert seen == [net]
-
-
-def test_adaptive_emergency_extension_point_is_reserved_for_m2() -> None:
-    class Ambulance:
-        def get_capacity_factors(self, tls_id: TlsId) -> Mapping[str, float]:
-            return {}
-
-        def emergency_approach(self, tls_id: TlsId) -> str | None:
-            return "N"
-
-    with pytest.raises(NotImplementedError, match="M2"):
-        adaptive(incidents=Ambulance()).decide(state(), 0)
 
 
 def test_adaptive_serves_waiting_pedestrians() -> None:

@@ -17,7 +17,7 @@ from synchro.ids import TlsId
 NETWORKS = Settings(_env_file=None).networks_dir
 
 
-@pytest.fixture(scope="module", params=["demo_junction", "synchro_town"])
+@pytest.fixture(scope="module", params=["demo_junction", "synchro_town", "murree_road"])
 def network(request: pytest.FixtureRequest) -> NetworkSpec:
     return load_network(NETWORKS, request.param)
 
@@ -66,6 +66,33 @@ def test_synchro_town_has_every_feature() -> None:
     assert 'from="eb_j2_u" to="wb_u_p2"' in net_xml  # U-turn slot
     assert 'id="svc"' in net_xml  # service road
     assert 'id="j3n_in"' in net_xml and 'id="j3n_out"' not in net_xml  # one-way street
+
+
+def test_vehicles_drive_on_the_left(network: NetworkSpec) -> None:
+    text = network.net_file.read_text(encoding="utf-8")
+    assert 'lefthand="true"' in text[:2000]
+
+
+def test_murree_road_corridor() -> None:
+    road = load_network(NETWORKS, "murree_road")
+    assert [j.name for j in road.junctions] == [
+        "Committee Chowk",
+        "Chandni Chowk",
+        "Sixth Road Chowk",
+        "Rawal Road Mor",
+    ]
+    lengths = {
+        (str(link.from_tls), str(link.to_tls)): link.length_m
+        for link in road.links
+        if link.length_m > 0
+    }
+    # spacing measured on OpenStreetMap (junction areas shorten the links a little)
+    assert lengths[("CC", "CH")] == pytest.approx(2120, abs=40)
+    assert lengths[("CH", "SR")] == pytest.approx(1230, abs=40)
+    assert lengths[("SR", "RR")] == pytest.approx(800, abs=40)
+    assert len(lengths) == 6  # both directions of the three road sections
+    readme = (road.folder / "README.md").read_text(encoding="utf-8")
+    assert "synthetic" in readme and "Open Database License" in readme
 
 
 def test_unknown_network_and_junction() -> None:
