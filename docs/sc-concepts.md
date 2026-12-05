@@ -55,6 +55,11 @@ Paths are relative to `backend/` unless they start with `frontend/`. Every row h
 | Immutability (frontend) | frontend/src/api/types.ts, live/reducer.ts | `Readonly<...>` aliases, `reduce` | the reducer returns new objects and never changes its input (tested with `structuredClone`) | `record`, `List.copyOf` |
 | Exception handling (frontend) | frontend/src/api/errors.ts, components/ErrorBoundary.tsx | `ApiError` subclasses, `ErrorBoundary` | one class per HTTP status so callers catch what they can handle; a render error shows a message, not a blank page | exception hierarchy + global handler |
 | Type conversion at the API boundary | frontend/src/api/errors.ts, live/parse.ts, lib/validation.ts | `toApiError`, `vehicle`, `toInteger` | `unknown` JSON, a compact array and form text are converted explicitly; "12abc" is rejected, not read as 12 | `Integer.parseInt`, DTO mapping |
+| Interface / abstraction (3D) | frontend/src/three/vehicles/registry.ts, FleetMeshes.ts | `VehicleModel` | the renderer is written against the interface only; no vehicle type is named in it | `interface VehicleModel` |
+| Polymorphism | frontend/src/three/vehicles/registry.ts | `model`, `VEHICLES[kind].parts(detail)` | each entry answers the same call with its own parts (tested for all seven) | overriding a method in implementing classes |
+| Dynamic dispatch through a registry | frontend/src/three/vehicles/registry.ts | `VEHICLES` | the type name in the stream picks the implementation at run time; adding a type is one entry | `Map<Type, VehicleModel>.get(type).parts()` |
+| Type narrowing of vehicle types | frontend/src/three/vehicles/registry.ts | `isVehicleKind`, `kindOf` | a plain string is narrowed to `VehicleKind` by a guard; unknown types fall back to car | checked `instanceof` / `Enum.valueOf` in `try` |
+| Immutable scene data vs mutable frame buffers | frontend/src/three/Scene.tsx, scene/placement.ts, vehicles/fleet.ts, frameState.ts | `Environment` (readonly), `Fleet.matrices`, `Beacon` | layout and city are computed once and never changed; matrices and the ambulance pose are rewritten every frame to avoid allocation | `record` / `List.of` vs a reused `float[]` |
 
 ## Note: stack depth, recursion vs iteration
 

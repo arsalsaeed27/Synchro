@@ -95,3 +95,11 @@
 - **Root cause:** React Router builds a `Request` for every navigation. Under Vitest that is Node's `Request`, while the `AbortController` is jsdom's, and Node rejects the foreign signal. A browser has only one `AbortSignal`, so the app itself was not affected.
 - **Fix:** `frontend/src/test/setup.ts` replaces `Request` with a subclass that drops the signal.
 - **Regression test:** `frontend/src/test/scenarioForm.test.tsx` › "creates a scenario with an incident" (asserts the new path)
+
+## BUG-013 — A tree grew in the middle of a junction
+- **Date / milestone:** 2026-12-05 · M5 (the placement test on the real `murree_road` geometry)
+- **Symptom:** "puts nothing on a road, sidewalk or junction" failed with one tree at (3648.8, 249.4). The other two networks passed.
+- **How we traced it:** checked that point against every lane and junction polygon: no lane within 8 m, but inside the `SR` junction polygon, 10 m from its nearest edge.
+- **Root cause:** the obstacle grid stored only the outline of each junction. A circle or building wholly inside a large junction touched no outline and was accepted.
+- **Fix:** `CapsuleGrid.addArea` keeps the filled polygon and both queries first ask whether the object is inside one.
+- **Regression test:** `frontend/src/test/placement.test.ts` › "forbids the inside of a large area, far from its outline"

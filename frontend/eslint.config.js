@@ -30,6 +30,12 @@ export default tseslint.config(
     },
   },
   {
+    // `npm run shots`: Node, with functions that are evaluated inside the browser page
+    files: ['scripts/**/*.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     files: ['*.js'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },

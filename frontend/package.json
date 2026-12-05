@@ -16,11 +16,14 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "gen:api": "openapi-typescript http://localhost:8000/openapi.json -o src/api/schema.d.ts"
+    "gen:api": "openapi-typescript http://localhost:8000/openapi.json -o src/api/schema.d.ts",
+    "shots": "node scripts/shots.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
     "@fontsource/space-grotesk": "^5.3.0",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
     "@tanstack/react-query": "^5.108.4",
     "konva": "^9.3.22",
     "react": "^18.3.1",
@@ -28,6 +31,7 @@
     "react-konva": "^18.2.16",
     "react-router-dom": "^6.30.6",
     "recharts": "^2.15.4",
+    "three": "^0.180.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -39,6 +43,7 @@
     "@types/node": "^22.20.7",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
+    "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.7.1",
     "eslint": "^9.39.5",
@@ -49,6 +54,7 @@
     "jsdom": "^26.1.0",
     "msw": "^2.15.0",
     "openapi-typescript": "^7.13.0",
+    "playwright-core": "^1.65.2",
     "postcss": "^8.5.34",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.6.14",

@@ -1,12 +1,12 @@
 /** Watch and control one run. */
-import { useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { useGeometry, useIncidents, useRun, useScenario } from '@/api/hooks';
 import { useSession } from '@/api/session';
 import type { Geometry, Incident, Run } from '@/api/types';
 import { PageHeader, Panel, StatusPill } from '@/components/common';
-import { QueryState } from '@/components/states';
+import { Loading, QueryState } from '@/components/states';
 import { MODE_LABEL, clock } from '@/lib/format';
 import { canOperate } from '@/lib/permissions';
 import { displayStatus } from '@/lib/runStatus';
@@ -14,10 +14,12 @@ import { currentIncidents } from '@/live/incidents';
 import { useLive } from '@/live/store';
 import { useRunStream } from '@/live/useRunStream';
 import { useSampled } from '@/live/useSampled';
-import { VIEW_MODES } from '@/map/viewModes';
+import { VIEW_MODES, type ViewMode } from '@/map/viewModes';
+import { CRASHED } from '@/three/webgl';
 
 import { IncidentList, InjectPanel, RunControls } from './controls';
 import { DecisionFeed, KpiPanel, LiveCharts, SignalPanel } from './panels';
+import { ViewBoundary } from './ViewBoundary';
 
 export function LiveMonitorPage() {
   const runId = Number(useParams().id);
@@ -92,6 +94,17 @@ function Monitor({
   const liveIncidents = useLive((s) => s.incidents);
   const ended = useLive((s) => s.end);
   const [modeId, setModeId] = useState(VIEW_MODES[0].id);
+  const [viewNotice, setViewNotice] = useState('');
+  // switching views only swaps this component: the run and its WebSocket belong to the page
+  const choose = (mode: ViewMode) => {
+    const reason = mode.unavailable?.() ?? null;
+    setViewNotice(reason ?? '');
+    if (!reason) setModeId(mode.id);
+  };
+  const fallBack = useCallback((reason: string) => {
+    setViewNotice(reason);
+    setModeId(VIEW_MODES[0].id);
+  }, []);
 
   const status = liveStatus ?? run.status;
   const paused = liveStatus ? livePaused : run.paused;
@@ -135,14 +148,33 @@ function Monitor({
                   className={mode.id === modeId ? 'btn-primary' : 'btn-secondary'}
                   aria-pressed={mode.id === modeId}
                   onClick={() => {
-                    setModeId(mode.id);
+                    choose(mode);
                   }}
                 >
                   {mode.label}
                 </button>
               ))}
             </div>
-            <View geometry={geometry} incidentEdges={incidentEdges} />
+            {viewNotice && (
+              <p role="alert" className="mb-2 rounded-lg border border-accent p-3 text-accent">
+                {viewNotice}
+              </p>
+            )}
+            <ViewBoundary
+              key={modeId}
+              onError={() => {
+                fallBack(CRASHED);
+              }}
+            >
+              <Suspense fallback={<Loading label="Loading the view…" />}>
+                <View
+                  geometry={geometry}
+                  incidentEdges={incidentEdges}
+                  incidents={incidents}
+                  onUnavailable={fallBack}
+                />
+              </Suspense>
+            </ViewBoundary>
           </Panel>
           <LiveCharts geometry={geometry} />
         </div>

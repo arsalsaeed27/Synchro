@@ -1,0 +1,84 @@
+/** One WebGL canvas with everything in it. Remounted when the quality changes. */
+import { Canvas } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+
+import type { Geometry } from '@/api/types';
+import type { CurrentIncident } from '@/live/incidents';
+
+import { overviewPose, signalisedJunctions, type PresetId } from './cameraPresets';
+import { CameraRig } from './components/CameraRig';
+import { DebugHook } from './components/DebugHook';
+import { Environment } from './components/Environment';
+import { Furniture } from './components/Furniture';
+import { Incidents } from './components/Incidents';
+import { Ground, Lighting } from './components/Lighting';
+import { Pedestrians } from './components/Pedestrians';
+import { Roads } from './components/Roads';
+import { Signals } from './components/Signals';
+import { Vehicles } from './components/Vehicles';
+import { createBeacon } from './frameState';
+import type { QualitySettings } from './quality';
+import { placeEnvironment } from './scene/placement';
+import { roadLayout } from './scene/roadLayout';
+import { CONTEXT_LOST } from './webgl';
+
+export interface CameraRequest {
+  readonly preset: PresetId;
+  readonly junction: number;
+  readonly request: number;
+}
+
+interface Props {
+  readonly geometry: Geometry;
+  readonly incidents: readonly CurrentIncident[];
+  readonly settings: QualitySettings;
+  readonly camera: CameraRequest;
+  readonly onUnavailable: (reason: string) => void;
+}
+
+export function Scene({ geometry, incidents, settings, camera, onUnavailable }: Props) {
+  // SC: immutability — scene data is computed once per network and never changed
+  const layout = useMemo(() => roadLayout(geometry), [geometry]);
+  const junctions = useMemo(() => signalisedJunctions(geometry), [geometry]);
+  const start = useMemo(() => overviewPose(geometry), [geometry]);
+  const city = useMemo(
+    () => placeEnvironment(geometry, { density: settings.density }),
+    [geometry, settings.density],
+  );
+  const ambulance = useMemo(createBeacon, []);
+
+  // the renderer drops its context on purpose when it is removed: stop listening before that
+  const detach = useRef<() => void>(() => undefined);
+  useEffect(() => () => detach.current(), []);
+
+  return (
+    <Canvas
+      shadows={settings.shadows ? 'soft' : false}
+      dpr={[1, settings.maxPixelRatio]}
+      camera={{ fov: 42, near: 1, far: 12000, position: start.position }}
+      gl={{ antialias: settings.detail, powerPreference: 'high-performance' }}
+      onCreated={({ gl }) => {
+        const lost = (event: Event) => {
+          event.preventDefault();
+          onUnavailable(CONTEXT_LOST);
+        };
+        gl.domElement.addEventListener('webglcontextlost', lost);
+        detach.current = () => {
+          gl.domElement.removeEventListener('webglcontextlost', lost);
+        };
+      }}
+    >
+      <Lighting shadows={settings.shadows} />
+      <Ground bounds={geometry.bounds} />
+      <Roads layout={layout} />
+      <Furniture layout={layout} junctions={junctions} />
+      <Environment city={city} detail={settings.detail} shadows={settings.shadows} />
+      <Vehicles detail={settings.detail} shadows={settings.shadows} ambulance={ambulance} />
+      <Pedestrians geometry={geometry} />
+      <Signals geometry={geometry} />
+      <Incidents geometry={geometry} incidents={incidents} ambulance={ambulance} />
+      <CameraRig geometry={geometry} ambulance={ambulance} {...camera} />
+      <DebugHook />
+    </Canvas>
+  );
+}

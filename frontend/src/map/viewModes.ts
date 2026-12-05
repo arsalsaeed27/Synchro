@@ -1,10 +1,12 @@
 /**
- * The ways of looking at a live run. The Live Monitor only knows this list, so M5 can add a "3D"
- * entry (same props, same live store) without changing the page.
+ * The ways of looking at a live run. The Live Monitor only knows this list: every view takes the
+ * same props and reads the same live store.
  */
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
 
 import type { Geometry } from '@/api/types';
+import type { CurrentIncident } from '@/live/incidents';
+import { webglUnavailable } from '@/three/webgl';
 
 import { TopDownView } from './TopDownView';
 
@@ -12,14 +14,27 @@ export interface ViewProps {
   readonly geometry: Geometry;
   /** Edges with an active incident. */
   readonly incidentEdges: ReadonlySet<string>;
+  /** Every current incident, for views that draw more than the edge. */
+  readonly incidents: readonly CurrentIncident[];
+  /** A view that stops working says why; the page then falls back to the first view. */
+  readonly onUnavailable: (reason: string) => void;
 }
 
 export interface ViewMode {
   readonly id: string;
   readonly label: string;
   readonly View: ComponentType<ViewProps>;
+  /** Why this view cannot be used on this computer, or null. */
+  readonly unavailable?: () => string | null;
 }
 
 export const VIEW_MODES: readonly [ViewMode, ...ViewMode[]] = [
   { id: '2d', label: '2D', View: TopDownView },
+  {
+    id: '3d',
+    label: '3D',
+    // loaded on first use: Three.js is large
+    View: lazy(() => import('@/three/View3D')),
+    unavailable: () => webglUnavailable(),
+  },
 ];
