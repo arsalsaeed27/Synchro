@@ -1,6 +1,6 @@
 # Software Construction concepts in SYNCHRO (kept up to date while building)
 
-Paths are relative to `backend/`. Every row has a matching `# SC:` comment in the code.
+Paths are relative to `backend/` unless they start with `frontend/`. Every row has a matching `# SC:` comment in the code.
 
 | Lecture / concept | File | Class / function | What it shows (one line) | Java equivalent |
 |---|---|---|---|---|
@@ -49,6 +49,12 @@ Paths are relative to `backend/`. Every row has a matching `# SC:` comment in th
 | Static typing vs runtime checking | synchro/services/scenario_service.py, synchro/api/schemas.py | `ScenarioService.validate` | `mypy --strict` proves the types before running; Pydantic and the service check the values at run time | compiler vs Bean Validation |
 | Immutability vs mutability | synchro/api/schemas.py, synchro/domain/entities.py, synchro/runtime/messages.py | frozen DTOs and messages vs `Mapped[]` entities | snapshots that cross a boundary cannot change; rows the ORM tracks are meant to | `record` vs JPA `@Entity` |
 | Upcasting / downcasting — messages and listeners | synchro/api/main.py, synchro/runtime/process_events.py, synchro/services/incident_rules.py | `run_listeners`, `dispatch`, `to_spec` | concrete classes are handled as `ProcessRunListener` / `IncidentSpec` / `Event`; `dispatch` narrows with checked `isinstance` | `List<Base>`, `instanceof` + cast |
+| Static typing vs runtime checking (frontend) | frontend/src/live/messages.ts, parse.ts, guards.ts | `parseMessage` | TypeScript types are erased, so every WebSocket field is checked before it gets a type; a bad message is skipped, not a crash (tested) | generics erasure + validating a deserialised object |
+| Discriminated union and narrowing (downcasting) | frontend/src/live/messages.ts, reducer.ts | `StreamMessage`, `reduce` | `switch (message.type)` narrows the union to one member; the compiler checks that every member is handled | `sealed interface` + pattern-matching `switch` |
+| Generics (frontend) | frontend/src/api/client.ts, mutations.ts, types.ts, components/states.tsx | `send<T>`, `useInvalidating<V, R>`, `Page<T>`, `QueryState<T>` | one client, page shape and loading wrapper for every type, with no casts at the call sites | `<T> T send(...)`, `Page<T>` |
+| Immutability (frontend) | frontend/src/api/types.ts, live/reducer.ts | `Readonly<...>` aliases, `reduce` | the reducer returns new objects and never changes its input (tested with `structuredClone`) | `record`, `List.copyOf` |
+| Exception handling (frontend) | frontend/src/api/errors.ts, components/ErrorBoundary.tsx | `ApiError` subclasses, `ErrorBoundary` | one class per HTTP status so callers catch what they can handle; a render error shows a message, not a blank page | exception hierarchy + global handler |
+| Type conversion at the API boundary | frontend/src/api/errors.ts, live/parse.ts, lib/validation.ts | `toApiError`, `vehicle`, `toInteger` | `unknown` JSON, a compact array and form text are converted explicitly; "12abc" is rejected, not read as 12 | `Integer.parseInt`, DTO mapping |
 
 ## Note: stack depth, recursion vs iteration
 

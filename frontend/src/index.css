@@ -19,3 +19,54 @@
     @apply font-heading;
   }
 }
+
+@layer components {
+  .panel {
+    @apply rounded-xl border border-border bg-panel p-4;
+  }
+
+  .input {
+    @apply min-h-touch w-full rounded border border-border bg-raised px-3 text-text;
+    @apply focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent;
+  }
+
+  .input[aria-invalid='true'] {
+    @apply border-bad;
+  }
+
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    @apply inline-flex min-h-touch items-center justify-center rounded px-4 font-medium;
+    @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent;
+    @apply disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-accent text-bg hover:brightness-110;
+  }
+
+  .btn-secondary {
+    @apply border border-border bg-raised text-text hover:border-muted;
+  }
+
+  .btn-danger {
+    @apply border border-bad text-bad-light hover:bg-bad hover:text-bg;
+  }
+
+  .table {
+    @apply w-full text-left text-sm;
+  }
+
+  .table th {
+    @apply border-b border-border px-3 py-2 font-medium text-muted;
+  }
+
+  .table td {
+    @apply border-b border-border px-3 py-2;
+  }
+
+  .link {
+    @apply text-info underline-offset-2 hover:underline;
+  }
+}

@@ -9,6 +9,13 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  build: {
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      // the two large libraries change rarely: separate files the browser can cache
+      output: { manualChunks: { konva: ['konva', 'react-konva'], charts: ['recharts'] } },
+    },
+  },
   server: {
     port: 5173,
     // The API runs on :8000 in development (uvicorn); same-origin paths avoid CORS.
