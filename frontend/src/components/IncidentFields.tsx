@@ -1,0 +1,138 @@
+/** The inputs of one incident, shared by the scenario schedule and live injection. */
+import type { IncidentType } from '@/api/types';
+import { INCIDENT_LABEL } from '@/lib/format';
+import { defaultSeverity, type Errors, type IncidentDraft } from '@/lib/validation';
+import type { Road } from '@/map/geometry';
+
+import { Field } from './Field';
+
+const TYPES = Object.keys(INCIDENT_LABEL) as IncidentType[];
+
+interface Props {
+  readonly draft: IncidentDraft;
+  readonly roads: readonly Road[];
+  readonly errors: Errors;
+  /** Scheduled incidents have a start time; live ones start now. */
+  readonly scheduled: boolean;
+  readonly onChange: (draft: IncidentDraft) => void;
+}
+
+export function IncidentFields({ draft, roads, errors, scheduled, onChange }: Props) {
+  const set = (change: Partial<IncidentDraft>) => {
+    onChange({ ...draft, ...change });
+  };
+  const road = roads.find((r) => r.edge === draft.edge);
+  const severityLabel =
+    draft.type === 'DEMAND_SURGE'
+      ? 'Demand multiplier'
+      : draft.type === 'SPEED_RESTRICTION'
+        ? 'Speed limit (km/h)'
+        : null;
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Incident type">
+        {(control) => (
+          <select
+            {...control}
+            className="input"
+            value={draft.type}
+            onChange={(e) => {
+              const type = TYPES.find((t) => t === e.target.value) ?? 'LANE_CLOSURE';
+              set({ type, severity: defaultSeverity(type), lane: '' });
+            }}
+          >
+            {TYPES.map((type) => (
+              <option key={type} value={type}>
+                {INCIDENT_LABEL[type]}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Road" error={errors.edge}>
+        {(control) => (
+          <select
+            {...control}
+            className="input"
+            value={draft.edge}
+            onChange={(e) => {
+              set({ edge: e.target.value, lane: '' });
+            }}
+          >
+            <option value="">Choose…</option>
+            {roads.map((r) => (
+              <option key={r.edge} value={r.edge}>
+                {r.name ? `${r.name} (${r.edge})` : r.edge}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      {draft.type === 'LANE_CLOSURE' && (
+        <Field label="Lane" error={errors.lane} hint="Lane 0 is the kerb (left-most) lane.">
+          {(control) => (
+            <select
+              {...control}
+              className="input"
+              value={draft.lane}
+              onChange={(e) => {
+                set({ lane: e.target.value });
+              }}
+            >
+              <option value="">Choose…</option>
+              {road?.carLanes.map((lane) => (
+                <option key={lane} value={String(lane)}>
+                  Lane {lane}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
+      {severityLabel && (
+        <Field label={severityLabel} error={errors.severity}>
+          {(control) => (
+            <input
+              {...control}
+              className="input"
+              inputMode="decimal"
+              value={draft.severity}
+              onChange={(e) => {
+                set({ severity: e.target.value });
+              }}
+            />
+          )}
+        </Field>
+      )}
+      {scheduled && (
+        <Field label="Starts at (s)" error={errors.start}>
+          {(control) => (
+            <input
+              {...control}
+              className="input"
+              inputMode="numeric"
+              value={draft.start}
+              onChange={(e) => {
+                set({ start: e.target.value });
+              }}
+            />
+          )}
+        </Field>
+      )}
+      <Field label="Lasts (s)" error={errors.duration}>
+        {(control) => (
+          <input
+            {...control}
+            className="input"
+            inputMode="numeric"
+            value={draft.duration}
+            onChange={(e) => {
+              set({ duration: e.target.value });
+            }}
+          />
+        )}
+      </Field>
+    </div>
+  );
+}

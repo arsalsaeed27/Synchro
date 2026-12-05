@@ -5,10 +5,16 @@ import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
 import './index.css';
 
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { RouterProvider } from 'react-router-dom';
 
-import App from './App';
+import { createQueryClient } from '@/api/queryClient';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { Toaster } from '@/components/Toaster';
+
+import { createRouter } from './App';
 
 const root = document.getElementById('root');
 if (!root) {
@@ -17,6 +23,11 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <QueryClientProvider client={createQueryClient()}>
+        <RouterProvider router={createRouter()} />
+        <Toaster />
+      </QueryClientProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

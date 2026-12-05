@@ -79,3 +79,19 @@
 - **Root cause:** the script assumed the console could encode any text that the API returns.
 - **Fix:** `stdout` and `stderr` are reconfigured with `errors="replace"`.
 - **Regression test:** `tests/integration/test_live_api.py::test_demo_flow_passes_against_a_live_server` (forces `PYTHONIOENCODING=cp1252`)
+
+## BUG-011 — The Compare page described the change the wrong way round
+- **Date / milestone:** 2026-12-04 · M4 (found reading a screenshot of the first end-to-end run in a real browser)
+- **Symptom:** the table showed "Fixed timer (run 2)", "Adaptive (run 3)" and -67.4 %, but the note below said "Change is the second run against the first". The first run picked was the adaptive one, so the note claimed the opposite of what was computed.
+- **How we traced it:** compared the two drop-downs with the column headers in the screenshot. The page swaps the pair so that the fixed-timer run is always the base; the sentence had been written for the unswapped order. The component test checked the numbers and the headers but not the sentence.
+- **Root cause:** explanatory text that referred to selection order, while the calculation used a different order.
+- **Fix:** the note names the two runs ("Change is Adaptive (run 3) compared with Fixed timer (run 2)"), built from the same variables as the columns.
+- **Regression test:** `frontend/src/test/pages.test.tsx` › "compares two runs with the fixed timer as the base" (picks the adaptive run first)
+
+## BUG-012 — Navigation after saving silently did nothing in the tests
+- **Date / milestone:** 2026-12-04 · M4 (writing the scenario form tests)
+- **Symptom:** the scenario was posted and the success message appeared, but the router stayed on `/scenarios/new`. No assertion pointed at a cause.
+- **How we traced it:** logged the request body (correct) and the `navigate` call (made), then ran the one test with all output: two unhandled rejections, `RequestInit: Expected signal ("AbortSignal {}") to be an instance of AbortSignal`.
+- **Root cause:** React Router builds a `Request` for every navigation. Under Vitest that is Node's `Request`, while the `AbortController` is jsdom's, and Node rejects the foreign signal. A browser has only one `AbortSignal`, so the app itself was not affected.
+- **Fix:** `frontend/src/test/setup.ts` replaces `Request` with a subclass that drops the signal.
+- **Regression test:** `frontend/src/test/scenarioForm.test.tsx` › "creates a scenario with an incident" (asserts the new path)
