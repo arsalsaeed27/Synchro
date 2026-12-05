@@ -95,3 +95,27 @@
 - **Root cause:** React Router builds a `Request` for every navigation. Under Vitest that is Node's `Request`, while the `AbortController` is jsdom's, and Node rejects the foreign signal. A browser has only one `AbortSignal`, so the app itself was not affected.
 - **Fix:** `frontend/src/test/setup.ts` replaces `Request` with a subclass that drops the signal.
 - **Regression test:** `frontend/src/test/scenarioForm.test.tsx` › "creates a scenario with an incident" (asserts the new path)
+
+## BUG-013 — A tree grew in the middle of a junction
+- **Date / milestone:** 2026-12-05 · M5 (the placement test on the real `murree_road` geometry)
+- **Symptom:** "puts nothing on a road, sidewalk or junction" failed with one tree at (3648.8, 249.4). The other two networks passed.
+- **How we traced it:** checked that point against every lane and junction polygon: no lane within 8 m, but inside the `SR` junction polygon, 10 m from its nearest edge.
+- **Root cause:** the obstacle grid stored only the outline of each junction. A circle or building wholly inside a large junction touched no outline and was accepted.
+- **Fix:** `CapsuleGrid.addArea` keeps the filled polygon and both queries first ask whether the object is inside one.
+- **Regression test:** `frontend/src/test/placement.test.ts` › "forbids the inside of a large area, far from its outline"
+
+## BUG-014 — An incident at the edge of the network could not be seen from the overview
+- **Date / milestone:** 2026-12-05 · navigation work (screenshot of the incident beacons from "Overview")
+- **Symptom:** of four active incidents, the road blockage on Canal Street had no ring or label in the picture, and the label of the speed restriction was cut off at the right edge.
+- **How we traced it:** counted the beacons in the screenshot against the incident list, then compared the missing road's coordinates (y from 0) with what the overview pose framed.
+- **Root cause:** the overview camera was computed from the signalised junctions only, so roads that run beyond the outermost signals lay outside the picture.
+- **Fix:** `overviewPose` frames the network's bounds, with room for the nearer southern edge.
+- **Regression test:** `frontend/src/test/camera.test.ts` › "shows the whole of <network> from the overview" (projects every corner into the camera)
+
+## BUG-015 — "Back" was offered after a quality change, with nowhere real to go
+- **Date / milestone:** 2026-12-05 · navigation work (browser check on `murree_road`)
+- **Symptom:** after one jump and then switching Quality to Low, "Back to previous view" stayed enabled; it would have moved to a view the user had not just left.
+- **How we traced it:** the check printed `after quality change, back disabled: false`. The quality change rebuilds the canvas, which sees the last camera request again.
+- **Root cause:** the camera rig recognised a repeated request by "first one seen and number above 1", so the very first request of a view (number 1) was treated as new and remembered.
+- **Fix:** the rig records the request number present when its canvas is created; that request is a replay (`isReplay`).
+- **Regression test:** `frontend/src/test/navigationCamera.test.tsx` › "knows a request that a rebuilt canvas found already there"

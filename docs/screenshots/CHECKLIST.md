@@ -29,3 +29,34 @@ Save as `docs/screenshots/NN-name.png`.
 | 22 | VIEWER: no controls | sign in as `viewer`, open Scenarios and a live run |
 | 23 | 403 page | as `viewer`, type `/runs/new` in the address bar |
 | 24 | 404 page | open `/nowhere` |
+
+## 3D view
+
+`npm run shots` saves 01–07 of `docs/screenshots/3d/` by itself (see `frontend/README.md`). Retake them by
+hand if you prefer a different angle. On a run of `synchro_town` press **3D**:
+
+| # | Screenshot | How to reach it |
+|---|---|---|
+| 25 | Overview in rush hour | Camera: Overview, after about 5 simulated minutes |
+| 26 | Street level | Camera: Street level (left-hand traffic is easy to see) |
+| 27 | Junction close-up with signal heads | Camera: Junction close-up; press again for School Chowk |
+| 28 | Lane closure with cones | inject a lane closure on `eb_p2_j2` lane 1, close-up of School Chowk |
+| 29 | Following the ambulance | inject Ambulance on `eb_p3_j3`, then Follow ambulance |
+| 30 | Pre-empted junction (ring and beam) | pause when the red notice appears, close-up of the junction it names |
+| 31 | Pedestrians waiting and crossing | run a School dismissal scenario, close-up of School Chowk |
+| 32 | School and school-zone markings | Overview, then zoom on the school south of School Chowk |
+| 33 | `murree_road` street level | run `murree_road`, Camera: Street level |
+| 34 | Quality Low | set Quality to Low |
+| 35 | WebGL fallback message | start Edge with `--disable-webgl`, press 3D |
+
+## Navigation and incident location
+
+| # | Screenshot | How to reach it |
+|---|---|---|
+| 36 | Places menu open | run `synchro_town`, press Places |
+| 37 | A place in 3D | Places: School zone (or U-turn slot) |
+| 38 | A place in 2D with its highlight | switch to 2D, Places: School Chowk, capture within 2 seconds |
+| 39 | Beacons from the overview | inject two or three incidents, Places: Whole network |
+| 40 | Located incident in 3D | press Locate on a lane closure |
+| 41 | Located incident in 2D | switch to 2D, press Locate |
+| 42 | Back to previous view available | after any jump, show the toolbar |

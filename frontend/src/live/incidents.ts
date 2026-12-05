@@ -9,6 +9,9 @@ export interface CurrentIncident {
   readonly edge: string;
   /** "pending": accepted or scheduled but not yet applied by the simulation. */
   readonly state: 'active' | 'pending';
+  /** From the stored row: the closed lane, and the surge multiplier or speed limit. */
+  readonly lane?: number | null | undefined;
+  readonly severity?: number | undefined;
 }
 
 /** Incidents that are neither cleared nor rejected. The stream is newer than the database. */
@@ -24,6 +27,8 @@ export function currentIncidents(
       type: row.type,
       edge: row.target_edge_id,
       state: row.applied_at === null ? 'pending' : 'active',
+      lane: row.lane_index,
+      severity: row.severity,
     });
   }
   for (const event of Object.values(live)) {
@@ -37,6 +42,8 @@ export function currentIncidents(
       type: event.type ?? known?.type ?? 'INCIDENT',
       edge: event.edge ?? known?.edge ?? '',
       state: 'active',
+      lane: known?.lane,
+      severity: known?.severity,
     });
   }
   return [...result.values()].sort((a, b) => a.id - b.id);

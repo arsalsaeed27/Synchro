@@ -22,14 +22,23 @@ export const STAGE_COLOURS: Readonly<Record<Stage, string>> = {
 };
 
 /** A head shows the stage if its approach belongs to the active phase, otherwise red. */
+export function headStage(
+  tls: Geometry['tls'][number],
+  approach: string,
+  signal: Signal | undefined,
+): Stage | null {
+  if (!signal) return null;
+  const phase = tls.phases.find((p) => p.name === signal.phase);
+  return phase?.approaches.includes(approach) ? signal.stage : 'R';
+}
+
 export function headColour(
   tls: Geometry['tls'][number],
   approach: string,
   signal: Signal | undefined,
 ): string {
-  if (!signal) return COLOURS.marking;
-  const phase = tls.phases.find((p) => p.name === signal.phase);
-  return phase?.approaches.includes(approach) ? STAGE_COLOURS[signal.stage] : COLOURS.bad;
+  const stage = headStage(tls, approach, signal);
+  return stage ? STAGE_COLOURS[stage] : COLOURS.marking;
 }
 
 export type ColourMode = 'speed' | 'type';

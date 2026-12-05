@@ -57,3 +57,48 @@ export function drawVehicles(
     }
   }
 }
+
+export interface MapMarker {
+  /** SUMO coordinates. */
+  readonly x: number;
+  readonly y: number;
+  /** Empty for a place highlight. */
+  readonly label: string;
+  readonly selected: boolean;
+}
+
+/** Pulsing rings with labels, sized in screen pixels so they show at any zoom. */
+export function drawMarkers(
+  ctx: CanvasRenderingContext2D,
+  geometry: Geometry,
+  markers: readonly MapMarker[],
+  scale: number,
+  now: number,
+): void {
+  const project = projector(geometry.bounds);
+  const px = 1 / scale;
+  const pulse = (Math.sin(now / 220) + 1) / 2;
+  for (const marker of markers) {
+    const [x, y] = project(marker.x, marker.y);
+    const radius = ((marker.selected ? 20 : 13) + 5 * pulse) * px;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    if (marker.selected) {
+      ctx.fillStyle = 'rgba(242,169,59,0.22)';
+      ctx.fill();
+    }
+    ctx.lineWidth = (marker.selected ? 3.5 : 2) * px;
+    ctx.strokeStyle = '#F2A93B';
+    ctx.stroke();
+    if (!marker.label) continue;
+    ctx.font = `600 ${12 * px}px Inter, sans-serif`;
+    const width = ctx.measureText(marker.label).width + 10 * px;
+    const top = y - radius - 20 * px;
+    ctx.fillStyle = 'rgba(14,17,22,0.88)';
+    ctx.fillRect(x - width / 2, top, width, 17 * px);
+    ctx.fillStyle = marker.selected ? '#F2A93B' : '#E6EDF3';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(marker.label, x, top + 8.5 * px);
+  }
+}
