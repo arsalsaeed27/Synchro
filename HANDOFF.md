@@ -271,12 +271,12 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 Sign in with the demo accounts of section 2. Details, environment variables and tests: `frontend/README.md`.
-Screens to capture for the report: `docs/screenshots/CHECKLIST.md`. The 3D view (M5) plugs into
-`frontend/src/map/viewModes.ts`.
+Screens to capture for the report: `docs/screenshots/CHECKLIST.md`. The run page has a 2D and a 3D view (M5, `frontend/src/three/`);
+`npm run shots` saves the 3D screenshots and measures frame rates.
 
 ## 8. What is done
 Simulation core and CLI (M1), coordination, incidents, pre-emption and Murree Road (M2); database, JWT and
-roles, REST API, worker processes, persistence, live stream, geometry (M3); web app with a 2D live view (M4).
+roles, REST API, worker processes, persistence, live stream, geometry (M3); web app with a 2D live view (M4); 3D view (M5).
 
 ## 9. Known issues and limitations
 - **No polygons:** no built network has a `.poly.xml`, so `polygons` is always `[]`. Buildings, parks and water
