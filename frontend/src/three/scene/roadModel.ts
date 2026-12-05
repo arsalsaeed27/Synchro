@@ -41,7 +41,19 @@ export interface RoadModel {
   readonly edges: ReadonlyMap<string, readonly RoadLane[]>;
 }
 
+const models = new WeakMap<Geometry, RoadModel>();
+
+/** Built once per geometry object. */
 export function roadModel(geometry: Geometry): RoadModel {
+  let model = models.get(geometry);
+  if (!model) {
+    model = buildRoadModel(geometry);
+    models.set(geometry, model);
+  }
+  return model;
+}
+
+function buildRoadModel(geometry: Geometry): RoadModel {
   const lanes = geometry.lanes.map((lane): RoadLane => {
     const line = lane.shape.map(xy);
     return {

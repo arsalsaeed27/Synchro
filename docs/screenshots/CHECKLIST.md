@@ -48,3 +48,15 @@ hand if you prefer a different angle. On a run of `synchro_town` press **3D**:
 | 33 | `murree_road` street level | run `murree_road`, Camera: Street level |
 | 34 | Quality Low | set Quality to Low |
 | 35 | WebGL fallback message | start Edge with `--disable-webgl`, press 3D |
+
+## Navigation and incident location
+
+| # | Screenshot | How to reach it |
+|---|---|---|
+| 36 | Places menu open | run `synchro_town`, press Places |
+| 37 | A place in 3D | Places: School zone (or U-turn slot) |
+| 38 | A place in 2D with its highlight | switch to 2D, Places: School Chowk, capture within 2 seconds |
+| 39 | Beacons from the overview | inject two or three incidents, Places: Whole network |
+| 40 | Located incident in 3D | press Locate on a lane closure |
+| 41 | Located incident in 2D | switch to 2D, press Locate |
+| 42 | Back to previous view available | after any jump, show the toolbar |

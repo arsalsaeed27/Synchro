@@ -49,6 +49,27 @@ describe('camera presets', () => {
     expect(overviewPose(geometry).position[2]).toBeGreaterThan(overviewPose(geometry).target[2]);
   });
 
+  it.each(NETWORKS)('shows the whole of %s from the overview', (name) => {
+    const geometry = realGeometry(name);
+    const { position, target } = overviewPose(geometry);
+    const [minX = 0, minY = 0, maxX = 0, maxY = 0] = geometry.bounds;
+    // project each corner into a 42 degree, 16:9 camera and require it inside the picture
+    const eye = position;
+    const forward = [0, target[1] - eye[1], target[2] - eye[2]] as const;
+    const norm = Math.hypot(forward[1], forward[2]);
+    const [fy, fz] = [forward[1] / norm, forward[2] / norm];
+    const tan = Math.tan((21 * Math.PI) / 180);
+    for (const x of [minX, maxX]) {
+      for (const y of [minY, maxY]) {
+        const [dx, dy, dz] = [x - eye[0], -eye[1], -y - eye[2]];
+        const depth = dy * fy + dz * fz;
+        const up = dy * -fz + dz * fy;
+        expect(Math.abs(dx / (depth * tan * (16 / 9)))).toBeLessThan(1);
+        expect(Math.abs(up / (depth * tan))).toBeLessThan(1);
+      }
+    }
+  });
+
   it.each(NETWORKS)('frames every signal of %s from the overview', (name) => {
     const geometry = realGeometry(name);
     const { position, target } = overviewPose(geometry);

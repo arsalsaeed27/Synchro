@@ -1,41 +1,18 @@
 /** The 3D live view: same props and same live store as the 2D view. */
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
-import { useSampled } from '@/live/useSampled';
-import type { useLive } from '@/live/store';
 import type { ViewProps } from '@/map/viewModes';
 
-import { nextJunction, resolvePreset, signalisedJunctions, type PresetId } from './cameraPresets';
 import { Controls } from './Controls';
 import { Hud } from './Hud';
 import { QUALITY, loadQuality, saveQuality, type Quality } from './quality';
-import { Scene, type CameraRequest } from './Scene';
+import { Scene } from './Scene';
+import { useNavigationCamera } from './useNavigationCamera';
 
-const ambulanceNow = (s: ReturnType<typeof useLive.getState>) =>
-  s.current?.snapshot.vehicles.some((v) => v.type === 'ambulance') ?? false;
-
-export default function View3D({ geometry, incidents, onUnavailable }: ViewProps) {
+export default function View3D({ geometry, incidents, incidentsReady, onUnavailable }: ViewProps) {
   const [quality, setQuality] = useState(() => loadQuality());
-  const [camera, setCamera] = useState<CameraRequest>({
-    preset: 'overview',
-    junction: 0,
-    request: 0,
-  });
-  const junctions = useMemo(() => signalisedJunctions(geometry), [geometry]);
-  const hasAmbulance = useSampled(ambulanceNow, 300);
-  // following stops by itself when the ambulance leaves
-  const preset = resolvePreset(camera.preset, hasAmbulance);
+  const camera = useNavigationCamera(geometry, incidents, incidentsReady);
 
-  const choosePreset = (next: PresetId) => {
-    setCamera((c) => ({
-      preset: next,
-      junction:
-        next === 'junction' && c.preset === 'junction'
-          ? nextJunction(c.junction, junctions.length)
-          : c.junction,
-      request: c.request + 1,
-    }));
-  };
   const chooseQuality = (next: Quality) => {
     saveQuality(next);
     setQuality(next);
@@ -44,11 +21,11 @@ export default function View3D({ geometry, incidents, onUnavailable }: ViewProps
   return (
     <div>
       <Controls
-        preset={preset}
-        junctionName={junctions[camera.junction]?.name}
-        hasAmbulance={hasAmbulance}
+        preset={camera.preset}
+        junctionName={camera.junctionName}
+        hasAmbulance={camera.hasAmbulance}
         quality={quality}
-        onPreset={choosePreset}
+        onPreset={camera.choosePreset}
         onQuality={chooseQuality}
       />
       <div
@@ -60,7 +37,7 @@ export default function View3D({ geometry, incidents, onUnavailable }: ViewProps
           geometry={geometry}
           incidents={incidents}
           settings={QUALITY[quality]}
-          camera={{ ...camera, preset }}
+          camera={camera}
           onUnavailable={onUnavailable}
         />
         <Hud geometry={geometry} incidents={incidents} />

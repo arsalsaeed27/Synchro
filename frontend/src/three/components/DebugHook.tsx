@@ -13,12 +13,15 @@ declare global {
       readonly mounted: boolean;
       memory: () => { geometries: number; textures: number; calls: number; triangles: number };
       resources: () => number;
+      /** Camera position, for checking jumps and "back". */
+      camera?: () => number[];
     };
   }
 }
 
 export function DebugHook() {
   const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     window.__synchro3d = {
@@ -29,6 +32,7 @@ export function DebugHook() {
         triangles: gl.info.render.triangles,
       }),
       resources: liveResources,
+      camera: () => camera.position.toArray().map((v) => Math.round(v)),
     };
     return () => {
       // keep the resource counter readable after the view is gone
@@ -38,6 +42,6 @@ export function DebugHook() {
         resources: liveResources,
       };
     };
-  }, [gl]);
+  }, [gl, camera]);
   return null;
 }

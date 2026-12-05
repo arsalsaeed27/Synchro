@@ -124,10 +124,17 @@ export function IncidentList({
   runId,
   incidents,
   canClear,
+  canLocate,
+  selected,
+  onLocate,
 }: {
   runId: number;
   incidents: readonly CurrentIncident[];
   canClear: boolean;
+  /** False when there is nowhere to go yet (not applied, unknown road, no ambulance). */
+  canLocate: (incident: CurrentIncident) => boolean;
+  selected: number | null;
+  onLocate: (id: number) => void;
 }) {
   const clear = useClearIncident(runId);
   return (
@@ -136,26 +143,54 @@ export function IncidentList({
         <Empty>No active incidents.</Empty>
       ) : (
         <ul className="flex flex-col gap-2 text-sm">
-          {incidents.map((incident) => (
-            <li key={incident.id} className="flex items-center gap-2">
-              <span className="flex-1">
-                {incidentLabel(incident.type)} on {incident.edge}
-                <span className="text-muted"> · {incident.state}</span>
-              </span>
-              {canClear && (
+          {incidents.map((incident) => {
+            const name = `${incidentLabel(incident.type)} on ${incident.edge}`;
+            const locatable = canLocate(incident);
+            return (
+              <li
+                key={incident.id}
+                className={`flex flex-wrap items-center gap-2 rounded border p-1 ${
+                  selected === incident.id ? 'border-accent' : 'border-transparent'
+                }`}
+              >
+                <button
+                  type="button"
+                  className="min-h-touch flex-1 text-left disabled:cursor-default"
+                  disabled={!locatable}
+                  aria-current={selected === incident.id}
+                  onClick={() => {
+                    onLocate(incident.id);
+                  }}
+                >
+                  {name}
+                  <span className="text-muted"> · {incident.state}</span>
+                </button>
                 <button
                   type="button"
                   className="btn-secondary"
-                  disabled={clear.isPending}
+                  aria-label={`Locate ${name}`}
+                  disabled={!locatable}
                   onClick={() => {
-                    clear.mutate(incident.id);
+                    onLocate(incident.id);
                   }}
                 >
-                  Clear
+                  Locate
                 </button>
-              )}
-            </li>
-          ))}
+                {canClear && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={clear.isPending}
+                    onClick={() => {
+                      clear.mutate(incident.id);
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </Panel>

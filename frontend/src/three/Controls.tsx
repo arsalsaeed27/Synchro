@@ -3,7 +3,8 @@ import { PRESETS, availablePresets, type PresetId } from './cameraPresets';
 import type { Quality } from './quality';
 
 interface Props {
-  readonly preset: PresetId;
+  /** Null after a jump to a place or an incident. */
+  readonly preset: PresetId | null;
   readonly junctionName: string | undefined;
   readonly hasAmbulance: boolean;
   readonly quality: Quality;

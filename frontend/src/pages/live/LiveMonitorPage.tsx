@@ -1,5 +1,5 @@
 /** Watch and control one run. */
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { useGeometry, useIncidents, useRun, useScenario } from '@/api/hooks';
@@ -15,6 +15,10 @@ import { useLive } from '@/live/store';
 import { useRunStream } from '@/live/useRunStream';
 import { useSampled } from '@/live/useSampled';
 import { VIEW_MODES, type ViewMode } from '@/map/viewModes';
+import { NavigationToolbar } from '@/navigation/NavigationToolbar';
+import { locateIncident } from '@/navigation/incidentLocation';
+import { buildPlaces } from '@/navigation/places';
+import { useNavigation } from '@/navigation/store';
 import { CRASHED } from '@/three/webgl';
 
 import { IncidentList, InjectPanel, RunControls } from './controls';
@@ -31,14 +35,33 @@ function Loaded({ run }: { run: Run }) {
   const geometry = useGeometry(run.network_id);
   const incidents = useIncidents(run.id);
   useRunStream(run.id);
+  // camera requests belong to this run's page
+  useEffect(() => {
+    useNavigation.getState().reset();
+    return () => {
+      useNavigation.getState().reset();
+    };
+  }, [run.id]);
   return (
-    <QueryState query={geometry}>
-      {(data) => <Monitor run={run} geometry={data} stored={incidents.data ?? []} />}
-    </QueryState>
+    <>
+      {!geometry.data && <NavigationToolbar places={undefined} />}
+      <QueryState query={geometry}>
+        {(data) => (
+          <Monitor
+            run={run}
+            geometry={data}
+            stored={incidents.data ?? []}
+            incidentsReady={incidents.data !== undefined}
+          />
+        )}
+      </QueryState>
+    </>
   );
 }
 
 const clockNow = (s: ReturnType<typeof useLive.getState>) => Math.floor(s.t);
+const ambulanceNow = (s: ReturnType<typeof useLive.getState>) =>
+  s.current?.snapshot.vehicles.some((v) => v.type === 'ambulance') ?? false;
 
 function SimClock({ duration }: { duration: number }) {
   const t = useSampled(clockNow);
@@ -81,10 +104,12 @@ function Monitor({
   run,
   geometry,
   stored,
+  incidentsReady,
 }: {
   run: Run;
   geometry: Geometry;
   stored: readonly Incident[];
+  incidentsReady: boolean;
 }) {
   const operator = canOperate(useSession((s) => s.user?.role));
   const scenario = useScenario(run.scenario_id);
@@ -99,10 +124,15 @@ function Monitor({
   const choose = (mode: ViewMode) => {
     const reason = mode.unavailable?.() ?? null;
     setViewNotice(reason ?? '');
-    if (!reason) setModeId(mode.id);
+    if (!reason && mode.id !== modeId) {
+      // the new view has its own camera: old requests and "back" do not apply to it
+      useNavigation.getState().reset();
+      setModeId(mode.id);
+    }
   };
   const fallBack = useCallback((reason: string) => {
     setViewNotice(reason);
+    useNavigation.getState().reset();
     setModeId(VIEW_MODES[0].id);
   }, []);
 
@@ -111,6 +141,13 @@ function Monitor({
   const speed = liveSpeed || run.speed;
   const active = status === 'QUEUED' || status === 'RUNNING';
   const incidents = currentIncidents(stored, liveIncidents);
+  const places = useMemo(() => buildPlaces(geometry), [geometry]);
+  const selected = useNavigation((s) => s.selected);
+  const go = useNavigation((s) => s.go);
+  const hasAmbulance = useSampled(ambulanceNow);
+  // only whether there is a place to go: the view reads the exact position when it jumps
+  const canLocate = (incident: (typeof incidents)[number]) =>
+    locateIncident(geometry, incident, hasAmbulance ? { x: 0, y: 0, angle: 0 } : null) !== null;
   const edgeKey = incidents
     .filter((i) => i.state === 'active')
     .map((i) => i.edge)
@@ -140,20 +177,23 @@ function Monitor({
       <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="flex min-w-0 flex-col gap-3">
           <Panel>
-            <div className="mb-2 flex gap-1" role="group" aria-label="View">
-              {VIEW_MODES.map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  className={mode.id === modeId ? 'btn-primary' : 'btn-secondary'}
-                  aria-pressed={mode.id === modeId}
-                  onClick={() => {
-                    choose(mode);
-                  }}
-                >
-                  {mode.label}
-                </button>
-              ))}
+            <div className="mb-2 flex flex-wrap items-center gap-3">
+              <div className="flex gap-1" role="group" aria-label="View">
+                {VIEW_MODES.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    className={mode.id === modeId ? 'btn-primary' : 'btn-secondary'}
+                    aria-pressed={mode.id === modeId}
+                    onClick={() => {
+                      choose(mode);
+                    }}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+              <NavigationToolbar places={places} showAutoFocus={modeId === '3d'} />
             </div>
             {viewNotice && (
               <p role="alert" className="mb-2 rounded-lg border border-accent p-3 text-accent">
@@ -171,6 +211,7 @@ function Monitor({
                   geometry={geometry}
                   incidentEdges={incidentEdges}
                   incidents={incidents}
+                  incidentsReady={incidentsReady}
                   onUnavailable={fallBack}
                 />
               </Suspense>
@@ -180,7 +221,16 @@ function Monitor({
         </div>
         <aside className="flex flex-col gap-3">
           <SignalPanel geometry={geometry} />
-          <IncidentList runId={run.id} incidents={incidents} canClear={operator && !ended} />
+          <IncidentList
+            runId={run.id}
+            incidents={incidents}
+            canClear={operator && !ended}
+            canLocate={canLocate}
+            selected={selected}
+            onLocate={(id) => {
+              go({ kind: 'incident', id });
+            }}
+          />
           {operator && status === 'RUNNING' && !ended && (
             <InjectPanel runId={run.id} geometry={geometry} />
           )}

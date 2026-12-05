@@ -39,6 +39,23 @@ time) and answer unknown paths with `index.html`.
 | `npm run gen:api`   | regenerate `src/api/schema.d.ts`                   |
 | `npm run format`    | Prettier                                           |
 
+## Finding your way on a run's page
+
+Above the view, in 2D and 3D:
+
+- **Places** lists the whole network, each signalised junction and the features this network really has
+  (school zone, crossing, wagon stops, one-way and service roads, U-turn slot, median). Open it with Enter or
+  the down arrow, move with the arrows, choose with Enter, close with Escape.
+- **Back to previous view** returns to where you were before the last jump (one step).
+- **+ / −** zoom. Dragging, scrolling and pinching always work; touching the view ends any automatic movement.
+
+Incidents: click one in the **Incidents** panel, or its **Locate** button, to go to it. Locate is disabled when
+there is nowhere to go yet (not applied, or no ambulance on the road). Active incidents carry a pulsing ring and
+label. In 3D, a new incident is shown once automatically unless **Auto-focus new incidents** is off or you are
+dragging; an ambulance is followed.
+
+Code: `src/navigation/` (places, incident locations, viewpoints, auto-focus: all pure and tested).
+
 ## 3D view
 
 On a run's page press **3D** (next to 2D). Switching does not touch the run or its stream.

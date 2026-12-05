@@ -42,6 +42,33 @@ export function textTexture(text: string, colour = '#F2A93B', background = '#0E1
   return texture;
 }
 
+/** A label as wide as its text (never squeezed), and its width divided by its height. */
+export function labelTexture(text: string, colour: string, background: string) {
+  const font = '600 44px Inter, sans-serif';
+  const probe = canvas(1, 1).context;
+  probe.font = font;
+  const width = Math.ceil(probe.measureText(text).width) + 56;
+  const { element, context } = canvas(width, 96);
+  context.fillStyle = background;
+  context.beginPath();
+  context.roundRect(4, 4, width - 8, 88, 20);
+  context.fill();
+  context.fillStyle = colour;
+  context.font = font;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(text, width / 2, 50);
+  const texture = new CanvasTexture(element);
+  texture.colorSpace = SRGBColorSpace;
+  return {
+    texture,
+    aspect: width / 96,
+    dispose: () => {
+      texture.dispose();
+    },
+  };
+}
+
 /** A soft round glow for lamps and beacons. */
 export function glowTexture(): CanvasTexture {
   const { element, context } = canvas(64, 64);

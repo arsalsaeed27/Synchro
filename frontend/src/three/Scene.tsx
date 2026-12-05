@@ -6,6 +6,8 @@ import type { Geometry } from '@/api/types';
 import type { CurrentIncident } from '@/live/incidents';
 
 import { overviewPose, signalisedJunctions, type PresetId } from './cameraPresets';
+import type { CameraRequest, Interaction } from './cameraRequest';
+import { Beacons } from './components/Beacons';
 import { CameraRig } from './components/CameraRig';
 import { DebugHook } from './components/DebugHook';
 import { Environment } from './components/Environment';
@@ -22,17 +24,19 @@ import { placeEnvironment } from './scene/placement';
 import { roadLayout } from './scene/roadLayout';
 import { CONTEXT_LOST } from './webgl';
 
-export interface CameraRequest {
-  readonly preset: PresetId;
-  readonly junction: number;
-  readonly request: number;
+export interface SceneCamera {
+  readonly request: CameraRequest | null;
+  readonly preset: PresetId | null;
+  readonly interaction: Interaction;
+  readonly restored: (preset: PresetId | null) => void;
+  readonly history: (canGoBack: boolean) => void;
 }
 
 interface Props {
   readonly geometry: Geometry;
   readonly incidents: readonly CurrentIncident[];
   readonly settings: QualitySettings;
-  readonly camera: CameraRequest;
+  readonly camera: SceneCamera;
   readonly onUnavailable: (reason: string) => void;
 }
 
@@ -77,7 +81,16 @@ export function Scene({ geometry, incidents, settings, camera, onUnavailable }: 
       <Pedestrians geometry={geometry} />
       <Signals geometry={geometry} />
       <Incidents geometry={geometry} incidents={incidents} ambulance={ambulance} />
-      <CameraRig geometry={geometry} ambulance={ambulance} {...camera} />
+      <Beacons geometry={geometry} incidents={incidents} ambulance={ambulance} />
+      <CameraRig
+        geometry={geometry}
+        ambulance={ambulance}
+        request={camera.request}
+        preset={camera.preset}
+        interaction={camera.interaction}
+        onRestored={camera.restored}
+        onHistory={camera.history}
+      />
       <DebugHook />
     </Canvas>
   );

@@ -16,6 +16,8 @@ export interface ViewProps {
   readonly incidentEdges: ReadonlySet<string>;
   /** Every current incident, for views that draw more than the edge. */
   readonly incidents: readonly CurrentIncident[];
+  /** Whether the list of incidents has been loaded (before that, none is "new"). */
+  readonly incidentsReady: boolean;
   /** A view that stops working says why; the page then falls back to the first view. */
   readonly onUnavailable: (reason: string) => void;
 }

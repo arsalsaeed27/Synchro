@@ -60,6 +60,7 @@ Paths are relative to `backend/` unless they start with `frontend/`. Every row h
 | Dynamic dispatch through a registry | frontend/src/three/vehicles/registry.ts | `VEHICLES` | the type name in the stream picks the implementation at run time; adding a type is one entry | `Map<Type, VehicleModel>.get(type).parts()` |
 | Type narrowing of vehicle types | frontend/src/three/vehicles/registry.ts | `isVehicleKind`, `kindOf` | a plain string is narrowed to `VehicleKind` by a guard; unknown types fall back to car | checked `instanceof` / `Enum.valueOf` in `try` |
 | Immutable scene data vs mutable frame buffers | frontend/src/three/Scene.tsx, scene/placement.ts, vehicles/fleet.ts, frameState.ts | `Environment` (readonly), `Fleet.matrices`, `Beacon` | layout and city are computed once and never changed; matrices and the ambulance pose are rewritten every frame to avoid allocation | `record` / `List.of` vs a reused `float[]` |
+| Dispatch over an enum with an exhaustive map | frontend/src/navigation/incidentLocation.ts | `LOCATORS: Record<IncidentType, ...>` | each incident type has its own locator; the compiler rejects the map if a type is missing | `EnumMap` / exhaustive `switch` |
 
 ## Note: stack depth, recursion vs iteration
 

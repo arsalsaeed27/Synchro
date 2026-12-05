@@ -50,22 +50,13 @@ export function nextJunction(index: number, count: number): number {
   return count > 0 ? (index + 1) % count : 0;
 }
 
+/** The whole network in one picture, seen from the south so that north is up, as in 2D. */
 export function overviewPose(geometry: Geometry): Pose {
-  const centres = signalisedJunctions(geometry).map((j) => j.centre);
   const [minX = 0, minY = 0, maxX = 0, maxY = 0] = geometry.bounds;
-  const points: XY[] = centres.length
-    ? centres
-    : [
-        [minX, minY],
-        [maxX, maxY],
-      ];
-  const xs = points.map((p) => p[0]);
-  const ys = points.map((p) => p[1]);
-  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const y = (Math.min(...ys) + Math.max(...ys)) / 2;
-  // far enough to see every signal; seen from the south so that north is up, as in 2D
-  const span = Math.max(Math.max(...xs) - Math.min(...xs), 2 * (Math.max(...ys) - Math.min(...ys)));
-  const distance = Math.max(220, Math.min(4500, span * 0.85 + 120));
+  const x = (minX + maxX) / 2;
+  const y = (minY + maxY) / 2;
+  // far enough for the width and the depth, including the nearer (narrower) southern edge
+  const distance = Math.max(220, Math.min(5500, Math.max(maxX - minX, (maxY - minY) * 1.5) * 1.04));
   return {
     position: toScene(x, y - distance * 0.55, distance * 0.7),
     target: toScene(x, y, 0),
