@@ -72,7 +72,7 @@ def test_a_killed_parent_leaves_nothing_behind(tmp_path: Path) -> None:
     before = sumo_pids()
     # Start the interpreter itself, not the venv launcher: the launcher puts its children in a
     # Windows job object, which would clean up for us and prove nothing.
-    executable = getattr(sys, "_base_executable", sys.executable)
+    executable = sys._base_executable if os.name == "nt" else sys.executable  # type: ignore[attr-defined]
     parent = subprocess.Popen(
         [executable, "-m", "tests.fakes.orphan_parent", str(tmp_path), "8945"],
         cwd=BACKEND,

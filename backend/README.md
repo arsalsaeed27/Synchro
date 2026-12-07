@@ -32,6 +32,7 @@ Edit `backend\.env`: set `SUMO_HOME` to your SUMO folder and a real `JWT_SECRET`
 ## 3. Database
 ```powershell
 cd ..                                # repository root
+Copy-Item db.env.example db.env      # database credentials (once)
 docker compose up -d db
 docker compose ps                    # STATUS should show "(healthy)"
 ```
@@ -51,7 +52,7 @@ ruff check .
 black --check .
 mypy --strict synchro tests
 pytest                               # everything; needs the database and SUMO
-pytest -m "not sumo"                 # what CI runs (PostgreSQL service, no SUMO)
+pytest -m "not sumo"                 # CI job "backend"; CI job "sumo" runs the rest (SUMO from pip)
 pytest -m sumo -v                    # only the tests that start a real SUMO
 pytest --cov=synchro --cov-report=term-missing
 # tests use their own database, synchro_test, on the same server (created automatically)

@@ -49,9 +49,7 @@ def get_run(run_id: int, _: AnyRole, simulations: Simulations) -> schemas.RunOut
 
 
 @router.patch(
-    "/{run_id}",
-    responses=errors(401, 403, 404, 409, 422),
-    summary="Pause, resume or change speed",
+    "/{run_id}", responses=errors(401, 403, 404, 409, 422), summary="Pause, resume or change speed"
 )
 def control_run(
     run_id: int, body: schemas.RunControl, _: Operator, simulations: Simulations

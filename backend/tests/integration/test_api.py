@@ -135,9 +135,7 @@ async def test_user_administration(api: Api) -> None:
     created = expect(await api.client.post("/api/users", json=new, headers=api.admin), 201)
     assert created["role"] == "VIEWER" and "password_hash" not in created
     expect(
-        await api.client.post("/api/users", json=new, headers=api.admin),
-        409,
-        "UsernameTakenError",
+        await api.client.post("/api/users", json=new, headers=api.admin), 409, "UsernameTakenError"
     )
     expect(
         await api.client.post("/api/users", json={**new, "password": "short"}, headers=api.admin),
@@ -156,8 +154,7 @@ async def test_user_administration(api: Api) -> None:
 async def test_the_last_admin_cannot_be_removed(api: Api) -> None:
     expect(await api.client.delete("/api/users/1", headers=api.admin), 409, "ConflictError")
     expect(
-        await api.client.patch("/api/users/1/role", json={"role": "VIEWER"}, headers=api.admin),
-        409,
+        await api.client.patch("/api/users/1/role", json={"role": "VIEWER"}, headers=api.admin), 409
     )
 
 
@@ -210,10 +207,7 @@ async def test_geometry(api: Api) -> None:
 
 
 def _upload(net: bytes, name: str = "uploaded") -> dict[str, Any]:
-    return {
-        "data": {"name": name},
-        "files": {"net_file": ("x.net.xml", net, "application/xml")},
-    }
+    return {"data": {"name": name}, "files": {"net_file": ("x.net.xml", net, "application/xml")}}
 
 
 async def test_import_network(api: Api) -> None:
@@ -228,9 +222,7 @@ async def test_import_network(api: Api) -> None:
     # imported networks can be viewed but not simulated
     expect(
         await api.client.post(
-            "/api/scenarios",
-            json=scenario_body(network_id=created["id"]),
-            headers=api.analyst,
+            "/api/scenarios", json=scenario_body(network_id=created["id"]), headers=api.analyst
         ),
         422,
     )

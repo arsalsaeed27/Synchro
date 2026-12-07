@@ -77,10 +77,7 @@ class AnalyticsService:
     """Compare a run with its counterpart of the same scenario and seed."""
 
     def __init__(
-        self,
-        runs: RunRepository,
-        comparisons: ComparisonRepository,
-        simulation: SimulationService,
+        self, runs: RunRepository, comparisons: ComparisonRepository, simulation: SimulationService
     ) -> None:
         self._runs = runs
         self._comparisons = comparisons

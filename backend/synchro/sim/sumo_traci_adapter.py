@@ -31,11 +31,7 @@ from synchro.errors import SumoStartError, TraciConnectionError
 from synchro.ids import EdgeId, LaneId, TlsId, VehicleId
 from synchro.sim.platoons import detect_platoon
 from synchro.sim.session import SumoSession
-from synchro.sim.traffic_simulator import (
-    SimulationConfig,
-    StepReport,
-    VehicleFrame,
-)
+from synchro.sim.traffic_simulator import SimulationConfig, StepReport, VehicleFrame
 
 log = logging.getLogger(__name__)
 
@@ -93,9 +89,7 @@ class SumoTraciAdapter:
         except _CONNECTION_ERRORS as first:
             # SC: exception handling — one retry on a free port, then a specific SynchroError.
             log.warning(
-                "TraCI start on port %s failed (%s); retrying on a free port",
-                preferred,
-                first,
+                "TraCI start on port %s failed (%s); retrying on a free port", preferred, first
             )
             self._discard_connection()
             try:
@@ -147,11 +141,7 @@ class SumoTraciAdapter:
                     c.inductionloop.subscribe(det, [tc.LAST_STEP_VEHICLE_ID_LIST])
                 for det in a.e2_detectors:
                     c.lanearea.subscribe(
-                        det,
-                        [
-                            tc.LAST_STEP_VEHICLE_HALTING_NUMBER,
-                            tc.LAST_STEP_VEHICLE_ID_LIST,
-                        ],
+                        det, [tc.LAST_STEP_VEHICLE_HALTING_NUMBER, tc.LAST_STEP_VEHICLE_ID_LIST]
                     )
         self._e2 = dict(c.lanearea.getAllSubscriptionResults())
         assert self._cfg is not None

@@ -5,12 +5,7 @@ from __future__ import annotations
 from synchro.domain.incidents import IncidentEvent, LaneClosure
 from synchro.domain.value_objects import MetricSnapshot, PhaseDecisionLog, RunSummary
 from synchro.ids import EdgeId, IncidentId, RunId, TlsId
-from synchro.runtime.broadcaster import (
-    BroadcastFeed,
-    LiveStreamBroadcaster,
-    Message,
-    Subscription,
-)
+from synchro.runtime.broadcaster import BroadcastFeed, LiveStreamBroadcaster, Message, Subscription
 from tests.fakes.fake_simulator import make_network
 
 RUN = RunId(1)

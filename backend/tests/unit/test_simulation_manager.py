@@ -11,12 +11,7 @@ from typing import Any
 import pytest
 
 from synchro.domain.enums import ControlMode, DemandType, RunSpeed
-from synchro.domain.value_objects import (
-    RunSummary,
-    ScenarioSpec,
-    ScoreWeights,
-    TimingLimits,
-)
+from synchro.domain.value_objects import RunSummary, ScenarioSpec, ScoreWeights, TimingLimits
 from synchro.errors import CapacityExceededError, RunNotActiveError, UnknownMessageError
 from synchro.ids import RunId
 from synchro.runtime.messages import PauseRun, RunFinished, RunJob

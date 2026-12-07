@@ -42,7 +42,7 @@ def corridor() -> NetworkSpec:
     for tls in (J1, J2):
         j = make_junction(tls)
         approaches = tuple(
-            dataclasses.replace(a, through_links=(EB,)) if tls == J1 and a.id == "W" else a
+            (dataclasses.replace(a, through_links=(EB,)) if tls == J1 and a.id == "W" else a)
             for a in j.approaches
         )
         junctions.append(dataclasses.replace(j, approaches=approaches))

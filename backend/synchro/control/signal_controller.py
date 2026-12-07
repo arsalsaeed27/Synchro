@@ -13,12 +13,7 @@ from typing import ClassVar, Protocol
 
 from synchro.domain.enums import ControlMode
 from synchro.domain.network_spec import JunctionSpec
-from synchro.domain.value_objects import (
-    EmergencyAlert,
-    JunctionState,
-    NetworkState,
-    PhaseCommand,
-)
+from synchro.domain.value_objects import EmergencyAlert, JunctionState, NetworkState, PhaseCommand
 from synchro.ids import TlsId
 
 

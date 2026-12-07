@@ -90,11 +90,7 @@ class SimulationService:
 
     # -------------------------------------------------------------------------------- start
     def start_run(
-        self,
-        scenario_id: int,
-        mode: ControlMode,
-        speed: RunSpeed,
-        user_id: int | None,
+        self, scenario_id: int, mode: ControlMode, speed: RunSpeed, user_id: int | None
     ) -> SimulationRun:
         """Record a QUEUED run and start its worker (404 / 429)."""
         scenario = self._scenarios.require(scenario_id)

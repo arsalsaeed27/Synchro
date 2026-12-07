@@ -109,9 +109,7 @@ def test_adaptive_score_formula_and_widening() -> None:
     ctrl = adaptive()
     ctrl.decide(
         state(
-            queues={"E": 2, "W": 1, "N": 4},
-            waits={"E": 20.0, "N": 40.0},
-            arrivals={"E": 5, "S": 1},
+            queues={"E": 2, "W": 1, "N": 4}, waits={"E": 20.0, "N": 40.0}, arrivals={"E": 5, "S": 1}
         ),
         0,
     )

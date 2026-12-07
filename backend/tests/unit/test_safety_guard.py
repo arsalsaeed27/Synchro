@@ -20,8 +20,7 @@ EXTEND = PhaseCommand("EXTEND", 0, 5, "main road still busiest")
 
 
 @pytest.mark.parametrize(
-    ("elapsed", "expected"),
-    [(9.0, "HOLD"), (9.99, "HOLD"), (10.0, "SWITCH"), (11.0, "SWITCH")],
+    ("elapsed", "expected"), [(9.0, "HOLD"), (9.99, "HOLD"), (10.0, "SWITCH"), (11.0, "SWITCH")]
 )
 def test_switch_needs_min_green(elapsed: float, expected: str) -> None:
     out = GUARD.enforce(SWITCH, state(elapsed))
@@ -80,8 +79,7 @@ def test_switch_green_is_clamped() -> None:
 
 
 @pytest.mark.parametrize(
-    ("seconds", "expected"),
-    [(9.4, 10), (10.4, 10), (10.6, 11), (59.6, 60), (75.0, 60), (-3.0, 10)],
+    ("seconds", "expected"), [(9.4, 10), (10.4, 10), (10.6, 11), (59.6, 60), (75.0, 60), (-3.0, 10)]
 )
 def test_narrowing_to_whole_seconds(seconds: float, expected: int) -> None:
     result = SafetyGuard.to_whole_seconds(seconds, 10, 60)

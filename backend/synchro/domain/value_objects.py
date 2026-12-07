@@ -25,14 +25,7 @@ PHASE_ACTIONS: Final[frozenset[str]] = frozenset(get_args(PhaseAction))
 
 # SC: types of variables — module constant marked Final (Java: public static final).
 DEFAULT_VEHICLE_MIX: Final[Mapping[str, float]] = MappingProxyType(
-    {
-        "car": 0.55,
-        "motorcycle": 0.30,
-        "rickshaw": 0.06,
-        "wagon": 0.04,
-        "bus": 0.03,
-        "truck": 0.02,
-    }
+    {"car": 0.55, "motorcycle": 0.30, "rickshaw": 0.06, "wagon": 0.04, "bus": 0.03, "truck": 0.02}
 )
 VEHICLE_MIX_TOLERANCE: Final = 0.001
 

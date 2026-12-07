@@ -77,9 +77,7 @@ def apply(manager: IncidentManager, adapter: SumoTraciAdapter, incident: Inciden
     ids=["closure", "blockage", "speed", "surge", "ambulance"],
 )
 def test_apply_then_restore_is_exact(
-    world: tuple[SumoTraciAdapter, IncidentManager],
-    incident: IncidentSpec,
-    changes_lanes: bool,
+    world: tuple[SumoTraciAdapter, IncidentManager], incident: IncidentSpec, changes_lanes: bool
 ) -> None:
     adapter, manager = world
     before = snapshot(adapter)

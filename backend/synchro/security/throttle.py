@@ -21,10 +21,7 @@ class LoginThrottle:
     """At most ``max_failures`` failed logins per key within ``window_sec``."""
 
     def __init__(
-        self,
-        max_failures: int,
-        window_sec: int,
-        clock: Callable[[], float] = time.monotonic,
+        self, max_failures: int, window_sec: int, clock: Callable[[], float] = time.monotonic
     ) -> None:
         self._max = max_failures
         self._window = window_sec

@@ -12,11 +12,7 @@ import pytest
 from synchro.control.controller_factory import ControllerFactory
 from synchro.domain.enums import ControlMode, DemandType, RunSpeed
 from synchro.domain.incidents import LaneClosure
-from synchro.domain.value_objects import (
-    ScenarioSpec,
-    ScoreWeights,
-    TimingLimits,
-)
+from synchro.domain.value_objects import ScenarioSpec, ScoreWeights, TimingLimits
 from synchro.errors import UnknownMessageError
 from synchro.ids import EdgeId, IncidentId, RunId, TlsId
 from synchro.runtime.messages import (

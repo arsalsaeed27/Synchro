@@ -31,10 +31,7 @@ def test_hierarchy(child: type[errors.SynchroError], parent: type[errors.Synchro
 
 def test_body_without_run_id() -> None:
     err = errors.NotFoundError("Scenario 3 not found")
-    assert err.to_body() == {
-        "error": "NotFoundError",
-        "message": "Scenario 3 not found",
-    }
+    assert err.to_body() == {"error": "NotFoundError", "message": "Scenario 3 not found"}
 
 
 def test_body_with_run_id() -> None:

@@ -23,11 +23,7 @@ from typing import Protocol
 
 from synchro.control.controller_factory import ControllerFactory
 from synchro.control.coordination_module import CoordinationModule
-from synchro.control.incident_manager import (
-    PREEMPT_DISTANCE_M,
-    IncidentManager,
-    IncidentMessage,
-)
+from synchro.control.incident_manager import PREEMPT_DISTANCE_M, IncidentManager, IncidentMessage
 from synchro.control.signal_controller import IncidentView, SignalController
 from synchro.domain.enums import ControlMode, RunSpeed
 from synchro.domain.incidents import ClearIncident, IncidentEvent, IncidentSpec, IncidentState

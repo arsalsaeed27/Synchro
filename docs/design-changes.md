@@ -79,3 +79,8 @@
 | 75 | FRONTEND.md · incidents | incident panel injects incidents | active incidents can be located (row or button); 3D flies to a new one once (toggle, remembered); pulsing ring and label mark each active incident in both views | incidents were hard to locate | 2026-12-05 (navigation) |
 | 76 | M5 · overview preset | frames the signalised junctions | frames the whole network | incidents on the outer roads were off screen (BUG-014); `murree_road` is therefore small in the overview | 2026-12-05 (navigation) |
 | 77 | Incident focus · ambulance in 2D | follow-ambulance is a 3D camera preset | 2D centres on the ambulance and keeps it centred until the user pans, zooms or goes elsewhere | the same action should work in both views | 2026-12-05 (navigation) |
+| 78 | Deployment diagram · web | Nginx with TLS on 443 | plain HTTP on port 8080; access log without query strings | a local demonstration; certificates are out of scope | 2026-12-07 (M6) |
+| 79 | Deployment diagram · volumes | pg_data and a sumo_data volume with .net.xml and .rou.xml | networks are part of the api image; volumes sumo_runs and sumo_imported | built networks are versioned with the code | 2026-12-07 (M6) |
+| 80 | Deployment diagram · CI | CI builds Docker images and deploys over SSH to a VM | CI runs lint, types and tests only (jobs backend, sumo, frontend) | no server to deploy to | 2026-12-07 (M6) |
+| 81 | Configuration | database credentials in backend/.env | in db.env, read by the db and api containers | the database container gets only what it needs | 2026-12-07 (M6) |
+| 82 | CLI and container start | `seed` | `seed --demo` adds three demo scenarios; the api container always seeds them | ready for the demonstration | 2026-12-07 (M6) |

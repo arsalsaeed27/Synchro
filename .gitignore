@@ -1,4 +1,5 @@
 # ---- secrets / local config
+db.env
 .env
 .env.*
 !.env.example

@@ -166,7 +166,7 @@ class RunPersister(ProcessRunListener):
 
         def job(session: Session) -> None:
             run = self._run(session)
-            run.paused, run.speed, run.sim_time_sec = paused, RunSpeed(speed), sim_time_sec
+            run.paused, run.speed, run.sim_time_sec = (paused, RunSpeed(speed), sim_time_sec)
 
         self._jobs.put(job)
 
