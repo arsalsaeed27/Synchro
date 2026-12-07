@@ -77,12 +77,12 @@ def _out(text: str) -> None:
 
 
 # ------------------------------------------------------------------------------------ commands
-def seed_database(settings: Settings) -> None:
+def seed_database(settings: Settings, demo: bool = False) -> None:
     """Create whatever the database is missing (run ``alembic upgrade head`` first)."""
     database = Database(settings.database_url)
     try:
         with database.session() as session:
-            report = SeedService(session, settings).run()
+            report = SeedService(session, settings).run(demo=demo)
     except SQLAlchemyError as e:
         raise DomainValidationError(
             "Database error while seeding. Is Postgres running and migrated "
@@ -267,7 +267,10 @@ def _parser() -> argparse.ArgumentParser:
     b = sub.add_parser("build-networks", help="build every SUMO network from source")
     b.add_argument("--only", choices=NETWORKS)
 
-    sub.add_parser("seed", help="create demo users, networks and preset scenarios in the database")
+    s = sub.add_parser(
+        "seed", help="create demo users, networks and preset scenarios in the database"
+    )
+    s.add_argument("--demo", action="store_true", help="also add the three demonstration scenarios")
 
     for name in ("run", "compare"):
         c = sub.add_parser(name, help=f"{name} a scenario")
@@ -317,13 +320,7 @@ def run_compare(
         if not (args.network and args.scenario and args.seed is not None):
             raise DomainValidationError("compare needs --network, --scenario and --seed, or --all")
         record = compare(
-            settings,
-            args.network,
-            args.scenario,
-            args.seed,
-            args.duration,
-            coordination,
-            incidents,
+            settings, args.network, args.scenario, args.seed, args.duration, coordination, incidents
         )
         _out(format_comparison(_title(record), record.fixed, record.adaptive))
         records = [record]
@@ -342,7 +339,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "build-networks":
             build_networks(settings, args.only)
         elif args.command == "seed":
-            seed_database(settings)
+            seed_database(settings, args.demo)
         elif args.command == "run":
             scenario = _scenario(
                 args.network, args.scenario, args.seed, args.duration, not args.no_coordination

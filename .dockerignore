@@ -1,0 +1,10 @@
+# context of the api image: only what docker/api.Dockerfile copies
+*
+!backend/pyproject.toml
+!backend/synchro
+!backend/alembic
+!backend/alembic.ini
+!sumo/networks
+!docker/entrypoint.py
+**/__pycache__
+**/*.pyc

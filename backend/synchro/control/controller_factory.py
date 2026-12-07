@@ -9,11 +9,7 @@ from synchro.control.adaptive_controller import AdaptiveController
 from synchro.control.coordinated_controller import CoordinatedController
 from synchro.control.fixed_timer_controller import FixedTimerController
 from synchro.control.safety_guard import SafetyGuard
-from synchro.control.signal_controller import (
-    IncidentView,
-    ScoreAdjuster,
-    SignalController,
-)
+from synchro.control.signal_controller import IncidentView, ScoreAdjuster, SignalController
 from synchro.domain.enums import ControlMode
 from synchro.domain.network_spec import JunctionSpec
 from synchro.domain.value_objects import ScoreWeights, TimingLimits

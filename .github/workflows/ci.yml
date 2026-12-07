@@ -50,8 +50,44 @@ jobs:
           mypy --strict synchro tests
           mypy --strict ../scripts/demo_flow.py ../scripts/optimised_fixed_baseline.py
           cd ../sumo/build && mypy --strict --config-file ../../backend/pyproject.toml build_networks.py
-      - name: Pytest (PostgreSQL service, no SUMO on CI)
+      - name: Pytest (PostgreSQL service, without SUMO)
         run: pytest -m "not sumo"
+
+  # The tests that start a real SUMO, with the pip build of the same version. A separate job, so a
+  # slow or flaky simulator run is easy to tell from a broken unit test.
+  sumo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: synchro
+          POSTGRES_DB: synchro
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U synchro" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://synchro@localhost:5432/synchro
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install (with SUMO from pip)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" "eclipse-sumo==1.28.*"
+          echo "SUMO_HOME=$(python -c 'import sumo; print(sumo.SUMO_HOME)')" >> "$GITHUB_ENV"
+      - name: Pytest (SUMO tests)
+        run: pytest -m sumo
 
   frontend:
     runs-on: ubuntu-latest

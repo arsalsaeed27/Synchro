@@ -21,10 +21,7 @@ class SynchroError(Exception):
 
     def to_body(self) -> dict[str, str | int]:
         """Return the JSON error body shared by every API error response."""
-        body: dict[str, str | int] = {
-            "error": type(self).__name__,
-            "message": self.message,
-        }
+        body: dict[str, str | int] = {"error": type(self).__name__, "message": self.message}
         if self.run_id is not None:
             body["run_id"] = self.run_id
         return body

@@ -24,12 +24,7 @@ from __future__ import annotations
 import dataclasses
 import math
 
-from synchro.domain.value_objects import (
-    JunctionState,
-    PhaseAction,
-    PhaseCommand,
-    TimingLimits,
-)
+from synchro.domain.value_objects import JunctionState, PhaseAction, PhaseCommand, TimingLimits
 
 
 class SafetyGuard:

@@ -31,9 +31,7 @@ def get_network(network_id: int, _: AnyRole, networks: Networks) -> schemas.Netw
 
 
 @router.get(
-    "/{network_id}/geometry",
-    responses=errors(401, 404),
-    summary="Geometry for the 3D view",
+    "/{network_id}/geometry", responses=errors(401, 404), summary="Geometry for the 3D view"
 )
 def get_geometry(network_id: int, _: AnyRole, networks: Networks) -> schemas.Geometry:
     """Lanes, junctions, signal heads, stops and crossings in SUMO metres."""

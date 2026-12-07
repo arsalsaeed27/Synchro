@@ -51,9 +51,7 @@ class FixedTimerController(SignalController):
                 "HOLD",
                 state.current_phase,
                 SafetyGuard.to_whole_seconds(
-                    min(self._limits.decision_interval, remaining),
-                    1,
-                    phase.fixed_green_sec,
+                    min(self._limits.decision_interval, remaining), 1, phase.fixed_green_sec
                 ),
                 f"HOLD {phase.name}: fixed plan {elapsed:.0f}/{phase.fixed_green_sec} s",
             )

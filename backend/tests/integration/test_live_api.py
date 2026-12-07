@@ -125,7 +125,8 @@ def test_demo_flow_passes_against_a_live_server(server: str) -> None:
         # a Windows pipe: the arrows in decision reasons must not crash the script
         | {"PYTHONIOENCODING": "cp1252"},
         capture_output=True,
-        text=True,
+        encoding="cp1252",  # read what we told the child to write, on every platform
+        errors="replace",
         timeout=400,
         check=False,
     )

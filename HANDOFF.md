@@ -24,8 +24,9 @@ In `backend\.env` set `JWT_SECRET` (the API refuses to start with the placeholde
 and check `SUMO_HOME`.
 
 ```powershell
-# database (from the repository root; compose reads backend\.env)
+# database (from the repository root; compose reads db.env)
 cd ..
+Copy-Item db.env.example db.env
 docker compose up -d db
 docker compose ps                    # wait for "(healthy)"
 
@@ -291,7 +292,8 @@ roles, REST API, worker processes, persistence, live stream, geometry (M3); web 
 - No token refresh, logout list or password change.
 - A stopped run is `FAILED` with `error_message` "Stopped by user" and has no summary.
 - `GET /runs/{id}` progress (`sim_time_sec`) is up to a second old; use the stream for live time.
-- Tested on Windows 11 only. The CI workflow with its PostgreSQL service has not been run yet.
+- Developed on Windows 11; the tests and the Docker stack also pass on Linux. The CI workflow has not run on GitHub yet.
+- Full stack without installing anything but Docker: `docker compose up --build` (see `docs/report/user-manual.md`).
 
 ## 10. Tests
 Inside `backend\` with the database up: `pytest` (needs SUMO) or `pytest -m "not sumo"`. They use a separate

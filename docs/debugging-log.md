@@ -119,3 +119,27 @@
 - **Root cause:** the camera rig recognised a repeated request by "first one seen and number above 1", so the very first request of a view (number 1) was treated as new and remembered.
 - **Fix:** the rig records the request number present when its canvas is created; that request is a replay (`isReplay`).
 - **Regression test:** `frontend/src/test/navigationCamera.test.tsx` › "knows a request that a rebuilt canvas found already there"
+
+## BUG-016 — Every simulation failed in the Docker stack although login and geometry worked
+- **Date / milestone:** 2026-12-07 · M6 (first `demo_flow.py` through the containers)
+- **Symptom:** all runs ended FAILED: `SUMO_HOME does not exist: /app/backend/C:\Program Files (x86)\SUMO\`. All containers reported healthy.
+- **How we traced it:** the run's error message showed a Windows path inside the Linux container; that value only exists in `backend/.env`.
+- **Root cause:** the image sets `SUMO_HOME`, but Compose's `env_file` has priority over an image's `ENV`, so the developer's local setting replaced it.
+- **Fix:** `docker-compose.yml` sets `SUMO_HOME` under `environment:`, which has priority over `env_file`.
+- **Regression test:** none automated; the check is `scripts/demo_flow.py` against the stack (user manual, "Running with Docker").
+
+## BUG-017 — A test passed on Windows and failed on Linux
+- **Date / milestone:** 2026-12-07 · M6 (running the backend tests in a Linux container, as CI would)
+- **Symptom:** `test_demo_flow_passes_against_a_live_server` failed with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0x96`.
+- **How we traced it:** ran the single test in the container; byte 0x96 is the en dash in cp1252.
+- **Root cause:** the test told the child process to write cp1252 but read its output with the platform's default encoding: cp1252 on Windows, UTF-8 on Linux.
+- **Fix:** the test reads with `encoding="cp1252"`.
+- **Regression test:** the same test, run on both platforms.
+
+## BUG-018 — Every database command on the host suddenly took over two minutes
+- **Date / milestone:** 2026-12-07 · M6 (testing `start-demo.cmd`)
+- **Symptom:** the script took 4.5 minutes, and once gave up waiting for the API. Nothing failed outright.
+- **How we traced it:** timed each step: Docker 1.5 s, `alembic upgrade head` 134 s, `seed` 135 s, a bare import 3.8 s. So the time was in connecting.
+- **Root cause:** the new compose file published PostgreSQL on `127.0.0.1` only. `DATABASE_URL` says `localhost`, which is tried as `::1` first; that attempt hung until it timed out before IPv4 was used.
+- **Fix:** publish the port on both `127.0.0.1` and `::1` (still loopback only). `alembic upgrade head` takes 3 s again.
+- **Regression test:** none automated; `start-demo.cmd` is timed in the manual check.

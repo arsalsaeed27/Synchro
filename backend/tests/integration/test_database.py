@@ -25,14 +25,7 @@ from synchro.domain.entities import (
     SimulationRun,
     User,
 )
-from synchro.domain.enums import (
-    ControlMode,
-    DemandType,
-    IncidentType,
-    Role,
-    RunSpeed,
-    RunStatus,
-)
+from synchro.domain.enums import ControlMode, DemandType, IncidentType, Role, RunSpeed, RunStatus
 from synchro.errors import DomainValidationError, NotFoundError
 from synchro.repositories.base import BaseRepository
 from synchro.repositories.database import Database
@@ -302,3 +295,17 @@ def test_seed_needs_credentials_from_the_environment(
 def test_all_entities_have_tables() -> None:
     assert {e.__tablename__ for e in ENTITIES} == set(Base.metadata.tables)
     assert {RoadNetwork, Scenario, MetricSnapshot, PhaseDecisionLog} <= set(ENTITIES)
+
+
+def test_demo_seed_adds_three_scenarios_once(db_session: Session, settings: Settings) -> None:
+    first = SeedService(db_session, seed_settings(settings)).run(demo=True)
+    again = SeedService(db_session, seed_settings(settings)).run(demo=True)
+    assert (first.scenarios, again.scenarios) == (15, 0)
+    demos = [s for s in ScenarioRepository(db_session).list() if s.name.startswith("Demo ")]
+    assert {(s.network.name, s.demand_type, s.random_seed) for s in demos} == {
+        ("synchro_town", DemandType.RUSH_HOUR, 2026),
+        ("synchro_town", DemandType.SCHOOL_DISMISSAL, 2026),
+        ("murree_road", DemandType.RUSH_HOUR, 2026),
+    }
+    (ambulance,) = [i for s in demos for i in s.incidents]
+    assert (ambulance.type, ambulance.start_at_sec) == (IncidentType.EMERGENCY_VEHICLE, 120)

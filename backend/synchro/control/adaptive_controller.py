@@ -18,19 +18,10 @@ from types import MappingProxyType
 from typing import ClassVar, Final
 
 from synchro.control.safety_guard import SafetyGuard
-from synchro.control.signal_controller import (
-    IncidentView,
-    NoIncidents,
-    SignalController,
-)
+from synchro.control.signal_controller import IncidentView, NoIncidents, SignalController
 from synchro.domain.enums import ControlMode
 from synchro.domain.network_spec import JunctionSpec
-from synchro.domain.value_objects import (
-    JunctionState,
-    PhaseCommand,
-    ScoreWeights,
-    TimingLimits,
-)
+from synchro.domain.value_objects import JunctionState, PhaseCommand, ScoreWeights, TimingLimits
 from synchro.ids import TlsId
 
 WAIT_SCALE_SEC: Final = 10.0  # waiting time enters the score per 10 s (SIMULATION.md §4)

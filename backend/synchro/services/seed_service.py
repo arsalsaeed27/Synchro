@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from synchro.config import Settings
 from synchro.domain.entities import Scenario, User
-from synchro.domain.enums import DemandType, Role
+from synchro.domain.enums import DemandType, IncidentType, Role
 from synchro.domain.network_spec import load_network
 from synchro.domain.value_objects import DEFAULT_VEHICLE_MIX
 from synchro.errors import DomainValidationError
@@ -24,7 +24,9 @@ from synchro.repositories.entity_repositories import (
     UserRepository,
 )
 from synchro.security.passwords import PasswordHasher
+from synchro.services.incident_rules import IncidentData, resolve
 from synchro.services.network_records import store_built_network
+from synchro.services.scenario_service import incident_row
 from synchro.sim.network_facts import network_facts
 
 log = logging.getLogger(__name__)
@@ -38,6 +40,30 @@ PRESET_TITLES: Final = {
     DemandType.SCHOOL_DISMISSAL: "School dismissal",
     DemandType.UNEVEN: "Uneven demand",
 }
+
+
+@dataclass(frozen=True, slots=True)
+class DemoScenario:
+    """A ready-made scenario for the demonstration (``seed --demo``)."""
+
+    name: str
+    network: str
+    demand: DemandType
+    incidents: tuple[IncidentData, ...] = ()
+
+
+DEMO_SCENARIOS: Final = (
+    DemoScenario(
+        "Demo 1: rush hour with ambulance (synchro_town)",
+        "synchro_town",
+        DemandType.RUSH_HOUR,
+        (IncidentData(IncidentType.EMERGENCY_VEHICLE, "eb_p3_j3", 120, 300),),
+    ),
+    DemoScenario(
+        "Demo 2: school dismissal (synchro_town)", "synchro_town", DemandType.SCHOOL_DISMISSAL
+    ),
+    DemoScenario("Demo 3: rush hour (murree_road)", "murree_road", DemandType.RUSH_HOUR),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,9 +101,32 @@ class SeedService:
         self._networks = NetworkRepository(session)
         self._scenarios = ScenarioRepository(session)
 
-    def run(self) -> SeedReport:
-        """Create whatever is missing."""
-        return SeedReport(self._seed_users(), self._seed_networks(), self._seed_scenarios())
+    def run(self, *, demo: bool = False) -> SeedReport:
+        """Create whatever is missing; with ``demo`` also the demonstration scenarios."""
+        users, networks = self._seed_users(), self._seed_networks()
+        scenarios = self._seed_scenarios() + (self._seed_demo() if demo else 0)
+        return SeedReport(users, networks, scenarios)
+
+    def _seed_demo(self) -> int:
+        created = 0
+        for item in DEMO_SCENARIOS:
+            network = self._networks.find_by_name(item.network)
+            assert network is not None  # _seed_networks just ensured it
+            if self._scenarios.find_by_name(network.id, item.name) is None:
+                self._scenarios.add(
+                    Scenario(
+                        name=item.name,
+                        network_id=network.id,
+                        demand_type=item.demand,
+                        duration_sec=DEMO_DURATION_SEC,
+                        random_seed=DEFAULT_SEED,
+                        coordination_enabled=True,
+                        vehicle_mix=dict(DEFAULT_VEHICLE_MIX),
+                        incidents=[incident_row(resolve(i)) for i in item.incidents],
+                    )
+                )
+                created += 1
+        return created
 
     def _seed_users(self) -> int:
         accounts = _accounts(self._settings)

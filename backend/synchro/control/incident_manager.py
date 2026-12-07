@@ -10,23 +10,12 @@ import logging
 import queue
 from collections.abc import Callable, Collection, Sequence
 
-from synchro.control.incident_effects import (
-    CAR,
-    Effect,
-    IncidentContext,
-    Surge,
-    apply_incident,
-)
+from synchro.control.incident_effects import CAR, Effect, IncidentContext, Surge, apply_incident
 from synchro.control.network_changes import Claims, NetworkChanges
 from synchro.domain.incidents import ClearIncident, IncidentSpec
 from synchro.domain.network_spec import NetworkSpec
 from synchro.domain.value_objects import EmergencyAlert, PlannedTrip
-from synchro.errors import (
-    ConflictError,
-    DomainValidationError,
-    InvalidTargetError,
-    SimulationError,
-)
+from synchro.errors import ConflictError, DomainValidationError, InvalidTargetError, SimulationError
 from synchro.ids import IncidentId, TlsId, VehicleId
 from synchro.sim.traffic_simulator import TrafficSimulator
 
@@ -76,10 +65,7 @@ class IncidentManager:
         return tuple(incident for incident, _ in self._active.values())
 
     def apply_pending(
-        self,
-        incident_queue: queue.Queue[IncidentMessage],
-        sim: TrafficSimulator,
-        t: float,
+        self, incident_queue: queue.Queue[IncidentMessage], sim: TrafficSimulator, t: float
     ) -> list[IncidentSpec]:
         """Take new messages off the queue and apply every incident that is due at ``t``."""
         self._receive(incident_queue)

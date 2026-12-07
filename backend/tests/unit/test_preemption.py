@@ -263,8 +263,7 @@ def test_ambulance_just_before_walk_starts_postpones_walk() -> None:
     _, dry = run(FakeSimulator(ped_arrivals=walkers), duration=60, junction_phases=phases)
     walk_green = next(t for t, p, k in stages(dry, junction) if p == 2 and k == "G")
     sim = FakeSimulator(
-        ped_arrivals=walkers,
-        signal_script=ambulance_between("E", walk_green, walk_green + 20),
+        ped_arrivals=walkers, signal_script=ambulance_between("E", walk_green, walk_green + 20)
     )
     _, sim = run(sim, duration=90, junction_phases=phases)
     assert_always_cleared(sim, junction)

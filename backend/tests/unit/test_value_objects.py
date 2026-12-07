@@ -148,12 +148,7 @@ def test_junction_state_validation(kwargs: dict[str, Any]) -> None:
     ],
 )
 def test_phase_command_validation(kwargs: dict[str, Any]) -> None:
-    base: dict[str, Any] = {
-        "action": "EXTEND",
-        "target_phase": 0,
-        "duration_sec": 5,
-        "reason": "r",
-    }
+    base: dict[str, Any] = {"action": "EXTEND", "target_phase": 0, "duration_sec": 5, "reason": "r"}
     base.update(kwargs)
     with pytest.raises(DomainValidationError):
         PhaseCommand(**base)
@@ -177,12 +172,7 @@ def test_mix_outside_tolerance_is_rejected(total: float) -> None:
 
 
 @pytest.mark.parametrize(
-    "mix",
-    [
-        {"car": 1.2, "motorcycle": -0.2},
-        {"spaceship": 1.0},
-        {"car": True},
-    ],
+    "mix", [{"car": 1.2, "motorcycle": -0.2}, {"spaceship": 1.0}, {"car": True}]
 )
 def test_mix_rejects_bad_entries(mix: dict[str, Any]) -> None:
     with pytest.raises(DomainValidationError):

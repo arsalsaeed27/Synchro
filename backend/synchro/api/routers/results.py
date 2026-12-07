@@ -37,10 +37,7 @@ def compare(run_id: int, user: AnyRole, analytics: Analytics) -> schemas.Compari
 
 @router.get(
     "/{comparison_id}/export",
-    responses={
-        200: {"content": {"text/csv": {}, "application/pdf": {}}},
-        **errors(401, 404, 422),
-    },
+    responses={200: {"content": {"text/csv": {}, "application/pdf": {}}}, **errors(401, 404, 422)},
     response_class=Response,
     summary="Download a comparison",
 )

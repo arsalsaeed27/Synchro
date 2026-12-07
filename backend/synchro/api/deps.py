@@ -151,8 +151,7 @@ _bearer = HTTPBearer(auto_error=False, description="JWT from POST /api/auth/logi
 
 
 def current_user(
-    auth: Auth,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    auth: Auth, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
 ) -> User:
     """The caller; AuthError (401) without a valid token."""
     if credentials is None:

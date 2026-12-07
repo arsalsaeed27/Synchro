@@ -1,14 +1,16 @@
-# Development services. M0: PostgreSQL only (web + api are added in M6).
-# Credentials come from backend/.env (copy backend/.env.example).
+# Full stack, as in the Phase 2 deployment diagram: web (Nginx) -> api (FastAPI + SUMO) -> db.
+# Before the first start copy db.env.example to db.env and backend/.env.example to backend/.env.
+# Local development needs only the database: docker compose up -d db
 services:
   db:
     image: postgres:16
-    container_name: synchro-db
     restart: unless-stopped
     env_file:
-      - ./backend/.env
+      - ./db.env
     ports:
-      - "5432:5432"
+      # loopback only, on BOTH addresses: "localhost" tries ::1 first and hangs if only IPv4 is there
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+      - "[::1]:${DB_PORT:-5432}:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -19,5 +21,46 @@ services:
       retries: 10
       start_period: 10s
 
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+      - ./db.env
+    environment:
+      # inside the network the database is "db"; the entrypoint builds DATABASE_URL from db.env
+      POSTGRES_HOST: db
+      # backend/.env holds the SUMO_HOME of your computer, and env_file beats the image: pin it
+      SUMO_HOME: /opt/venv/lib/python3.12/site-packages/sumo
+    volumes:
+      - sumo_runs:/app/sumo/runs
+      - sumo_imported:/app/sumo/imported
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/openapi.json', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/web.Dockerfile
+      additional_contexts:
+        docker: ./docker
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pg_data:
+  sumo_runs:
+  sumo_imported:
