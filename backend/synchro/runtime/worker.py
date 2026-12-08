@@ -21,6 +21,7 @@ from typing import Any, Final
 
 from synchro.config import Settings
 from synchro.control.controller_factory import ControllerFactory
+from synchro.domain.enums import ControlMode
 from synchro.domain.incidents import IncidentEvent, IncidentSpec
 from synchro.domain.network_spec import PEDESTRIAN_APPROACH, load_network
 from synchro.domain.value_objects import MetricSnapshot, PhaseDecisionLog, RunSummary
@@ -40,6 +41,7 @@ from synchro.runtime.messages import (
     IncidentRejected,
     InjectIncident,
     MetricsSampled,
+    ModeSwitched,
     PauseRun,
     ResumeRun,
     RunFailed,
@@ -131,6 +133,10 @@ class WorkerBridge(RunEventListener):
     def on_incident_rejected(self, incident: IncidentSpec, reason: str) -> None:
         """Tell the parent why an incident did not happen."""
         self._emit(IncidentRejected(self._job.run_id, incident.incident_id, reason))
+
+    def on_mode_switch(self, time_sec: int, mode: ControlMode) -> None:
+        """Forward the switch."""
+        self._emit(ModeSwitched(self._job.run_id, time_sec, mode))
 
     def on_incident_impacts(self, impacts: Sequence[IncidentImpact]) -> None:
         """Forward what each incident did."""
@@ -264,6 +270,7 @@ def execute_job(
                 speed=job.speed,
                 worker_index=job.worker_index,
                 incidents=job.incidents,
+                weather=job.weather,
             ),
             network,
             [routes],

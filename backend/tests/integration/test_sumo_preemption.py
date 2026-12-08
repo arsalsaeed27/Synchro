@@ -77,6 +77,10 @@ def _greens(state: str) -> frozenset[int]:
 
 def assert_clearance(states: list[str], pedestrian_links: frozenset[int]) -> int:
     """Between two different green sets: yellow >= 3 s on stopping links, then all-red >= 2 s."""
+    # free left turns give way instead of stopping: they show 'g' in every state, by design
+    free = {i for i in range(len(states[0])) if all(s[i] == "g" for s in states)}
+    states = ["".join(c for i, c in enumerate(s) if i not in free) for s in states]
+    pedestrian_links = frozenset(i - sum(f < i for f in free) for i in pedestrian_links)
     transitions = 0
     previous_green: frozenset[int] = frozenset()
     i = 0

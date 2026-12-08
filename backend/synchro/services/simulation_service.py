@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict
@@ -11,6 +12,7 @@ from typing import TypedDict
 from sqlalchemy import ColumnElement
 
 from synchro.config import Settings
+from synchro.demand_profile import minutes
 from synchro.domain.entities import (
     Incident,
     MetricSnapshot,
@@ -41,8 +43,9 @@ from synchro.runtime.messages import (
     RunJob,
     RunLauncher,
 )
-from synchro.services.auto_incidents import automatic_incidents
+from synchro.services.auto_incidents import automatic_incidents, run_weather
 from synchro.services.incident_rules import (
+    WEATHER_INCIDENTS,
     IncidentData,
     check_no_overlap,
     resolve,
@@ -70,6 +73,7 @@ def scenario_spec(scenario: Scenario, mode: ControlMode) -> ScenarioSpec:
         random_seed=scenario.random_seed,
         vehicle_mix=scenario.vehicle_mix,
         coordination_enabled=mode is ControlMode.ADAPTIVE,
+        start_min=minutes(scenario.start_time),
     )
 
 
@@ -124,11 +128,21 @@ class SimulationService:
                     started_by_id=user_id,
                     auto_incidents=auto_incidents,
                     weather=weather,
+                    start_time=scenario.start_time,
+                    run_length_sec=scenario.duration_sec,
+                    weather_setting=scenario.weather_setting,
                 )
             )
             specs = self._copy_scheduled_incidents(scenario, run.id)
-            specs += self._add_disruption(scenario, run.id, auto_incidents, weather)
-            job = self._job(run.id, scenario, mode, speed, specs)
+            specs += self._add_disruption(scenario, run.id, auto_incidents)
+            periods = run_weather(
+                load_network(self._settings.networks_dir, scenario.network.name),
+                scenario_spec(scenario, mode),
+                scenario.weather_setting,
+                weather is Weather.RAIN,
+            )
+            run.weather_periods = [p.to_dict() for p in periods]
+            job = replace(self._job(run.id, scenario, mode, speed, specs), weather=periods)
             # commit before the worker starts: its first events update this row from another thread
             self._runs.session.commit()
         except BaseException:
@@ -160,10 +174,10 @@ class SimulationService:
         return tuple(specs)
 
     def _add_disruption(
-        self, scenario: Scenario, run_id: int, auto: bool, weather: Weather
+        self, scenario: Scenario, run_id: int, auto: bool
     ) -> tuple[IncidentSpec, ...]:
         """Store the run's automatic incidents, so the schedule can be shown afterwards."""
-        if not auto and weather is Weather.CLEAR:
+        if not auto:
             return ()
         network = load_network(self._settings.networks_dir, scenario.network.name)
         specs = []
@@ -172,7 +186,6 @@ class SimulationService:
             scenario.random_seed,
             scenario.duration_sec,
             auto,
-            weather,
             self._settings.incidents_per_hour,
         )
         for data in planned:
@@ -288,7 +301,7 @@ class SimulationService:
     def incidents(self, run_id: int) -> Sequence[Incident]:
         """Scheduled and injected incidents of a run."""
         self._runs.require(run_id)
-        return self._incidents.of_run(run_id)
+        return [i for i in self._incidents.of_run(run_id) if i.type not in WEATHER_INCIDENTS]
 
 
 class IncidentService:

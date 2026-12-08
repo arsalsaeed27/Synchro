@@ -1,19 +1,14 @@
 /** The inputs of one incident, shared by the scenario schedule and live injection. */
 import type { Geometry, IncidentType } from '@/api/types';
 import { INCIDENT_LABEL } from '@/lib/format';
-import {
-  defaultSeverity,
-  isLocalWeather,
-  takesLane,
-  type Errors,
-  type IncidentDraft,
-} from '@/lib/validation';
+import { isWeather } from '@/live/incidents';
+import { defaultSeverity, takesLane, type Errors, type IncidentDraft } from '@/lib/validation';
 import type { Road } from '@/map/geometry';
 
 import { Field } from './Field';
 import { RoadPicker } from './RoadPicker';
 
-const TYPES = Object.keys(INCIDENT_LABEL) as IncidentType[];
+const TYPES = (Object.keys(INCIDENT_LABEL) as IncidentType[]).filter((t) => !isWeather(t));
 
 interface Props {
   readonly draft: IncidentDraft;
@@ -39,9 +34,7 @@ export function IncidentFields(props: Props) {
         ? 'Speed limit (km/h)'
         : draft.type === 'ACCIDENT'
           ? 'Vehicles involved'
-          : isLocalWeather(draft.type)
-            ? 'Radius (m)'
-            : null;
+          : null;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">

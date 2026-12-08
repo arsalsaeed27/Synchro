@@ -15,10 +15,9 @@ from synchro.control.incident_scheduler import (
     MainEdge,
     gap_range,
     plan_incidents,
-    plan_weather,
 )
 from synchro.domain.enums import IncidentType
-from synchro.domain.incidents import Accident, Breakdown, IncidentSpec, RainShower, Smog
+from synchro.domain.incidents import Accident, Breakdown, IncidentSpec, RainShower
 from synchro.domain.network_spec import NetworkSpec, load_network
 from synchro.ids import EdgeId, IncidentId
 from synchro.runtime.incident_impact import TripSample, impact_of
@@ -50,16 +49,14 @@ def test_schedule_is_frequent_but_bounded(seed: int) -> None:
             q for q in plan if q.start_at_sec <= p.start_at_sec < q.start_at_sec + q.duration_sec
         ]
         assert len(active) <= MAX_ACTIVE
-        road_users = [q.target_edge_id for q in active if q.type is not IncidentType.RAIN]
-        if p.type is not IncidentType.RAIN:
-            assert road_users.count(p.target_edge_id) == 1
-        for single in (IncidentType.RAIN, IncidentType.ROAD_BLOCKAGE):
-            assert sum(q.type is single for q in active) <= 1
+        assert [q.target_edge_id for q in active].count(p.target_edge_id) == 1
+        assert sum(q.type is IncidentType.ROAD_BLOCKAGE for q in active) <= 1
 
 
-def test_short_or_wet_runs() -> None:
+def test_short_runs_and_no_weather_in_the_schedule() -> None:
     assert plan_incidents(ROAD, 1, 60) == ()
-    assert IncidentType.RAIN not in {p.type for p in plan_incidents(ROAD, 1, 900, rain=False)}
+    kinds = {p.type for p in plan_incidents(ROADS, 1, 3600)}
+    assert not kinds & {IncidentType.RAIN, IncidentType.LOCAL_RAIN, IncidentType.SMOG}
 
 
 def run(incident: IncidentSpec) -> tuple[IncidentManager, FakeSimulator]:
@@ -116,23 +113,6 @@ def test_windows_are_five_minutes_and_half_open() -> None:
 def test_default_rate_is_the_current_schedule() -> None:
     assert gap_range(DEFAULT_PER_HOUR) == (40, 90)
     assert len(plan_incidents(ROADS, 1, 3600, per_hour=10)) < len(plan_incidents(ROADS, 1, 3600))
-
-
-def test_local_weather_is_seeded_and_one_at_a_time() -> None:
-    plan = plan_weather(ROADS, 7, 900)
-    assert plan == plan_weather(ROADS, 7, 900) != plan_weather(ROADS, 8, 900)
-    assert {p.type for p in plan} == {IncidentType.LOCAL_RAIN, IncidentType.SMOG}
-    for earlier, later in zip(plan, plan[1:], strict=False):
-        assert earlier.start_at_sec + earlier.duration_sec < later.start_at_sec
-    assert {p.type for p in plan_weather(ROADS, 7, 900, rain=False)} == {IncidentType.SMOG}
-
-
-def test_local_weather_ends_after_its_duration() -> None:
-    smog = Smog(incident_id=IncidentId(3), target_edge_id=EdgeId("eb_j3_e"), duration_sec=40)
-    manager, sim = run(smog)
-    assert list(sim.zones.values()) == [("eb_j3_e", 80.0, 0.6)]
-    manager.clear_expired(40, sim)
-    assert not sim.zones
 
 
 def test_impact_compares_the_three_windows() -> None:

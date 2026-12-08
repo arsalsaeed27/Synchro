@@ -7,7 +7,9 @@ import { useSession } from '@/api/session';
 import type { Geometry, Incident, Run } from '@/api/types';
 import { PageHeader, Panel, StatusPill } from '@/components/common';
 import { Loading, QueryState } from '@/components/states';
+import { wallClock } from '@/lib/clock';
 import { MODE_LABEL, clock } from '@/lib/format';
+import { weatherText } from '@/lib/weatherText';
 import { canOperate } from '@/lib/permissions';
 import { displayStatus } from '@/lib/runStatus';
 import { currentIncidents } from '@/live/incidents';
@@ -19,6 +21,7 @@ import { NavigationToolbar } from '@/navigation/NavigationToolbar';
 import { locateIncident } from '@/navigation/incidentLocation';
 import { buildPlaces } from '@/navigation/places';
 import { useNavigation } from '@/navigation/store';
+import { placeSummary } from '@/three/scene/sites';
 import { CRASHED } from '@/three/webgl';
 
 import { IncidentList, InjectPanel, RunControls } from './controls';
@@ -71,6 +74,14 @@ function SimClock({ duration }: { duration: number }) {
       {clock(t)} / {clock(duration)}
     </span>
   );
+}
+
+/** The control mode in force at this moment of the run. */
+function ActiveMode({ run }: { run: Run }) {
+  const t = useSampled(clockNow);
+  const now = [...run.mode_schedule].reverse().find((m) => m.from_sec <= t)?.mode;
+  const resting = run.control_mode === 'ADAPTIVE' && now === 'FIXED_TIMER';
+  return <span>{resting ? 'Fixed timer (low demand)' : MODE_LABEL[now ?? run.control_mode]}</span>;
 }
 
 function ConnectionBanner() {
@@ -160,7 +171,15 @@ function Monitor({
 
   return (
     <>
-      <ScenarioLine scenario={run.scenario_name} map={run.network_name} />
+      <ScenarioLine
+        scenario={run.scenario_name}
+        map={run.network_name}
+        hours={`${wallClock(run.start_time, 0)} to ${wallClock(run.start_time, run.duration_sec)}`}
+      />
+      <p className="mb-1 text-sm text-muted">{weatherText(run)}</p>
+      {placeSummary(geometry) && (
+        <p className="mb-1 text-sm text-muted">Setup: {placeSummary(geometry)}</p>
+      )}
       <PageHeader title={`Run ${run.id}`}>
         {operator && active && !ended && (
           <RunControls runId={run.id} paused={paused} speed={speed} />
@@ -168,7 +187,7 @@ function Monitor({
       </PageHeader>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted">
         <StatusPill run={{ status, paused, error_message: ended?.error ?? run.error_message }} />
-        <span>{MODE_LABEL[run.control_mode]}</span>
+        <ActiveMode run={run} />
         {scenario.data && <span>seed {scenario.data.random_seed}</span>}
         <SimClock duration={run.duration_sec} />
       </div>
@@ -214,6 +233,8 @@ function Monitor({
                   incidents={incidents}
                   incidentsReady={incidentsReady}
                   onUnavailable={fallBack}
+                  startTime={run.start_time}
+                  weather={run.weather_periods}
                 />
               </Suspense>
             </ViewBoundary>

@@ -2,4 +2,10 @@
 <additional>
     <busStop id="ws_eb" lane="eb_sa_sb_0" startPos="3" endPos="17" name="Wagon stop (eastbound)" lines="wagon" />
     <busStop id="ws_wb" lane="wb_j3_u_0" startPos="15" endPos="35" name="Wagon stop (westbound)" lines="wagon" />
+    <busStop id="place_office_boulevard" lane="wb_j1_w_0" startPos="60" endPos="90" name="Boulevard Office Tower" />
+    <busStop id="place_office_mall" lane="j3s_out_0" startPos="40" endPos="70" name="Mall Road Offices" />
+    <busStop id="place_office_bazaar" lane="j1n_out_0" startPos="40" endPos="70" name="Bazaar Business Centre" />
+    <busStop id="place_school_main" lane="eb_j3_e_0" startPos="60" endPos="90" name="Boulevard School" />
+    <busStop id="place_school_masjid" lane="j4e_out_0" startPos="15" endPos="45" name="Masjid Lane School" />
+    <busStop id="place_school_public" lane="j2s_out_1" startPos="45" endPos="75" name="Public School" />
 </additional>

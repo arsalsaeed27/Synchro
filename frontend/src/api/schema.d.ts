@@ -633,6 +633,8 @@ export interface components {
             lanes: components["schemas"]["LaneGeometry"][];
             /** Edges */
             edges?: components["schemas"]["EdgeGeometry"][];
+            /** Places */
+            places?: components["schemas"]["PlaceGeometry"][];
             /** Junctions */
             junctions: components["schemas"]["JunctionGeometry"][];
             /** Tls */
@@ -827,6 +829,15 @@ export interface components {
             throughput_veh: number;
         };
         /**
+         * ModeAt
+         * @description The control mode in force from a simulation second on.
+         */
+        ModeAt: {
+            /** From Sec */
+            from_sec: number;
+            mode: components["schemas"]["ControlMode"];
+        };
+        /**
          * NetworkDetail
          * @description A network with its junctions and road links.
          */
@@ -949,6 +960,31 @@ export interface components {
             offset: number;
         };
         /**
+         * PlaceGeometry
+         * @description An office or school; x/y is the kerb in front of it, angle the road's direction.
+         */
+        PlaceGeometry: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "office" | "school";
+            /** Edge */
+            edge: string;
+            /** Road */
+            road: string;
+            /** Side */
+            side: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Angle */
+            angle: number;
+        };
+        /**
          * PolygonGeometry
          * @description A building, park, water or parking polygon.
          */
@@ -1043,6 +1079,21 @@ export interface components {
             coordination_enabled?: boolean | null;
         };
         /**
+         * RunEventOut
+         * @description Something recorded about a run.
+         */
+        RunEventOut: {
+            /** Type */
+            type: string;
+            /** Time Sec */
+            time_sec: number;
+            mode?: components["schemas"]["ControlMode"] | null;
+            /** Incident Id */
+            incident_id?: number | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
          * RunOptionsOut
          * @description Server settings the run launcher shows.
          */
@@ -1076,6 +1127,21 @@ export interface components {
             /** Auto Incidents */
             auto_incidents: boolean;
             weather: components["schemas"]["Weather"];
+            /** Start Time */
+            start_time: string;
+            weather_setting: components["schemas"]["WeatherSetting"];
+            /** Weather Periods */
+            weather_periods: components["schemas"]["WeatherPeriodOut"][];
+            /**
+             * Mode Schedule
+             * @description control mode from each simulation second (adaptive runs rest at low demand)
+             */
+            mode_schedule: components["schemas"]["ModeAt"][];
+            /**
+             * Events
+             * @description control mode switches that happened
+             */
+            events: components["schemas"]["RunEventOut"][];
             /** Sim Time Sec */
             sim_time_sec: number;
             /** Duration Sec */
@@ -1132,10 +1198,22 @@ export interface components {
             /** Network Id */
             network_id: number;
             demand_type: components["schemas"]["DemandType"];
-            /** Duration Sec */
+            /**
+             * Duration Sec
+             * @description run length in simulated seconds
+             * @default 3600
+             */
             duration_sec: number;
             /** Random Seed */
             random_seed: number;
+            /**
+             * Start Time
+             * @description clock time the run begins
+             * @default 08:00
+             */
+            start_time: string;
+            /** @default CLEAR */
+            weather_setting: components["schemas"]["WeatherSetting"];
             /**
              * Coordination Enabled
              * @description locked: adaptive runs always coordinate, fixed runs never
@@ -1172,6 +1250,9 @@ export interface components {
             random_seed: number;
             /** Coordination Enabled */
             coordination_enabled: boolean;
+            /** Start Time */
+            start_time: string;
+            weather_setting: components["schemas"]["WeatherSetting"];
             /** Vehicle Mix */
             vehicle_mix: {
                 [key: string]: number;
@@ -1204,6 +1285,9 @@ export interface components {
             random_seed?: number | null;
             /** Coordination Enabled */
             coordination_enabled?: boolean | null;
+            /** Start Time */
+            start_time?: string | null;
+            weather_setting?: components["schemas"]["WeatherSetting"] | null;
             /** Vehicle Mix */
             vehicle_mix?: {
                 [key: string]: number;
@@ -1367,6 +1451,33 @@ export interface components {
          * @enum {string}
          */
         Weather: "CLEAR" | "RAIN";
+        /**
+         * WeatherKind
+         * @description What is actually falling or hanging in the air.
+         * @enum {string}
+         */
+        WeatherKind: "RAIN" | "SMOG";
+        /**
+         * WeatherPeriodOut
+         * @description Rain or smog between two simulation seconds; no radius means everywhere.
+         */
+        WeatherPeriodOut: {
+            kind: components["schemas"]["WeatherKind"];
+            /** Start Sec */
+            start_sec: number;
+            /** End Sec */
+            end_sec: number;
+            /** Edge */
+            edge: string;
+            /** Radius M */
+            radius_m: number | null;
+        };
+        /**
+         * WeatherSetting
+         * @description What a scenario asks for.
+         * @enum {string}
+         */
+        WeatherSetting: "CLEAR" | "RAIN" | "SMOG" | "RAIN_THEN_CLEAR" | "RANDOM";
         /**
          * WindowOut
          * @description Traffic in one time window of a run.

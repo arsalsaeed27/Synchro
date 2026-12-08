@@ -19,6 +19,8 @@ export interface ScenarioDraft {
   readonly demand: DemandType;
   readonly duration: string;
   readonly seed: string;
+  readonly startTime: string;
+  readonly weather: Scenario['weather_setting'];
   readonly mix: Readonly<Record<string, number>>;
   readonly incidents: readonly IncidentDraft[];
 }
@@ -27,8 +29,10 @@ export const emptyDraft: ScenarioDraft = {
   name: '',
   networkId: null,
   demand: 'RUSH_HOUR',
-  duration: '900',
+  duration: '3600',
   seed: '2026',
+  startTime: '08:00',
+  weather: 'CLEAR',
   mix: DEFAULT_MIX,
   incidents: [],
 };
@@ -40,6 +44,8 @@ export function draftFrom(scenario: Scenario): ScenarioDraft {
     demand: scenario.demand_type,
     duration: String(scenario.duration_sec),
     seed: String(scenario.random_seed),
+    startTime: scenario.start_time,
+    weather: scenario.weather_setting,
     mix: Object.fromEntries(
       VEHICLE_TYPES.map((t) => [t, Math.round((scenario.vehicle_mix[t] ?? 0) * 1000) / 10]),
     ),
@@ -48,9 +54,7 @@ export function draftFrom(scenario: Scenario): ScenarioDraft {
       edge: i.target_edge_id,
       start: String(i.start_at_sec),
       duration: String(i.duration_sec),
-      severity: ['DEMAND_SURGE', 'SPEED_RESTRICTION', 'ACCIDENT', 'LOCAL_RAIN', 'SMOG'].includes(
-        i.type,
-      )
+      severity: ['DEMAND_SURGE', 'SPEED_RESTRICTION', 'ACCIDENT'].includes(i.type)
         ? String(i.severity)
         : '',
       lane: i.lane_index === null ? '' : String(i.lane_index),
@@ -118,6 +122,8 @@ export function checkScenario(draft: ScenarioDraft, roads: readonly Road[]): Sce
       duration_sec: duration,
       random_seed: seed,
       coordination_enabled: true,
+      start_time: draft.startTime || '08:00',
+      weather_setting: draft.weather,
       vehicle_mix: Object.fromEntries(VEHICLE_TYPES.map((t) => [t, (draft.mix[t] ?? 0) / 100])),
       incidents: incidents.filter((i) => i !== null),
     },

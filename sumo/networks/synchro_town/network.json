@@ -863,6 +863,74 @@
       "to_pos": 25.0
     },
     "side_scale": 0.75,
+    "places": [
+      {
+        "id": "place_office_boulevard",
+        "name": "Boulevard Office Tower",
+        "type": "office",
+        "edge": "wb_j1_w",
+        "road": "Main Boulevard",
+        "side": "south",
+        "depart_edge": "eb_w_p1",
+        "start": 60,
+        "end": 90
+      },
+      {
+        "id": "place_office_mall",
+        "name": "Mall Road Offices",
+        "type": "office",
+        "edge": "j3s_out",
+        "road": "Mall Road",
+        "side": "east",
+        "depart_edge": "j3s_in",
+        "start": 40,
+        "end": 70
+      },
+      {
+        "id": "place_office_bazaar",
+        "name": "Bazaar Business Centre",
+        "type": "office",
+        "edge": "j1n_out",
+        "road": "Bazaar Street",
+        "side": "west",
+        "depart_edge": "j1n_in",
+        "start": 40,
+        "end": 70
+      },
+      {
+        "id": "place_school_main",
+        "name": "Boulevard School",
+        "type": "school",
+        "edge": "eb_j3_e",
+        "road": "Main Boulevard",
+        "side": "north",
+        "depart_edge": "wb_e_j3",
+        "start": 60,
+        "end": 90
+      },
+      {
+        "id": "place_school_masjid",
+        "name": "Masjid Lane School",
+        "type": "school",
+        "edge": "j4e_out",
+        "road": "Masjid Lane",
+        "side": "north",
+        "depart_edge": "j4e_in",
+        "start": 15,
+        "end": 45
+      },
+      {
+        "id": "place_school_public",
+        "name": "Public School",
+        "type": "school",
+        "edge": "j2s_out",
+        "road": "School Road",
+        "side": "east",
+        "depart_edge": "j2s_in",
+        "start": 45,
+        "end": 75
+      }
+    ],
     "turns": {
       "shares": {
         "straight": 0.6,

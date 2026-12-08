@@ -30,8 +30,11 @@ describe('run page', () => {
     serveRunPage([]);
     renderApp('/runs/11', 'VIEWER');
     expect(
-      await screen.findByText(`Scenario: ${run.scenario_name} (${run.network_name})`),
+      await screen.findByText(
+        `Scenario: ${run.scenario_name} (${run.network_name}) · 08:00 to 09:00`,
+      ),
     ).toBeInTheDocument();
+    expect(screen.getByText('Weather: Clear')).toBeInTheDocument();
 
     const part = render(<ScenarioLine scenario="Morning peak" map={undefined} />);
     expect(part.container).toHaveTextContent(/^Scenario: Morning peak$/);
@@ -81,6 +84,19 @@ describe('full screen', () => {
       document.dispatchEvent(new Event('fullscreenchange'));
     });
   };
+
+  it('is an icon with a tooltip that changes with the state', () => {
+    const view = render(<FullscreenButton full={false} toggle={() => undefined} />);
+    const button = screen.getByRole('button', { name: 'Full screen' });
+    expect(button).toHaveTextContent(/^$/);
+    expect(button).toHaveAttribute('title', 'Full screen');
+    expect(button.querySelector('svg')).toHaveAttribute('data-icon', 'outward');
+    view.rerender(<FullscreenButton full toggle={() => undefined} />);
+    expect(button).toHaveAccessibleName('Exit full screen');
+    expect(button).toHaveAttribute('title', 'Exit full screen');
+    expect(button).toHaveTextContent(/^$/);
+    expect(button.querySelector('svg')).toHaveAttribute('data-icon', 'inward');
+  });
 
   it('toggles its label, follows Esc and ignores a refusal', async () => {
     const user = userEvent.setup();

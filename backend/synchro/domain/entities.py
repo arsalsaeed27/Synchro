@@ -31,6 +31,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -44,6 +45,7 @@ from synchro.domain.enums import (
     RunStatus,
     Weather,
 )
+from synchro.domain.weather import WeatherSetting
 
 NAMING = {
     "ix": "ix_%(column_0_label)s",
@@ -224,6 +226,12 @@ class Scenario(Base):
     duration_sec: Mapped[int] = mapped_column(Integer)
     random_seed: Mapped[int] = mapped_column(Integer)
     coordination_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    start_time: Mapped[str] = mapped_column(String(5), default="08:00", server_default="08:00")
+    weather_setting: Mapped[WeatherSetting] = mapped_column(
+        _enum(WeatherSetting, "weather_setting"),
+        default=WeatherSetting.CLEAR,
+        server_default="CLEAR",
+    )
     vehicle_mix: Mapped[dict[str, float]] = mapped_column(JSON)
     route_file_path: Mapped[str | None] = mapped_column(String(500), default=None)
     created_by_id: Mapped[int | None] = mapped_column(
@@ -253,6 +261,19 @@ class SimulationRun(Base):
     auto_incidents: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     weather: Mapped[Weather] = mapped_column(
         _enum(Weather, "weather"), default=Weather.CLEAR, server_default="CLEAR"
+    )
+    start_time: Mapped[str] = mapped_column(String(5), default="08:00", server_default="08:00")
+    run_length_sec: Mapped[int | None] = mapped_column(Integer, default=None)
+    weather_setting: Mapped[WeatherSetting] = mapped_column(
+        _enum(WeatherSetting, "weather_setting"),
+        default=WeatherSetting.CLEAR,
+        server_default="CLEAR",
+    )
+    weather_periods: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, server_default=text("'[]'")
+    )
+    events: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, server_default=text("'[]'")
     )
     sim_time_sec: Mapped[int] = mapped_column(Integer, default=0)
     error_message: Mapped[str | None] = mapped_column(Text, default=None)

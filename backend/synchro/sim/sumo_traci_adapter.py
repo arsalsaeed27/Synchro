@@ -29,7 +29,7 @@ from synchro.domain.value_objects import (
     Platoon,
     SignalAhead,
 )
-from synchro.errors import SumoStartError, TraciConnectionError
+from synchro.errors import InvalidTargetError, SumoStartError, TraciConnectionError
 from synchro.ids import EdgeId, LaneId, TlsId, VehicleId
 from synchro.sim.platoons import detect_platoon
 from synchro.sim.session import SumoSession
@@ -378,6 +378,10 @@ class SumoTraciAdapter:
         """Set the edge's speed limit (m/s)."""
         self._guarded(lambda: self._conn.edge.setMaxSpeed(edge_id, v))
 
+    def vehicle_types(self) -> frozenset[str]:
+        """Vehicle types SUMO loaded."""
+        return self._guarded(lambda: frozenset(self._conn.vehicletype.getIDList()))
+
     def edge_lanes(self, edge_id: EdgeId) -> tuple[LaneId, ...]:
         """Lane ids of an edge, kerb lane first."""
         count = self._guarded(lambda: int(self._conn.edge.getLaneNumber(edge_id)))
@@ -417,6 +421,10 @@ class SumoTraciAdapter:
                 if edge_id not in route[max(0, v.getRouteIndex(vid)) + 1 :]:
                     continue
                 self._reroute_tried.add((vid, edge_id))
+                # a car due to stop outside a place keeps its route: SUMO errors if the new one
+                # cannot reach the stop
+                if any(s.stoppingPlaceID.startswith("place_") for s in v.getStops(vid, 1)):
+                    continue
                 v.rerouteTraveltime(vid)
                 changed += tuple(v.getRoute(vid)) != route
             return changed
@@ -476,7 +484,11 @@ class SumoTraciAdapter:
             v.setStop(vid, edge, pos=at, laneIndex=lane_index, duration=HOLD_PHASE_SEC)
             return VehicleId(vid)
 
-        return self._guarded(add)
+        try:
+            return self._guarded(add)
+        except TraCIException as e:
+            # refused by SUMO: this incident cannot happen, but the run goes on
+            raise InvalidTargetError(f"SUMO refused the stalled vehicle: {e}") from e
 
     def remove_vehicle(self, vehicle_id: VehicleId) -> None:
         """Remove a vehicle and keep it out of the trip statistics."""

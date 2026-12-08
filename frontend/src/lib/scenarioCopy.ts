@@ -4,7 +4,7 @@
  */
 import type { Incident, IncidentIn, Scenario, ScenarioCreate } from '@/api/types';
 
-import { LIMITS, isLocalWeather, takesLane } from './validation';
+import { LIMITS, takesLane } from './validation';
 
 function incidentIn(i: Incident): IncidentIn {
   return {
@@ -12,10 +12,7 @@ function incidentIn(i: Incident): IncidentIn {
     target_edge_id: i.target_edge_id,
     start_at_sec: i.start_at_sec,
     duration_sec: i.duration_sec,
-    ...(i.type === 'DEMAND_SURGE' ||
-    i.type === 'SPEED_RESTRICTION' ||
-    i.type === 'ACCIDENT' ||
-    isLocalWeather(i.type)
+    ...(i.type === 'DEMAND_SURGE' || i.type === 'SPEED_RESTRICTION' || i.type === 'ACCIDENT'
       ? { severity: i.severity }
       : {}),
     ...(takesLane(i.type) && i.lane_index !== null ? { lane_index: i.lane_index } : {}),
@@ -32,6 +29,8 @@ export function scenarioCopy(scenario: Scenario, seed: number): ScenarioCreate {
     random_seed: seed,
     coordination_enabled: true, // locked: adaptive runs coordinate
     vehicle_mix: scenario.vehicle_mix,
+    start_time: scenario.start_time,
+    weather_setting: scenario.weather_setting,
     incidents: scenario.incidents.map(incidentIn),
   };
 }

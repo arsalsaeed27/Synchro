@@ -22,6 +22,14 @@ interface Props {
   readonly onSubmit: (body: ScenarioCreate, thenRun: boolean) => void;
 }
 
+const WEATHER = [
+  ['CLEAR', 'Clear'],
+  ['RAIN', 'Rain'],
+  ['SMOG', 'Smog'],
+  ['RAIN_THEN_CLEAR', 'Rain then clears'],
+  ['RANDOM', 'Random'],
+] as const;
+
 export function ScenarioForm({ initial, networks, busy, onSubmit }: Props) {
   const [draft, setDraft] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
@@ -141,6 +149,37 @@ export function ScenarioForm({ initial, networks, busy, onSubmit }: Props) {
                   set({ seed: e.target.value });
                 }}
               />
+            )}
+          </Field>
+          <Field label="Start time" hint="24-hour clock. Demand follows the hour.">
+            {(control) => (
+              <input
+                {...control}
+                className="input"
+                type="time"
+                value={draft.startTime}
+                onChange={(e) => {
+                  set({ startTime: e.target.value });
+                }}
+              />
+            )}
+          </Field>
+          <Field label="Weather" hint="Smog only forms 05:00–09:00 and 21:00–23:00.">
+            {(control) => (
+              <select
+                {...control}
+                className="input"
+                value={draft.weather}
+                onChange={(e) => {
+                  set({ weather: WEATHER.find(([v]) => v === e.target.value)?.[0] ?? 'CLEAR' });
+                }}
+              >
+                {WEATHER.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             )}
           </Field>
           <label className="flex min-h-touch items-center gap-2">

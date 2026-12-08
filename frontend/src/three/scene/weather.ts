@@ -1,9 +1,6 @@
 /** Where it is raining or smoggy right now. Pure: positions in SUMO metres. */
-import type { Geometry } from '@/api/types';
-import type { CurrentIncident } from '@/live/incidents';
+import type { Geometry, Run } from '@/api/types';
 import type { XY } from '@/map/geometry';
-
-export const DEFAULT_RADIUS_M = 80;
 
 export interface WeatherArea {
   readonly id: number;
@@ -32,33 +29,22 @@ export function midpoint(shape: readonly (readonly number[])[]): XY {
   return points[0] ?? [0, 0];
 }
 
+/** The weather in force `seconds` into the run. */
 export function weatherAreas(
   geometry: Geometry,
-  incidents: readonly CurrentIncident[],
+  periods: Run['weather_periods'],
+  seconds: number,
 ): WeatherArea[] {
-  const areas: WeatherArea[] = [];
   const [minX = 0, minY = 0, maxX = 0, maxY = 0] = geometry.bounds;
-  for (const incident of incidents) {
-    if (incident.state !== 'active') continue;
-    if (incident.type === 'RAIN') {
+  return periods.flatMap((period, id): WeatherArea[] => {
+    if (seconds < period.start_sec || seconds >= period.end_sec) return [];
+    const kind = period.kind === 'SMOG' ? 'smog' : 'rain';
+    if (period.radius_m === null) {
       // everywhere: a circle that covers the whole network
-      areas.push({
-        id: incident.id,
-        kind: 'rain',
-        centre: [(minX + maxX) / 2, (minY + maxY) / 2],
-        radius: Math.hypot(maxX - minX, maxY - minY) / 2,
-      });
-    } else if (incident.type === 'LOCAL_RAIN' || incident.type === 'SMOG') {
-      const lane = geometry.lanes.find((l) => l.edge === incident.edge);
-      if (!lane) continue;
-      const severity = incident.severity ?? 0;
-      areas.push({
-        id: incident.id,
-        kind: incident.type === 'SMOG' ? 'smog' : 'rain',
-        centre: midpoint(lane.shape),
-        radius: severity > 1 ? severity : DEFAULT_RADIUS_M,
-      });
+      const centre: XY = [(minX + maxX) / 2, (minY + maxY) / 2];
+      return [{ id, kind, centre, radius: Math.hypot(maxX - minX, maxY - minY) / 2 }];
     }
-  }
-  return areas;
+    const lane = geometry.lanes.find((l) => l.edge === period.edge);
+    return lane ? [{ id, kind, centre: midpoint(lane.shape), radius: period.radius_m }] : [];
+  });
 }

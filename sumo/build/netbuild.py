@@ -118,6 +118,24 @@ class BusStop:
 
 
 @dataclass(frozen=True)
+class Place:
+    """An office or school beside a road, with the stop in front of it.
+
+    ``edge`` is the carriageway it stands on (people are dropped there); ``depart_edge`` is where
+    traffic leaving it joins the network (the other direction of the same road).
+    """
+
+    id: str
+    name: str
+    kind: str  # "office" or "school"
+    edge: str
+    depart_edge: str
+    start: float
+    end: float
+    side: str
+
+
+@dataclass(frozen=True)
 class DemandRole:
     """A fringe edge where vehicles enter (origin) or leave (sink) and its role in the demand presets.
 
@@ -148,6 +166,7 @@ class NetworkDesign:
     one_way: tuple[str, ...] = ()  # one-way streets (for the 3D view)
     free_left: bool = False  # kerb-lane left turns ignore the signal and only yield
     turn_shares: tuple[float, float, float, float] | None = None  # straight, left, right, U
+    places: tuple[Place, ...] = ()
     readme: str = ""
     features: tuple[str, ...] = field(default_factory=tuple)
 
@@ -670,7 +689,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     _write_xml(det_root, detectors)
 
     additional = ["detectors.add.xml"]
-    if design.bus_stops:
+    if design.bus_stops or design.places:
         stops_root = ET.Element("additional")
         for s in design.bus_stops:
             lane = design.edge(s.edge).lane(s.road_lane)
@@ -683,6 +702,16 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
                 endPos=_fmt(s.end),
                 name=s.name,
                 lines="wagon",
+            )
+        for p in design.places:
+            ET.SubElement(
+                stops_root,
+                "busStop",
+                id=p.id,
+                lane=f"{p.edge}_{design.edge(p.edge).lane(0)}",
+                startPos=_fmt(p.start),
+                endPos=_fmt(p.end),
+                name=p.name,
             )
         _write_xml(stops_root, out_dir / "stops.add.xml")
         additional.append("stops.add.xml")
@@ -714,6 +743,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
             ],
             "school_walk": _school_walk(net, design.school_walk),
             "side_scale": design.side_demand_scale,
+            **_places_meta(design),
             **_turn_plan(net, design),
         },
     }
@@ -762,6 +792,27 @@ def _turn_plan(net: ParsedNet, design: NetworkDesign) -> dict[str, object]:
             "decision_edges": decisions,
             "movements": {e: dict(sorted(m.items())) for e, m in sorted(movements.items())},
         }
+    }
+
+
+def _places_meta(design: NetworkDesign) -> dict[str, object]:
+    if not design.places:
+        return {}
+    return {
+        "places": [
+            {
+                "id": p.id,
+                "name": p.name,
+                "type": p.kind,
+                "edge": p.edge,
+                "road": design.edge(p.edge).name,
+                "side": p.side,
+                "depart_edge": p.depart_edge,
+                "start": p.start,
+                "end": p.end,
+            }
+            for p in design.places
+        ]
     }
 
 

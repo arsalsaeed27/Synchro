@@ -5,9 +5,10 @@ from __future__ import annotations
 import pytest
 
 from synchro.config import Settings
+from synchro.control.incident_effects import INCIDENT_VEHICLE_TYPES
 from synchro.domain.enums import DemandType
 from synchro.domain.network_spec import load_network
-from synchro.domain.value_objects import ScenarioSpec
+from synchro.domain.value_objects import DEFAULT_VEHICLE_MIX, ScenarioSpec
 from synchro.ids import EdgeId, LaneId
 from synchro.sim.demand_generator import DemandGenerator
 from synchro.sim.session import SumoSession
@@ -95,3 +96,12 @@ def test_local_rain_slows_vehicles_inside_its_area_only() -> None:
             sim.step()
         after = speeds()
         assert after[wet] > 0.9 * after[dry]
+
+
+def test_every_incident_vehicle_type_is_loaded_for_synchro_town() -> None:
+    settings = Settings()
+    network = load_network(settings.networks_dir, "synchro_town")
+    cfg = SimulationConfig(network=network, route_files=(), seed=1, end_time_sec=10)
+    with SumoSession(SumoTraciAdapter(settings), cfg) as sim:
+        assert set(INCIDENT_VEHICLE_TYPES) <= sim.vehicle_types()
+        assert set(DEFAULT_VEHICLE_MIX) <= sim.vehicle_types()

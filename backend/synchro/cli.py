@@ -30,12 +30,13 @@ from synchro.domain.incidents import (
 )
 from synchro.domain.network_spec import load_network
 from synchro.domain.value_objects import ComparisonResult, RunSummary, ScenarioSpec
+from synchro.domain.weather import WeatherPeriod, WeatherSetting
 from synchro.errors import DomainValidationError, SimulationError, SynchroError
 from synchro.ids import EdgeId, IncidentId, RunId
 from synchro.logging_context import LOG_FORMAT, RunIdFilter
 from synchro.repositories.database import Database
 from synchro.runtime.comparison import ComparisonRecord, compare_scenario, run_once
-from synchro.services.auto_incidents import automatic_incidents
+from synchro.services.auto_incidents import automatic_incidents, run_weather
 from synchro.services.incident_rules import to_spec
 from synchro.services.seed_service import SeedService
 from synchro.sim.demand_generator import DemandGenerator
@@ -228,15 +229,24 @@ def compare(
 ) -> ComparisonRecord:
     """Run fixed-timer then adaptive on identical demand and identical disruption."""
     scenario = _scenario(network, scenario_name, seed, duration, coordination)
-    incidents = (*incidents, *disruption(settings, scenario, auto, weather))
-    return compare_scenario(settings, scenario, incidents)
+    incidents = (*incidents, *disruption(settings, scenario, auto))
+    periods = weather_of(settings, scenario, weather)
+    return compare_scenario(settings, scenario, incidents, periods)
 
 
-def disruption(
-    settings: Settings, scenario: ScenarioSpec, auto: bool, weather: Weather
-) -> list[IncidentSpec]:
+def weather_of(
+    settings: Settings, scenario: ScenarioSpec, weather: Weather
+) -> tuple[WeatherPeriod, ...]:
+    """``--weather rain``: rain for the whole run."""
+    if weather is Weather.CLEAR:
+        return ()
+    network = load_network(settings.networks_dir, scenario.network)
+    return run_weather(network, scenario, WeatherSetting.CLEAR, True)
+
+
+def disruption(settings: Settings, scenario: ScenarioSpec, auto: bool) -> list[IncidentSpec]:
     """The automatic incidents of a command-line run (ids from 1000, clear of --incident)."""
-    if not auto and weather is Weather.CLEAR:
+    if not auto:
         return []
     network = load_network(settings.networks_dir, scenario.network)
     planned = automatic_incidents(
@@ -244,7 +254,6 @@ def disruption(
         scenario.random_seed,
         scenario.duration_sec,
         auto,
-        weather,
         settings.incidents_per_hour,
     )
     return [to_spec(data, n) for n, data in enumerate(planned, 1000)]
@@ -396,12 +405,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 routes,
                 RunSpeed(args.speed),
                 args.gui,
-                [
-                    *incidents,
-                    *disruption(
-                        settings, scenario, args.auto_incidents, Weather(args.weather.upper())
-                    ),
-                ],
+                [*incidents, *disruption(settings, scenario, args.auto_incidents)],
+                weather_of(settings, scenario, Weather(args.weather.upper())),
             )
             _out(f"SYNCHRO run | {scenario.name} | {mode.value} | {args.duration} s\n")
             _out("\n".join(f"{label:<24}{value:>12}" for label, value in _summary_rows(summary)))

@@ -9,6 +9,7 @@ statically bound calls in this project are the ``@staticmethod``s (see SafetyGua
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import singledispatch
@@ -35,6 +36,8 @@ from synchro.errors import DomainValidationError, InvalidTargetError
 from synchro.ids import EdgeId, LaneId, VehicleId
 from synchro.sim.traffic_simulator import TrafficSimulator
 
+log = logging.getLogger(__name__)
+
 BLOCKAGE_CAPACITY: Final = 0.05  # SIMULATION.md §6
 MIN_CAPACITY: Final = 0.05
 CAR: Final = "car"
@@ -43,6 +46,8 @@ BROKEN_DOWN: Final = "breakdown"  # vehicle types the views draw as stalled / cr
 WRECK: Final = "wreck"
 WRECK_SPACING_M: Final = 4.6  # car length plus the wreck type's tiny gap: bumper to bumper
 RAIN_CAPACITY: Final = 0.7
+# every vehicle type the incidents hand to the simulator
+INCIDENT_VEHICLE_TYPES: Final = (CAR, AMBULANCE, BROKEN_DOWN, WRECK)
 
 
 @dataclass
@@ -137,10 +142,18 @@ def _speed_restriction(incident: SpeedRestriction, ctx: IncidentContext) -> Effe
     return Effect(ctx.changes, capacity_factor=factor)
 
 
+def require_type(sim: TrafficSimulator, vtype: str) -> None:
+    """Refuse an incident whose vehicle type the simulation does not have."""
+    if vtype not in sim.vehicle_types():
+        log.error("vehicle type %r is not defined for this network (rebuild the networks)", vtype)
+        raise InvalidTargetError(f"Vehicle type {vtype!r} is not defined for this network")
+
+
 def _stalled(
     incident: IncidentSpec, ctx: IncidentContext, lane_index: int, vtype: str, count: int
 ) -> Effect:
     """Stand ``count`` vehicles in one lane, the first about two thirds along the edge."""
+    require_type(ctx.sim, vtype)
     edge = incident.target_edge_id
     lanes = ctx.sim.edge_lanes(edge)
     if lane_index >= len(lanes) or lanes[lane_index] not in car_lanes(ctx.sim, edge):
@@ -186,12 +199,14 @@ def _demand_surge(incident: DemandSurge, ctx: IncidentContext) -> Effect:
     through = [p for p in ctx.planned_trips() if incident.target_edge_id in p.edges]
     if not through:
         raise InvalidTargetError(f"No planned traffic uses {incident.target_edge_id}")
+    require_type(ctx.sim, CAR)
     extra = (incident.severity - 1.0) * len(through)
     return Effect(ctx.changes, surge=Surge(extra / ctx.scenario_duration_sec, through))
 
 
 @apply_incident.register
 def _emergency_vehicle(incident: EmergencyVehicle, ctx: IncidentContext) -> Effect:
+    require_type(ctx.sim, AMBULANCE)
     route = emergency_route(ctx, incident.target_edge_id)
     route_id = f"emergency_{incident.incident_id}"
     ctx.sim.add_route(route_id, route)

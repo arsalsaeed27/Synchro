@@ -25,6 +25,8 @@ from synchro.control.controller_factory import ControllerFactory
 from synchro.control.coordination_module import CoordinationModule
 from synchro.control.incident_manager import PREEMPT_DISTANCE_M, IncidentManager, IncidentMessage
 from synchro.control.signal_controller import IncidentView, SignalController
+from synchro.control.weather_driver import WeatherDriver
+from synchro.demand_profile import low_demand_switches
 from synchro.domain.enums import ControlMode, RunSpeed
 from synchro.domain.incidents import ClearIncident, IncidentEvent, IncidentSpec, IncidentState
 from synchro.domain.network_spec import JunctionSpec, NetworkSpec
@@ -36,6 +38,7 @@ from synchro.domain.value_objects import (
     ScenarioSpec,
     TimingLimits,
 )
+from synchro.domain.weather import WeatherPeriod
 from synchro.errors import SimulationError, SynchroError
 from synchro.ids import IncidentId, RunId, TlsId, VehicleId
 from synchro.logging_context import current_run_id
@@ -60,6 +63,7 @@ class RunRequest:
     gui: bool = False
     worker_index: int = 0
     incidents: tuple[IncidentSpec, ...] = ()  # the scenario's scheduled incidents
+    weather: tuple[WeatherPeriod, ...] = ()
 
 
 class IncidentSource(IncidentView, Protocol):
@@ -171,6 +175,15 @@ class SimulationRunner:
         self._pace_wall = 0.0  # pacing reference: wall clock ...
         self._pace_sim = 0.0  # ... and the simulation time it corresponds to
         self._rejected_seen = 0
+        self._weather = WeatherDriver(request.weather)
+        # adaptive runs only: (second, low demand) changes and the two controllers per junction
+        self._switches = (
+            list(low_demand_switches(request.scenario.start_min, request.scenario.duration_sec))
+            if request.mode is ControlMode.ADAPTIVE
+            else []
+        )
+        self._adaptive: dict[TlsId, SignalController] = {}
+        self._fixed: dict[TlsId, SignalController] = {}
 
     # ---------------------------------------------------------------------------------- public
     def enqueue_incident(self, incident: IncidentSpec) -> None:
@@ -253,6 +266,11 @@ class SimulationRunner:
             c.junction.tls_id: _Signal(c.junction, c, next_decision=self.decision_interval_sec)
             for c in controllers
         }
+        self._adaptive = {c.junction.tls_id: c for c in controllers}
+        self._fixed = {
+            j.tls_id: self._factory.create(ControlMode.FIXED_TIMER, j)
+            for j in self._network.junctions
+        }
         cfg = SimulationConfig(
             network=self._network,
             route_files=self._route_files,
@@ -277,6 +295,8 @@ class SimulationRunner:
                 while t < duration:
                     report = sim.step()
                     t = self._now = report.time_sec
+                    self._follow_demand(t)
+                    self._weather.update(sim, t)
                     self._update_incidents(sim, t, [c.vehicle_id for c in report.completed])
                     self._share_network_state(sim, t)
                     states: dict[TlsId, JunctionState] = {}
@@ -306,6 +326,21 @@ class SimulationRunner:
             summary.avg_waiting_time_sec,
         )  # fmt: skip
         return summary
+
+    # ------------------------------------------------------------------------- time of day
+    def _follow_demand(self, t: float) -> None:
+        """Fixed timer while demand is low, adaptive otherwise."""
+        while self._switches and self._switches[0][0] <= t:
+            at, low = self._switches.pop(0)
+            chosen = self._fixed if low else self._adaptive
+            mode = ControlMode.FIXED_TIMER if low else ControlMode.ADAPTIVE
+            if all(s.controller is chosen[tls] for tls, s in self._signals.items()):
+                continue
+            for tls, signal in self._signals.items():
+                signal.controller = chosen[tls]
+            log.info("t=%s control: %s (%s demand)", at, mode.value, "low" if low else "normal")
+            for listener in self._listeners:
+                listener.on_mode_switch(at, mode)
 
     # --------------------------------------------------------------------------- coordination
     def _share_network_state(self, sim: TrafficSimulator, t: float) -> None:

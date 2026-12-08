@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from synchro.domain import entities
 from synchro.domain import value_objects as vo
-from synchro.domain.enums import RunSpeed, RunStatus
+from synchro.domain.enums import ControlMode, RunSpeed, RunStatus
 from synchro.domain.incidents import IncidentEvent
 from synchro.ids import IncidentId, RunId, TlsId
 from synchro.repositories.database import Database
@@ -234,11 +234,29 @@ class RunPersister(ProcessRunListener):
         """Record when it was cleared."""
         self._incident(event.incident.incident_id, cleared_at=int(event.time_sec))
 
+    def on_mode_switch(self, time_sec: int, mode: ControlMode) -> None:
+        """Add the switch to the run's events."""
+        event = {"type": "CONTROL_MODE", "time_sec": time_sec, "mode": mode.value}
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            run.events = [*run.events, event]  # a new list, so the change is seen and saved
+
+        self._jobs.put(job)
+
     def on_incident_impacts(self, impacts: Sequence[IncidentImpact]) -> None:
         """Store each incident's before / during / after figures."""
         for impact in impacts:
             self._incident(impact.incident_id, impact=impact.to_dict())
 
     def on_rejected(self, incident_id: IncidentId, reason: str) -> None:
-        """Record why it never happened."""
+        """Record why it never happened, on the incident and in the run's events."""
         self._incident(incident_id, rejected_reason=reason)
+        event = {"type": "INCIDENT_FAILED", "incident_id": int(incident_id), "reason": reason}
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            sim_time = run.sim_time_sec
+            run.events = [*run.events, {**event, "time_sec": sim_time}]
+
+        self._jobs.put(job)

@@ -1,5 +1,6 @@
 /** Each incident of one run: traffic before, during and after it, with the percentage change. */
 import { useIncidents } from '@/api/hooks';
+import { isWeather } from '@/live/incidents';
 import type { Incident } from '@/api/types';
 import { Empty, QueryState } from '@/components/states';
 import { signedPercent, percentChange } from '@/lib/impact';
@@ -37,7 +38,9 @@ export function IncidentImpacts({ runId }: { runId: number }) {
     <QueryState query={incidents}>
       {(all) => {
         // pending incidents (not yet applied, not refused) are never listed
-        const rows = all.filter((i) => i.applied_at !== null || i.rejected_reason !== null);
+        const rows = all.filter(
+          (i) => !isWeather(i.type) && (i.applied_at !== null || i.rejected_reason !== null),
+        );
         return rows.length === 0 ? (
           <Empty>This run had no incidents.</Empty>
         ) : (

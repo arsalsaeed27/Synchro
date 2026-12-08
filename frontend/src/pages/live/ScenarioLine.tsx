@@ -2,14 +2,17 @@
 export function ScenarioLine({
   scenario,
   map,
+  hours,
 }: {
   scenario: string | null | undefined;
   map: string | null | undefined;
+  hours?: string;
 }) {
   const text = scenario
     ? `Scenario: ${scenario}${map ? ` (${map})` : ''}`
     : map
       ? `Map: ${map}`
       : null;
-  return text === null ? null : <p className="mb-1 text-sm font-medium">{text}</p>;
+  if (text === null) return null;
+  return <p className="mb-1 text-sm font-medium">{hours ? `${text} · ${hours}` : text}</p>;
 }

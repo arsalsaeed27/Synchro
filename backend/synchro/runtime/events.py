@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from synchro.domain.enums import ControlMode
 from synchro.domain.incidents import IncidentEvent, IncidentSpec
 from synchro.domain.value_objects import (
     CompletedTrip,
@@ -54,6 +55,9 @@ class RunEventListener(ABC):
 
     def on_incident_rejected(self, incident: IncidentSpec, reason: str) -> None:  # noqa: B027
         """Called when an incident could not be applied (default: ignore)."""
+
+    def on_mode_switch(self, time_sec: int, mode: ControlMode) -> None:  # noqa: B027
+        """Called when an adaptive run changes between adaptive and fixed-timer control."""
 
     def on_incident_impacts(self, impacts: Sequence[IncidentImpact]) -> None:  # noqa: B027
         """Called once, just before the run ends (default: ignore)."""

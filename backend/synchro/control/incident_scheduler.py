@@ -24,9 +24,8 @@ DURATION_RANGE: Final = {
     IncidentType.ROAD_BLOCKAGE: (30, 60),  # a closed corridor jams the whole town quickly
     IncidentType.DEMAND_SURGE: (90, 150),
     IncidentType.EMERGENCY_VEHICLE: (120, 180),
-    IncidentType.RAIN: (60, 150),
 }
-ONE_AT_A_TIME: Final = (IncidentType.ROAD_BLOCKAGE, IncidentType.RAIN)
+ONE_AT_A_TIME: Final = (IncidentType.ROAD_BLOCKAGE,)
 MIN_WRECK_EDGE_M: Final = 25.0
 
 
@@ -64,13 +63,12 @@ def plan_incidents(
     main_road: Sequence[MainEdge],
     seed: int,
     duration_sec: int,
-    rain: bool = True,
     per_hour: int = DEFAULT_PER_HOUR,
 ) -> tuple[PlannedIncident, ...]:
     """The schedule of one run: frequent, overlapping incidents at random times.
 
     Never more than ``MAX_ACTIVE`` at once, never two on one road, and every kind appears before
-    any repeats. ``rain=False`` leaves out showers (the whole run is already wet).
+    any repeats. Weather is not an incident (see domain/weather.py).
     """
     roads = sorted(main_road, key=lambda e: e.edge)
     # a wreck needs room for the queue to be seen and a second lane to get past it
@@ -79,7 +77,7 @@ def plan_incidents(
         return ()
     rng = random.Random(f"{seed}/incidents")
     gaps = gap_range(per_hour)
-    kinds = [k for k in DURATION_RANGE if rain or k is not IncidentType.RAIN]
+    kinds = list(DURATION_RANGE)
     if not wide:
         kinds = [k for k in kinds if k not in (IncidentType.BREAKDOWN, IncidentType.ACCIDENT)]
     deck: list[IncidentType] = []
@@ -93,11 +91,11 @@ def plan_incidents(
         if not deck:
             deck = rng.sample(kinds, len(kinds))
         busy_kinds = {p.type for p in active if p.type in ONE_AT_A_TIME}
-        busy_roads = {p.target_edge_id for p in active if p.type is not IncidentType.RAIN}
+        busy_roads = {p.target_edge_id for p in active}
         for kind in deck:
             lane_kind = kind in (IncidentType.BREAKDOWN, IncidentType.ACCIDENT)
             free = [e for e in (wide if lane_kind else roads) if e.edge not in busy_roads]
-            if kind not in busy_kinds and (free or kind is IncidentType.RAIN):
+            if kind not in busy_kinds and free:
                 break
         else:
             t += gaps[0]
@@ -105,7 +103,7 @@ def plan_incidents(
         deck.remove(kind)
         low, high = DURATION_RANGE[kind]
         duration = min(rng.randint(low, high), duration_sec - t)
-        road = rng.choice(free or roads)
+        road = rng.choice(free)
         severity, lane = None, None
         if lane_kind:
             lane = rng.choice(road.car_lanes)
@@ -114,31 +112,3 @@ def plan_incidents(
         schedule.append(PlannedIncident(kind, road.edge, t, duration, severity, lane))
         t += rng.randint(*gaps)
     return tuple(schedule)
-
-
-# local weather has its own random stream, so adding it left the incident schedule unchanged
-WEATHER_FIRST_AT_SEC: Final = 60
-WEATHER_LASTS: Final = (60, 120)
-WEATHER_PAUSE: Final = (30, 90)  # dry time between two events
-WEATHER_RADIUS_M: Final = (60, 100)
-
-
-def plan_weather(
-    main_road: Sequence[MainEdge], seed: int, duration_sec: int, rain: bool = True
-) -> tuple[PlannedIncident, ...]:
-    """Seeded local rain and smog, one at a time; ``severity`` is the radius in metres."""
-    roads = sorted(main_road, key=lambda e: e.edge)
-    if not roads:
-        return ()
-    rng = random.Random(f"{seed}/weather")
-    kinds = [IncidentType.LOCAL_RAIN, IncidentType.SMOG] if rain else [IncidentType.SMOG]
-    turn = rng.randrange(len(kinds))
-    events: list[PlannedIncident] = []
-    t = WEATHER_FIRST_AT_SEC
-    while t < duration_sec - MIN_LEFT_SEC:
-        duration = min(rng.randint(*WEATHER_LASTS), duration_sec - t)
-        radius = float(rng.randint(*WEATHER_RADIUS_M))
-        kind = kinds[(turn + len(events)) % len(kinds)]
-        events.append(PlannedIncident(kind, rng.choice(roads).edge, t, duration, radius))
-        t += duration + rng.randint(*WEATHER_PAUSE)
-    return tuple(events)

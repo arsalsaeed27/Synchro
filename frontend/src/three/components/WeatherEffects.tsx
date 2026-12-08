@@ -3,17 +3,14 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo } from 'react';
 import { BufferAttribute, BufferGeometry, DoubleSide, LineBasicMaterial } from 'three';
 
-import type { Geometry } from '@/api/types';
-import type { CurrentIncident } from '@/live/incidents';
-
 import { toScene } from '../coords';
 import { useDisposable } from '../resources';
-import { weatherAreas, type WeatherArea } from '../scene/weather';
+import type { WeatherArea } from '../scene/weather';
 
 const TOP_M = 45;
 const STREAK_M = 2.6;
 const FALL_MPS = 38;
-const MAX_STREAKS = 6000;
+const MAX_STREAKS = 22000;
 
 function Rain({ area }: { area: WeatherArea }) {
   const [streaks, material] = useDisposable(() => {
@@ -88,16 +85,10 @@ function Smog({ area }: { area: WeatherArea }) {
   );
 }
 
-export function WeatherEffects({
-  geometry,
-  incidents,
-}: {
-  geometry: Geometry;
-  incidents: readonly CurrentIncident[];
-}) {
+export function WeatherEffects({ areas }: { areas: readonly WeatherArea[] }) {
   return (
     <group>
-      {weatherAreas(geometry, incidents).map((area) =>
+      {areas.map((area) =>
         area.kind === 'rain' ? (
           <Rain key={area.id} area={area} />
         ) : (

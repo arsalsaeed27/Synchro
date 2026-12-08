@@ -41,6 +41,11 @@ VTYPES: tuple[dict[str, str], ...] = (
      "color": "0.55,0.35,0.2"},
     {"id": "ambulance", "vClass": "emergency", "length": "5", "maxSpeed": "20",
      "guiShape": "emergency", "color": "1,0.2,0.2"},
+    # stalled vehicles of the breakdown and accident incidents (wrecks stand bumper to bumper)
+    {"id": "breakdown", "vClass": "passenger", "length": "4.3", "maxSpeed": "15",
+     "guiShape": "passenger", "color": "1,0.75,0.1"},
+    {"id": "wreck", "vClass": "passenger", "length": "4.3", "minGap": "0.2", "maxSpeed": "15",
+     "guiShape": "passenger", "color": "0.45,0.1,0.1"},
 )  # fmt: skip
 
 

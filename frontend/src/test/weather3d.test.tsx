@@ -2,10 +2,12 @@
 import { render } from '@testing-library/react';
 import { vi } from 'vitest';
 
-import type { CurrentIncident } from '@/live/incidents';
+import type { Incident } from '@/api/types';
+import { currentIncidents, type CurrentIncident } from '@/live/incidents';
 import { Beacons } from '@/three/components/Beacons';
 import { Incidents } from '@/three/components/Incidents';
 import { createBeacon } from '@/three/frameState';
+import { daylight, lighting } from '@/three/scene/daylight';
 import { weatherAreas } from '@/three/scene/weather';
 
 import { realGeometry } from './networks';
@@ -52,14 +54,50 @@ describe('3D incident labels', () => {
   });
 });
 
+const period = (kind: 'RAIN' | 'SMOG', radius: number | null) => ({
+  kind,
+  start_sec: 100,
+  end_sec: 200,
+  edge: 'wb_e_j3',
+  radius_m: radius,
+});
+
 describe('weather areas', () => {
-  it('is local around its road, everywhere for whole-run rain, and nothing when clear', () => {
-    const [local] = weatherAreas(town, [incident('LOCAL_RAIN', 'wb_e_j3', 70)]);
-    expect(local).toMatchObject({ kind: 'rain', radius: 70 });
-    const [smog] = weatherAreas(town, [incident('SMOG', 'wb_e_j3', 90)]);
-    expect(smog?.kind).toBe('smog');
-    const [whole] = weatherAreas(town, [incident('RAIN', 'eb_w_p1', 1)]);
-    expect(whole?.radius).toBeGreaterThan(400);
-    expect(weatherAreas(town, [incident('BREAKDOWN')])).toEqual([]);
+  it('covers its area only while it lasts', () => {
+    expect(weatherAreas(town, [period('RAIN', 70)], 150)[0]).toMatchObject({
+      kind: 'rain',
+      radius: 70,
+    });
+    expect(weatherAreas(town, [period('SMOG', null)], 150)[0]?.radius).toBeGreaterThan(400);
+    expect(weatherAreas(town, [period('RAIN', 70)], 99)).toEqual([]);
+    expect(weatherAreas(town, [period('RAIN', 70)], 200)).toEqual([]);
+  });
+
+  it('is never listed as an incident', () => {
+    const rows = ['RAIN', 'LOCAL_RAIN', 'SMOG', 'BREAKDOWN'].map((type, id) => ({
+      id,
+      type,
+      target_edge_id: 'wb_e_j3',
+      applied_at: 5,
+      cleared_at: null,
+      rejected_reason: null,
+      lane_index: null,
+      severity: 80,
+    }));
+    const listed = currentIncidents(rows as unknown as Incident[], {});
+    expect(listed.map((i) => i.type)).toEqual(['BREAKDOWN']);
+  });
+});
+
+describe('time of day', () => {
+  it('uses night lighting at 21:00 and day lighting at 12:00', () => {
+    const night = lighting(daylight(21 * 60));
+    const day = lighting(daylight(12 * 60));
+    expect(night).toMatchObject({ lampsOn: true, sky: '#0b1226' });
+    expect(day).toMatchObject({ lampsOn: false, sky: '#bfd9ef' });
+    expect(night.sun).toBeLessThan(day.sun);
+    expect(daylight(18.5 * 60)).toBeCloseTo(0.5);
+    expect(daylight(6.5 * 60)).toBeCloseTo(0.5);
+    expect(daylight(3 * 60)).toBe(0);
   });
 });

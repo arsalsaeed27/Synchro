@@ -206,7 +206,7 @@ function Launcher({
               Automatic incidents
             </label>
             <p className="text-sm text-muted">
-              Breakdowns, accidents, blockages, surges, ambulances and rain, fixed by the seed
+              Breakdowns, accidents, blockages, surges and ambulances, fixed by the seed
               {options.data ? `: about ${options.data.incidents_per_hour} per simulated hour` : ''}.
             </p>
           </div>
@@ -220,7 +220,7 @@ function Launcher({
                   setRaining(e.target.value === 'RAIN');
                 }}
               >
-                <option value="CLEAR">Clear</option>
+                <option value="CLEAR">As the scenario says</option>
                 <option value="RAIN">Rain for the whole run</option>
               </select>
             )}

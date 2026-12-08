@@ -78,7 +78,7 @@ describe('scenario limits', () => {
     expect(checkScenario(good, ROADS).value).toMatchObject({
       name: 'Evening',
       network_id: 2,
-      duration_sec: 900,
+      duration_sec: 3600,
       random_seed: 2026,
       vehicle_mix: { car: 0.55, motorcycle: 0.3 },
       incidents: [],

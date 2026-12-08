@@ -24,11 +24,19 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final
 
 from synchro.config import Settings
+from synchro.demand_profile import (
+    DEFAULT_START,
+    PLACE_SHARE,
+    PLACE_WINDOWS,
+    minutes,
+    multiplier_at,
+    within,
+)
 from synchro.domain.enums import DemandType
 from synchro.domain.network_spec import DemandRole, NetworkSpec, TurnPlan, load_network
 from synchro.domain.value_objects import DEFAULT_VEHICLE_MIX, ScenarioSpec
@@ -60,6 +68,11 @@ SCHOOL_WINDOW_SEC: Final = 900
 SCHOOL_WINDOW_START: Final = 0.25  # fraction of the duration
 MAIN_THROUGH_SHARE: Final = 0.7  # main-road vehicles that stay on the main road to its far end
 WAGON_DWELL_SEC: Final = (20, 40)
+HARD_TURN_WEIGHT: Final = 0.08  # places or exits that need a right turn or U-turn
+KERB_MARGIN_MIN: Final = 5  # "just before" and "just after" a window
+KERB_BATCHES: Final = 2  # per five minutes
+KERB_CARS: Final = (2, 4)
+KERB_WAIT_SEC: Final = (20, 60)
 _HEADER = re.compile(r"<!--.*?-->\s*", re.DOTALL)
 _VTYPE = re.compile(r"^[ \t]*<vType\b[^>]*/>[ \t]*\r?\n", re.MULTILINE)
 
@@ -72,6 +85,8 @@ class _Trip:
     vtype: str
     stop: tuple[str, int] | None = None
     route: tuple[str, ...] = ()  # fixed by turn choice; empty: duarouter finds the way
+    depart_pos: float | None = None  # leaving a place
+    arrival_pos: float | None = None  # arriving at a place
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +110,8 @@ class DemandGenerator:
         out_dir = self._settings.runs_dir / network.name
         out_dir.mkdir(parents=True, exist_ok=True)
         stem = f"{scenario.demand_type.value.lower()}_s{scenario.random_seed}_d{scenario.duration_sec}_{mix_tag(scenario)}"
+        if scenario.start_min != minutes(DEFAULT_START):
+            stem += f"_t{scenario.start_min}"
         trips = out_dir / f"{stem}.trips.xml"
         routes = out_dir / f"{stem}.rou.xml"
         trips.write_text(build_trips_xml(scenario, network), encoding="utf-8", newline="\n")
@@ -157,7 +174,14 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
         if origin.role == "school" and rates.school_surge > rate:
             surge_rng = random.Random(f"{scenario.random_seed}/surge/{origin.edge}")
             departs += _poisson(surge_rng, rates.school_surge - rate, window_start, window_end)
+        # SC: seeded thinning — arrivals are drawn at the full rate and some are dropped when
+        # the hour is quieter; at full demand nothing is drawn, so results are unchanged.
+        profile_rng = random.Random(f"{scenario.random_seed}/profile/{origin.edge}")
+        place_rng = random.Random(f"{scenario.random_seed}/places/{origin.edge}")
         for depart in sorted(departs):
+            share = multiplier_at(scenario.start_min + depart / 60)
+            if share < 1.0 and profile_rng.random() >= share:
+                continue
             sink = rng.choices(sinks, weights)[0]
             vtype = rng.choices(types, shares)[0]
             stop = None
@@ -173,11 +197,17 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
                     )
                 )
                 continue
+            visit = place_trip(place_rng, scenario.start_min + depart / 60, origin, network)
+            if visit is not None:
+                trips.append(replace(visit, depart=depart, vtype=vtype))
+                continue
             if network.turns is not None:
                 route = turn_route(turn_rng, origin.edge, network.turns)
                 trips.append(_Trip(depart, origin.edge, route[-1], vtype, stop, route))
                 continue
             trips.append(_Trip(depart, origin.edge, sink.edge, vtype, stop))
+
+    trips += kerbside_stops(scenario, network)
 
     walks: list[_Walk] = []
     walk = network.school_walk
@@ -212,6 +242,10 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
                 departSpeed="max",
                 attrib=ends,
             )
+            if item.depart_pos is not None:
+                el.set("departPos", f"{item.depart_pos:.2f}")
+            if item.arrival_pos is not None:
+                el.set("arrivalPos", f"{item.arrival_pos:.2f}")
             if item.route:
                 ET.SubElement(el, "route", edges=" ".join(item.route))
             if item.stop is not None:
@@ -252,6 +286,80 @@ def turn_route(rng: random.Random, origin: str, plan: TurnPlan) -> tuple[str, ..
         turned_back = turned_back or move == "u_turn"
         route.append(moves[move])
     return tuple(route)
+
+
+def place_trip(
+    rng: random.Random, minute: float, origin: DemandRole, network: NetworkSpec
+) -> _Trip | None:
+    """During a place's window, usually turn a trip into one to (or from) such a place."""
+    for kind, (arrivals, departures) in PLACE_WINDOWS.items():
+        arriving = within(minute, *arrivals)
+        if not arriving and not within(minute, *departures):
+            continue
+        places = [p for p in network.places if p.type == kind]
+        if not places or rng.random() >= PLACE_SHARE:
+            return None
+        if arriving:
+            # not onto the road the vehicle came in on: that would be a U-turn
+            options = [p for p in places if p.depart_edge != origin.edge]
+            easy = easy_destinations(network, origin.edge)
+            weights = [1.0 if p.edge in easy else HARD_TURN_WEIGHT for p in options]
+            place = rng.choices(options, weights)[0]
+            return _Trip(0, origin.edge, place.edge, "", arrival_pos=place.end)
+        place = rng.choice(places)
+        sinks = [s.edge for s in network.sinks if s.edge != place.edge]
+        easy = easy_destinations(network, place.depart_edge)
+        weights = [1.0 if s in easy else HARD_TURN_WEIGHT for s in sinks]
+        return _Trip(0, place.depart_edge, rng.choices(sinks, weights)[0], "", depart_pos=10.0)
+    return None
+
+
+def easy_destinations(network: NetworkSpec, origin: str) -> frozenset[str]:
+    """Roads reachable by going straight or turning left only.
+
+    People mostly choose such places: right turns cross traffic and the town's turn pockets are
+    short, so sending a whole rush hour through them locks the junctions up.
+    """
+    if network.turns is None:
+        return frozenset()
+    seen: set[str] = set()
+    stack = [origin]
+    while stack:
+        edge = stack.pop()
+        for move, following in network.turns.movements.get(edge, {}).items():
+            if move in ("straight", "left") and following not in seen:
+                seen.add(following)
+                stack.append(following)
+    return frozenset(seen)
+
+
+def kerbside_stops(scenario: ScenarioSpec, network: NetworkSpec) -> list[_Trip]:
+    """Cars that pull up in the lane outside each place just before and just after its windows.
+
+    Each batch is 2 to 4 cars, each waiting 20 to 60 s before driving on. SUMO treats them as any
+    vehicle, so the queue behind them is real.
+    """
+    trips: list[_Trip] = []
+    for place in network.places:
+        rng = random.Random(f"{scenario.random_seed}/kerb/{place.id}")
+        ways_in = [o.edge for o in network.origins if o.edge != place.depart_edge]
+        for window in PLACE_WINDOWS[place.type]:
+            start, end = (minutes(clock) for clock in window)
+            for first, last in ((start - KERB_MARGIN_MIN, start), (end, end + KERB_MARGIN_MIN)):
+                for batch in range(KERB_BATCHES):
+                    slot = (last - first) / KERB_BATCHES
+                    minute = first + slot * batch + rng.uniform(0, slot * 0.6)
+                    at = (minute - scenario.start_min) * 60
+                    origin = rng.choice(ways_in)
+                    cars = rng.randint(*KERB_CARS)
+                    waits = [rng.randint(*KERB_WAIT_SEC) for _ in range(cars)]
+                    for i, wait in enumerate(waits):
+                        depart = at + 3 * i
+                        if 0 <= depart < scenario.duration_sec:
+                            trips.append(
+                                _Trip(depart, origin, place.edge, "car", stop=(place.id, wait))
+                            )
+    return trips
 
 
 def _rate(origin: DemandRole, rates: DemandRates, side_scale: float) -> float:

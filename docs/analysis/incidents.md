@@ -1,5 +1,7 @@
 # Automatic incidents, current schedule (2026-12-08)
 
+> synchro_town now has office and school traffic (design change 103): new runs differ from these.
+
 > Local rain and smog were added to the automatic schedule afterwards (design change 97) and are not
 > included in these figures.
 

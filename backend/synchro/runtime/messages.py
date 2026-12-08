@@ -23,6 +23,7 @@ from synchro.domain.value_objects import (
     ScoreWeights,
     TimingLimits,
 )
+from synchro.domain.weather import WeatherPeriod
 from synchro.ids import IncidentId, RunId
 from synchro.runtime.incident_impact import IncidentImpact
 
@@ -44,6 +45,7 @@ class RunJob:
     weights: ScoreWeights
     preempt_distance_m: float
     worker_index: int = 0
+    weather: tuple[WeatherPeriod, ...] = ()
 
 
 # ------------------------------------------------------------------------ commands (parent→child)
@@ -144,6 +146,14 @@ class ImpactsMeasured(Event):
     """Before / during / after figures of the run's incidents."""
 
     impacts: tuple[IncidentImpact, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ModeSwitched(Event):
+    """An adaptive run changed its control mode for the time of day."""
+
+    time_sec: int
+    mode: ControlMode
 
 
 @dataclass(frozen=True, slots=True)

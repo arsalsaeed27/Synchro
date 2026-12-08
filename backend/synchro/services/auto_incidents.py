@@ -6,10 +6,10 @@ from synchro.control.incident_scheduler import (
     DEFAULT_PER_HOUR,
     MainEdge,
     plan_incidents,
-    plan_weather,
 )
-from synchro.domain.enums import IncidentType, Weather
 from synchro.domain.network_spec import NetworkSpec
+from synchro.domain.value_objects import ScenarioSpec
+from synchro.domain.weather import WeatherPeriod, WeatherSetting, plan_weather
 from synchro.services.incident_rules import IncidentData
 from synchro.sim.network_facts import NetworkFacts, network_facts
 
@@ -29,23 +29,32 @@ def automatic_incidents(
     seed: int,
     duration_sec: int,
     auto: bool,
-    weather: Weather,
     per_hour: int = DEFAULT_PER_HOUR,
 ) -> tuple[IncidentData, ...]:
-    """Everything a run's options add to its scenario: all-day rain and/or the seeded schedule."""
-    if not auto and weather is Weather.CLEAR:
+    """The seeded incident schedule of a run, if it asked for one."""
+    if not auto:
         return ()
     road = main_road(network, network_facts(network.net_file))
-    planned: list[IncidentData] = []
-    if weather is Weather.RAIN and road:
-        planned.append(IncidentData(IncidentType.RAIN, road[0].edge, 0, duration_sec))
-    if auto:
-        dry = weather is Weather.CLEAR  # no local showers when it already rains everywhere
-        planned += [
-            IncidentData(
-                p.type, p.target_edge_id, p.start_at_sec, p.duration_sec, p.severity, p.lane_index
-            )
-            for p in plan_weather(road, seed, duration_sec, dry)
-            + plan_incidents(road, seed, duration_sec, weather is Weather.CLEAR, per_hour)
-        ]
-    return tuple(planned)
+    return tuple(
+        IncidentData(
+            p.type, p.target_edge_id, p.start_at_sec, p.duration_sec, p.severity, p.lane_index
+        )
+        for p in plan_incidents(road, seed, duration_sec, per_hour)
+    )
+
+
+def run_weather(
+    network: NetworkSpec, scenario: ScenarioSpec, setting: WeatherSetting, rain_all_run: bool
+) -> tuple[WeatherPeriod, ...]:
+    """The weather of a run, placed on the main road."""
+    if setting is WeatherSetting.CLEAR and not rain_all_run:
+        return ()
+    roads = [e.edge for e in main_road(network, network_facts(network.net_file))]
+    return plan_weather(
+        setting,
+        scenario.start_min,
+        scenario.duration_sec,
+        scenario.random_seed,
+        roads,
+        rain_all_run,
+    )

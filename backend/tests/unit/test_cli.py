@@ -149,7 +149,7 @@ def test_compare_all_runs_the_requested_grid(
 ) -> None:
     seen: list[tuple[str, str, int]] = []
 
-    def fake(settings: object, scenario: ScenarioSpec, incidents: object = ()) -> ComparisonRecord:
+    def fake(settings: object, scenario: ScenarioSpec, *disruption: object) -> ComparisonRecord:
         seen.append((scenario.network, scenario.demand_type.value, scenario.random_seed))
         return dataclasses.replace(_record(), scenario=scenario)
 

@@ -398,10 +398,16 @@ async def test_a_run_can_add_automatic_incidents_and_rain(api: Api, launcher: Fa
     body = {"scenario_id": TOWN_SCENARIO, "mode": "ADAPTIVE", "weather": "RAIN"}
     run = expect(await api.client.post("/api/runs", json=body, headers=api.analyst), 202)
     url = f"/api/runs/{run['run_id']}"
-    stored = expect(await api.client.get(f"{url}/incidents", headers=api.viewer), 200)
-    assert [(i["type"], i["automatic"], i["impact"]) for i in stored] == [("RAIN", True, None)]
-    assert len(launcher.jobs[RunId(run["run_id"])].incidents) == 1
-    assert expect(await api.client.get(url, headers=api.viewer), 200)["weather"] == "RAIN"
+    # weather is not an incident: none listed, but the run carries a rain period
+    assert expect(await api.client.get(f"{url}/incidents", headers=api.viewer), 200) == []
+    job = launcher.jobs[RunId(run["run_id"])]
+    assert not job.incidents and [p.kind for p in job.weather] == ["RAIN"]
+    stored = expect(await api.client.get(url, headers=api.viewer), 200)
+    assert stored["weather"] == "RAIN" and stored["start_time"] == "08:00"
+    assert stored["weather_periods"][0]["kind"] == "RAIN"
+    for kind in ("RAIN", "LOCAL_RAIN", "SMOG"):
+        body = scenario_body(incidents=[{"type": kind, "target_edge_id": "eb_j2_u"}])
+        expect(await api.client.post("/api/scenarios", json=body, headers=api.analyst), 422)
 
 
 async def test_capacity_is_429(api: Api, launcher: FakeLauncher) -> None:

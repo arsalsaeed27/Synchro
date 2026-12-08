@@ -36,6 +36,8 @@ DEFAULT_SPEED_KMH: Final = 10.8  # 3 m/s
 SPEED_KMH_RANGE: Final = (5.0, 50.0)
 SURGE_RANGE: Final = (1.0, 10.0)  # exclusive lower bound
 MAX_INCIDENT_SEC: Final = 3600
+# weather is no longer an incident; these only remain to read old rows
+WEATHER_INCIDENTS: Final = (IncidentType.RAIN, IncidentType.LOCAL_RAIN, IncidentType.SMOG)
 RADIUS_RANGE: Final = (30.0, 200.0)  # metres, local weather
 WEATHER_TYPES: Final = (IncidentType.LOCAL_RAIN, IncidentType.SMOG)
 LANE_TYPES: Final = (IncidentType.LANE_CLOSURE, IncidentType.BREAKDOWN, IncidentType.ACCIDENT)

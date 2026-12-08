@@ -127,7 +127,7 @@ describe('current incidents', () => {
   } as const;
 
   it('trusts the stream over an older database row', () => {
-    expect(currentIncidents([row], {})).toMatchObject([{ id: 1, state: 'pending' }]);
+    expect(currentIncidents([row], {})).toEqual([]); // pending ones are never shown
     expect(currentIncidents([row], { 1: { id: 1, state: 'applied', t: 1 } })).toMatchObject([
       { state: 'active', edge: 'eb' },
     ]);

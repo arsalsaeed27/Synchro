@@ -92,6 +92,10 @@ class TrafficSimulator(Protocol):
         """Change the speed limit of an edge in m/s (incidents)."""
         ...
 
+    def vehicle_types(self) -> frozenset[str]:
+        """Ids of the vehicle types this simulation knows."""
+        ...
+
     def edge_lanes(self, edge_id: EdgeId) -> tuple[LaneId, ...]:
         """Lane ids of an edge."""
         ...

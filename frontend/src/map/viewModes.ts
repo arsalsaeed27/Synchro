@@ -4,7 +4,7 @@
  */
 import { lazy, type ComponentType } from 'react';
 
-import type { Geometry } from '@/api/types';
+import type { Geometry, Run } from '@/api/types';
 import type { CurrentIncident } from '@/live/incidents';
 import { webglUnavailable } from '@/three/webgl';
 
@@ -18,6 +18,9 @@ export interface ViewProps {
   readonly incidents: readonly CurrentIncident[];
   /** Whether the list of incidents has been loaded (before that, none is "new"). */
   readonly incidentsReady: boolean;
+  /** Clock time the run began, "HH:MM". */
+  readonly startTime: string;
+  readonly weather: Run['weather_periods'];
   /** A view that stops working says why; the page then falls back to the first view. */
   readonly onUnavailable: (reason: string) => void;
 }

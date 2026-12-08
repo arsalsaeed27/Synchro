@@ -219,6 +219,7 @@ class ScenarioSpec(_Picklable):
     random_seed: int
     vehicle_mix: Mapping[str, float] = DEFAULT_VEHICLE_MIX
     coordination_enabled: bool = False
+    start_min: int = 480  # clock time the run begins, minutes after midnight (08:00)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "vehicle_mix", _freeze(self.vehicle_mix))

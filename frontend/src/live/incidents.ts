@@ -3,6 +3,10 @@ import type { Incident } from '@/api/types';
 
 import type { LiveIncident } from './state';
 
+/** Weather is a scenario setting, never listed as an incident (old runs may still hold rows). */
+export const isWeather = (type: string): boolean =>
+  type === 'RAIN' || type === 'LOCAL_RAIN' || type === 'SMOG';
+
 export interface CurrentIncident {
   readonly id: number;
   readonly type: string;
@@ -50,5 +54,7 @@ export function currentIncidents(
     });
   }
   // filtered last: a scheduled row still supplies the lane and severity once it starts
-  return [...result.values()].filter((i) => i.state === 'active').sort((a, b) => a.id - b.id);
+  return [...result.values()]
+    .filter((i) => i.state === 'active' && !isWeather(i.type))
+    .sort((a, b) => a.id - b.id);
 }

@@ -14,7 +14,8 @@ import { QUALITY, loadQuality, saveQuality, type Quality } from './quality';
 import { Scene } from './Scene';
 import { useNavigationCamera } from './useNavigationCamera';
 
-export default function View3D({ geometry, incidents, incidentsReady, onUnavailable }: ViewProps) {
+export default function View3D(props: ViewProps) {
+  const { geometry, incidents, incidentsReady, onUnavailable, startTime, weather } = props;
   const [quality, setQuality] = useState(() => loadQuality());
   const [hovered, setHovered] = useState<string | null>(null);
   const names = useMemo(() => roadNames(geometry), [geometry]);
@@ -55,6 +56,8 @@ export default function View3D({ geometry, incidents, incidentsReady, onUnavaila
           camera={camera}
           onUnavailable={onUnavailable}
           onHover={setHovered}
+          startTime={startTime}
+          weather={weather}
         />
         <FullscreenButton {...fullscreen} />
         <RoadCard text={hovered ? (names.get(hovered) ?? null) : null} />

@@ -136,6 +136,21 @@ class WagonStop:
 
 
 @dataclass(frozen=True, slots=True)
+class PlaceSpec:
+    """An office or school, and the stop in front of it."""
+
+    id: str
+    name: str
+    type: Literal["office", "school"]
+    edge: EdgeId
+    road: str
+    side: str
+    depart_edge: EdgeId
+    start: float
+    end: float
+
+
+@dataclass(frozen=True, slots=True)
 class SchoolWalk:
     """Where SCHOOL_DISMISSAL pedestrians walk: across the school crossing between two edges."""
 
@@ -194,6 +209,7 @@ class NetworkSpec:
     road_edges: frozenset[EdgeId] = frozenset()  # every road edge (incident targets)
     one_way: tuple[EdgeId, ...] = ()  # one-way streets
     turns: TurnPlan | None = None  # None: vehicles drive to a chosen destination
+    places: tuple[PlaceSpec, ...] = ()  # offices and schools
 
     def junction(self, tls_id: TlsId) -> JunctionSpec:
         """Look up a junction by its traffic-light id."""
@@ -300,6 +316,7 @@ def _parse(folder: Path, meta: dict[str, Any]) -> NetworkSpec:
             for link in meta.get("links", ())
         ),
         turns=_turn_plan(demand.get("turns")),
+        places=tuple(PlaceSpec(**p) for p in demand.get("places", ())),
         school_walk=(
             SchoolWalk(
                 EdgeId(walk["from"]),

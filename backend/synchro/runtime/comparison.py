@@ -19,6 +19,7 @@ from synchro.domain.enums import ControlMode, RunSpeed
 from synchro.domain.incidents import IncidentSpec
 from synchro.domain.network_spec import load_network
 from synchro.domain.value_objects import ComparisonResult, RunSummary, ScenarioSpec
+from synchro.domain.weather import WeatherPeriod
 from synchro.ids import RunId
 from synchro.runtime.simulation_runner import RunRequest, SimulationRunner
 from synchro.sim.demand_generator import DemandGenerator
@@ -36,11 +37,20 @@ def run_once(
     speed: RunSpeed = RunSpeed.MAX,
     gui: bool = False,
     incidents: Sequence[IncidentSpec] = (),
+    weather: Sequence[WeatherPeriod] = (),
 ) -> RunSummary:
     """Run one scenario with one controller and return its summary."""
     network = load_network(settings.networks_dir, scenario.network)
     runner = SimulationRunner(
-        RunRequest(run_id, scenario, mode, speed=speed, gui=gui, incidents=tuple(incidents)),
+        RunRequest(
+            run_id,
+            scenario,
+            mode,
+            speed=speed,
+            gui=gui,
+            incidents=tuple(incidents),
+            weather=tuple(weather),
+        ),
         network,
         [routes],
         SumoTraciAdapter(settings),
@@ -95,14 +105,29 @@ class ComparisonRecord:
 
 
 def compare_scenario(
-    settings: Settings, scenario: ScenarioSpec, incidents: Sequence[IncidentSpec] = ()
+    settings: Settings,
+    scenario: ScenarioSpec,
+    incidents: Sequence[IncidentSpec] = (),
+    weather: Sequence[WeatherPeriod] = (),
 ) -> ComparisonRecord:
     """Fixed-timer first, then adaptive, on the same route file."""
     routes = DemandGenerator(settings).generate_routes(scenario)
     fixed = run_once(
-        settings, scenario, ControlMode.FIXED_TIMER, RunId(1), routes, incidents=incidents
+        settings,
+        scenario,
+        ControlMode.FIXED_TIMER,
+        RunId(1),
+        routes,
+        incidents=incidents,
+        weather=weather,
     )
     adaptive = run_once(
-        settings, scenario, ControlMode.ADAPTIVE, RunId(2), routes, incidents=incidents
+        settings,
+        scenario,
+        ControlMode.ADAPTIVE,
+        RunId(2),
+        routes,
+        incidents=incidents,
+        weather=weather,
     )
     return ComparisonRecord(scenario, fixed, adaptive)

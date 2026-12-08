@@ -14,7 +14,7 @@ a float is expected (widening). Enums accept their string value, and query strin
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any, Generic, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
 from pydantic import (
     AfterValidator,
@@ -25,9 +25,11 @@ from pydantic import (
     StrictFloat,
     StrictInt,
     StrictStr,
+    field_validator,
     model_validator,
 )
 
+from synchro.demand_profile import DEFAULT_START
 from synchro.domain.enums import (
     ControlMode,
     DemandType,
@@ -39,7 +41,9 @@ from synchro.domain.enums import (
     Weather,
 )
 from synchro.domain.value_objects import DEFAULT_VEHICLE_MIX
+from synchro.domain.weather import WeatherKind, WeatherSetting
 from synchro.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
+from synchro.services.incident_rules import WEATHER_INCIDENTS
 
 T = TypeVar("T")
 
@@ -280,12 +284,26 @@ class EdgeGeometry(Dto):
     to_node: str
 
 
+class PlaceGeometry(Dto):
+    """An office or school; x/y is the kerb in front of it, angle the road's direction."""
+
+    name: str
+    type: Literal["office", "school"]
+    edge: str
+    road: str
+    side: str
+    x: float
+    y: float
+    angle: float
+
+
 class Geometry(Dto):
     """FRONTEND.md geometry payload; coordinates are SUMO metres."""
 
     bounds: list[float]
     lanes: list[LaneGeometry]
     edges: list[EdgeGeometry] = Field(default_factory=list)
+    places: list[PlaceGeometry] = Field(default_factory=list)
     junctions: list[JunctionGeometry]
     tls: list[SignalGeometry]
     crossings: list[CrossingGeometry]
@@ -296,6 +314,9 @@ class Geometry(Dto):
 
 
 # ----------------------------------------------------------------------------------- scenarios
+CLOCK_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
 class IncidentIn(Input):
     """An incident to schedule (``start_at_sec``) or inject now."""
 
@@ -320,6 +341,13 @@ class IncidentIn(Input):
     lane_index: StrictInt | None = Field(
         default=None, ge=0, description="LANE_CLOSURE, BREAKDOWN, ACCIDENT"
     )
+
+    @field_validator("type")
+    @classmethod
+    def _not_weather(cls, value: IncidentType) -> IncidentType:
+        if value in WEATHER_INCIDENTS:
+            raise ValueError("weather is a scenario setting, not an incident")
+        return value
 
 
 class WindowOut(Dto):
@@ -391,8 +419,12 @@ class ScenarioCreate(Input):
     name: StrictStr = Field(min_length=1, max_length=120)
     network_id: StrictInt
     demand_type: DemandType
-    duration_sec: StrictInt
+    duration_sec: StrictInt = Field(default=3600, description="run length in simulated seconds")
     random_seed: StrictInt
+    start_time: StrictStr = Field(
+        default=DEFAULT_START, pattern=CLOCK_PATTERN, description="clock time the run begins"
+    )
+    weather_setting: WeatherSetting = WeatherSetting.CLEAR
     coordination_enabled: LockedOn = Field(
         default=True, description="locked: adaptive runs always coordinate, fixed runs never"
     )
@@ -413,6 +445,8 @@ class ScenarioUpdate(Input):
     duration_sec: StrictInt | None = None
     random_seed: StrictInt | None = None
     coordination_enabled: LockedOn | None = None
+    start_time: StrictStr | None = Field(default=None, pattern=CLOCK_PATTERN)
+    weather_setting: WeatherSetting | None = None
     vehicle_mix: dict[str, StrictFloat] | None = None
     incidents: list[IncidentIn] | None = Field(default=None, max_length=20)
 
@@ -428,6 +462,8 @@ class ScenarioOut(Dto):
     duration_sec: int
     random_seed: int
     coordination_enabled: bool
+    start_time: str
+    weather_setting: WeatherSetting
     vehicle_mix: dict[str, float]
     incidents: list[IncidentOut]
     created_at: datetime
@@ -500,6 +536,33 @@ class SummaryOut(Dto):
     duration_sec: int
 
 
+class WeatherPeriodOut(Dto):
+    """Rain or smog between two simulation seconds; no radius means everywhere."""
+
+    kind: WeatherKind
+    start_sec: int
+    end_sec: int
+    edge: str
+    radius_m: float | None
+
+
+class ModeAt(Dto):
+    """The control mode in force from a simulation second on."""
+
+    from_sec: int
+    mode: ControlMode
+
+
+class RunEventOut(Dto):
+    """Something recorded about a run."""
+
+    type: str
+    time_sec: int
+    mode: ControlMode | None = None
+    incident_id: int | None = None
+    reason: str | None = None
+
+
 class RunOut(Dto):
     """A run and, once completed, its summary."""
 
@@ -514,6 +577,13 @@ class RunOut(Dto):
     paused: bool
     auto_incidents: bool
     weather: Weather
+    start_time: str
+    weather_setting: WeatherSetting
+    weather_periods: list[WeatherPeriodOut]
+    mode_schedule: list[ModeAt] = Field(
+        description="control mode from each simulation second (adaptive runs rest at low demand)"
+    )
+    events: list[RunEventOut] = Field(description="control mode switches that happened")
     sim_time_sec: int
     duration_sec: int
     error_message: str | None

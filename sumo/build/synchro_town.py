@@ -25,6 +25,7 @@ from netbuild import (
     NetworkDesign,
     Node,
     PhaseGroup,
+    Place,
     Signal,
 )
 
@@ -44,6 +45,23 @@ SIDE_POCKET = 40.0  # right-turn pocket on single-lane side approaches (M2 tunin
 SIDE_DEMAND_SCALE = 0.75
 SERVICE_PRIORITY = 1
 SERVICE_SPEED = 8.33
+
+
+# 3 offices and 3 schools, each on its own road, on the kerb (left-hand) side
+PLACES = (
+    Place("place_office_boulevard", "Boulevard Office Tower", "office",
+          "wb_j1_w", "eb_w_p1", 60, 90, "south"),
+    Place("place_office_mall", "Mall Road Offices", "office",
+          "j3s_out", "j3s_in", 40, 70, "east"),
+    Place("place_office_bazaar", "Bazaar Business Centre", "office",
+          "j1n_out", "j1n_in", 40, 70, "west"),
+    Place("place_school_main", "Boulevard School", "school",
+          "eb_j3_e", "wb_e_j3", 60, 90, "north"),
+    Place("place_school_masjid", "Masjid Lane School", "school",
+          "j4e_out", "j4e_in", 15, 45, "north"),
+    Place("place_school_public", "Public School", "school",
+          "j2s_out", "j2s_in", 45, 75, "east"),
+)  # fmt: skip
 
 
 def _node(nodes: dict[str, Node], node_id: str) -> tuple[float, float]:
@@ -296,6 +314,7 @@ def design() -> NetworkDesign:
         side_demand_scale=SIDE_DEMAND_SCALE,
         one_way=("j3n_in", "svc"),
         free_left=True,
+        places=PLACES,
         turn_shares=TURN_SHARES,
         readme=(
             "A short synthetic corridor (main road W–E) with three signalised junctions "
@@ -303,6 +322,7 @@ def design() -> NetworkDesign:
             "coordination, incidents and the school-dismissal scenario."
         ),
         features=(
+            "3 offices and 3 schools with a drop-off stop in front of each (see network.json)",
             "main road W→E, 2+2 lanes, 2 m central median, 50 km/h",
             f"signalised junctions J1 (x=0), J2 (x={SPACING:.0f}), J3 (x={2 * SPACING:.0f}); short right-turn pockets "
             "on the main approaches (not westbound at J3: no right turn into the one-way street)",
