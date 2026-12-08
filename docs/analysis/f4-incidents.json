@@ -1,0 +1,581 @@
+{
+  "network": "synchro_town",
+  "seed": 2026,
+  "scenario": "RUSH_HOUR",
+  "rows": [
+    {
+      "type": "NO_INCIDENT",
+      "mode": "FIXED_TIMER",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 277,
+        "waiting_sec": 32.74,
+        "travel_sec": 99.54,
+        "queue_veh": 42.7
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 155,
+        "waiting_sec": 51.46,
+        "travel_sec": 124.81,
+        "queue_veh": 48.11
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 234,
+        "waiting_sec": 60.23,
+        "travel_sec": 133.85,
+        "queue_veh": 47.1
+      },
+      "added_waiting_sec": 18.72,
+      "during_change_pct": {
+        "waiting_sec": 57.2,
+        "queue_veh": 12.7,
+        "travel_sec": 25.4
+      },
+      "after_change_pct": {
+        "waiting_sec": 84.0,
+        "queue_veh": 10.3,
+        "travel_sec": 34.5
+      }
+    },
+    {
+      "type": "NO_INCIDENT",
+      "mode": "ADAPTIVE",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 297,
+        "waiting_sec": 12.35,
+        "travel_sec": 76.97,
+        "queue_veh": 15.23
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 155,
+        "waiting_sec": 11.99,
+        "travel_sec": 79.99,
+        "queue_veh": 12.33
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 266,
+        "waiting_sec": 11.89,
+        "travel_sec": 74.92,
+        "queue_veh": 13.67
+      },
+      "added_waiting_sec": -0.36,
+      "during_change_pct": {
+        "waiting_sec": -2.9,
+        "queue_veh": -19.0,
+        "travel_sec": 3.9
+      },
+      "after_change_pct": {
+        "waiting_sec": -3.7,
+        "queue_veh": -10.2,
+        "travel_sec": -2.7
+      }
+    },
+    {
+      "type": "BREAKDOWN",
+      "mode": "FIXED_TIMER",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 277,
+        "waiting_sec": 32.74,
+        "travel_sec": 99.54,
+        "queue_veh": 42.7
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 154,
+        "waiting_sec": 50.03,
+        "travel_sec": 122.58,
+        "queue_veh": 49.17
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 235,
+        "waiting_sec": 62.03,
+        "travel_sec": 134.51,
+        "queue_veh": 47.77
+      },
+      "added_waiting_sec": 17.29,
+      "during_change_pct": {
+        "waiting_sec": 52.8,
+        "queue_veh": 15.2,
+        "travel_sec": 23.1
+      },
+      "after_change_pct": {
+        "waiting_sec": 89.5,
+        "queue_veh": 11.9,
+        "travel_sec": 35.1
+      }
+    },
+    {
+      "type": "BREAKDOWN",
+      "mode": "ADAPTIVE",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 297,
+        "waiting_sec": 12.35,
+        "travel_sec": 76.97,
+        "queue_veh": 15.23
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 154,
+        "waiting_sec": 13.58,
+        "travel_sec": 82.17,
+        "queue_veh": 14.83
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 269,
+        "waiting_sec": 10.87,
+        "travel_sec": 73.59,
+        "queue_veh": 11.63
+      },
+      "added_waiting_sec": 1.23,
+      "during_change_pct": {
+        "waiting_sec": 10.0,
+        "queue_veh": -2.6,
+        "travel_sec": 6.8
+      },
+      "after_change_pct": {
+        "waiting_sec": -12.0,
+        "queue_veh": -23.6,
+        "travel_sec": -4.4
+      }
+    },
+    {
+      "type": "ACCIDENT",
+      "mode": "FIXED_TIMER",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 277,
+        "waiting_sec": 32.74,
+        "travel_sec": 99.54,
+        "queue_veh": 42.7
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 154,
+        "waiting_sec": 50.05,
+        "travel_sec": 122.69,
+        "queue_veh": 49.39
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 239,
+        "waiting_sec": 64.0,
+        "travel_sec": 137.24,
+        "queue_veh": 47.87
+      },
+      "added_waiting_sec": 17.31,
+      "during_change_pct": {
+        "waiting_sec": 52.9,
+        "queue_veh": 15.7,
+        "travel_sec": 23.3
+      },
+      "after_change_pct": {
+        "waiting_sec": 95.5,
+        "queue_veh": 12.1,
+        "travel_sec": 37.9
+      }
+    },
+    {
+      "type": "ACCIDENT",
+      "mode": "ADAPTIVE",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 297,
+        "waiting_sec": 12.35,
+        "travel_sec": 76.97,
+        "queue_veh": 15.23
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 153,
+        "waiting_sec": 13.18,
+        "travel_sec": 81.35,
+        "queue_veh": 14.89
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 276,
+        "waiting_sec": 13.41,
+        "travel_sec": 77.96,
+        "queue_veh": 15.33
+      },
+      "added_waiting_sec": 0.83,
+      "during_change_pct": {
+        "waiting_sec": 6.7,
+        "queue_veh": -2.2,
+        "travel_sec": 5.7
+      },
+      "after_change_pct": {
+        "waiting_sec": 8.6,
+        "queue_veh": 0.7,
+        "travel_sec": 1.3
+      }
+    },
+    {
+      "type": "ROAD_BLOCKAGE",
+      "mode": "FIXED_TIMER",
+      "started_sec": 450.0,
+      "ended_sec": 510.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 277,
+        "waiting_sec": 32.74,
+        "travel_sec": 99.54,
+        "queue_veh": 42.7
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 510.0,
+        "trips": 50,
+        "waiting_sec": 47.58,
+        "travel_sec": 115.32,
+        "queue_veh": 35.67
+      },
+      "after": {
+        "from_sec": 510.0,
+        "to_sec": 810.0,
+        "trips": 240,
+        "waiting_sec": 57.61,
+        "travel_sec": 131.58,
+        "queue_veh": 54.13
+      },
+      "added_waiting_sec": 14.84,
+      "during_change_pct": {
+        "waiting_sec": 45.3,
+        "queue_veh": -16.5,
+        "travel_sec": 15.9
+      },
+      "after_change_pct": {
+        "waiting_sec": 76.0,
+        "queue_veh": 26.8,
+        "travel_sec": 32.2
+      }
+    },
+    {
+      "type": "ROAD_BLOCKAGE",
+      "mode": "ADAPTIVE",
+      "started_sec": 450.0,
+      "ended_sec": 510.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 297,
+        "waiting_sec": 12.35,
+        "travel_sec": 76.97,
+        "queue_veh": 15.23
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 510.0,
+        "trips": 49,
+        "waiting_sec": 14.84,
+        "travel_sec": 81.63,
+        "queue_veh": 13.17
+      },
+      "after": {
+        "from_sec": 510.0,
+        "to_sec": 810.0,
+        "trips": 265,
+        "waiting_sec": 12.22,
+        "travel_sec": 78.54,
+        "queue_veh": 12.8
+      },
+      "added_waiting_sec": 2.49,
+      "during_change_pct": {
+        "waiting_sec": 20.2,
+        "queue_veh": -13.5,
+        "travel_sec": 6.1
+      },
+      "after_change_pct": {
+        "waiting_sec": -1.1,
+        "queue_veh": -16.0,
+        "travel_sec": 2.0
+      }
+    },
+    {
+      "type": "DEMAND_SURGE",
+      "mode": "FIXED_TIMER",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 277,
+        "waiting_sec": 32.74,
+        "travel_sec": 99.54,
+        "queue_veh": 42.7
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 148,
+        "waiting_sec": 50.54,
+        "travel_sec": 123.38,
+        "queue_veh": 56.56
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 242,
+        "waiting_sec": 76.72,
+        "travel_sec": 151.92,
+        "queue_veh": 54.87
+      },
+      "added_waiting_sec": 17.8,
+      "during_change_pct": {
+        "waiting_sec": 54.4,
+        "queue_veh": 32.5,
+        "travel_sec": 24.0
+      },
+      "after_change_pct": {
+        "waiting_sec": 134.3,
+        "queue_veh": 28.5,
+        "travel_sec": 52.6
+      }
+    },
+    {
+      "type": "DEMAND_SURGE",
+      "mode": "ADAPTIVE",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 297,
+        "waiting_sec": 12.35,
+        "travel_sec": 76.97,
+        "queue_veh": 15.23
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 152,
+        "waiting_sec": 14.55,
+        "travel_sec": 85.92,
+        "queue_veh": 25.22
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 319,
+        "waiting_sec": 30.71,
+        "travel_sec": 106.19,
+        "queue_veh": 32.73
+      },
+      "added_waiting_sec": 2.2,
+      "during_change_pct": {
+        "waiting_sec": 17.8,
+        "queue_veh": 65.6,
+        "travel_sec": 11.6
+      },
+      "after_change_pct": {
+        "waiting_sec": 148.7,
+        "queue_veh": 114.9,
+        "travel_sec": 38.0
+      }
+    },
+    {
+      "type": "EMERGENCY_VEHICLE",
+      "mode": "FIXED_TIMER",
+      "started_sec": 450.0,
+      "ended_sec": 586.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 277,
+        "waiting_sec": 32.74,
+        "travel_sec": 99.54,
+        "queue_veh": 42.7
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 586.0,
+        "trips": 104,
+        "waiting_sec": 41.38,
+        "travel_sec": 106.07,
+        "queue_veh": 49.36
+      },
+      "after": {
+        "from_sec": 586.0,
+        "to_sec": 886.0,
+        "trips": 253,
+        "waiting_sec": 70.88,
+        "travel_sec": 148.57,
+        "queue_veh": 53.9
+      },
+      "added_waiting_sec": 8.64,
+      "during_change_pct": {
+        "waiting_sec": 26.4,
+        "queue_veh": 15.6,
+        "travel_sec": 6.6
+      },
+      "after_change_pct": {
+        "waiting_sec": 116.5,
+        "queue_veh": 26.2,
+        "travel_sec": 49.3
+      }
+    },
+    {
+      "type": "EMERGENCY_VEHICLE",
+      "mode": "ADAPTIVE",
+      "started_sec": 450.0,
+      "ended_sec": 523.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 297,
+        "waiting_sec": 12.35,
+        "travel_sec": 76.97,
+        "queue_veh": 15.23
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 523.0,
+        "trips": 62,
+        "waiting_sec": 14.58,
+        "travel_sec": 81.85,
+        "queue_veh": 14.25
+      },
+      "after": {
+        "from_sec": 523.0,
+        "to_sec": 823.0,
+        "trips": 267,
+        "waiting_sec": 12.12,
+        "travel_sec": 77.82,
+        "queue_veh": 11.7
+      },
+      "added_waiting_sec": 2.23,
+      "during_change_pct": {
+        "waiting_sec": 18.1,
+        "queue_veh": -6.4,
+        "travel_sec": 6.3
+      },
+      "after_change_pct": {
+        "waiting_sec": -1.9,
+        "queue_veh": -23.2,
+        "travel_sec": 1.1
+      }
+    },
+    {
+      "type": "RAIN",
+      "mode": "FIXED_TIMER",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 277,
+        "waiting_sec": 32.74,
+        "travel_sec": 99.54,
+        "queue_veh": 42.7
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 130,
+        "waiting_sec": 51.12,
+        "travel_sec": 138.79,
+        "queue_veh": 47.78
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 251,
+        "waiting_sec": 62.31,
+        "travel_sec": 142.65,
+        "queue_veh": 54.67
+      },
+      "added_waiting_sec": 18.38,
+      "during_change_pct": {
+        "waiting_sec": 56.1,
+        "queue_veh": 11.9,
+        "travel_sec": 39.4
+      },
+      "after_change_pct": {
+        "waiting_sec": 90.3,
+        "queue_veh": 28.0,
+        "travel_sec": 43.3
+      }
+    },
+    {
+      "type": "RAIN",
+      "mode": "ADAPTIVE",
+      "started_sec": 450.0,
+      "ended_sec": 630.0,
+      "before": {
+        "from_sec": 150.0,
+        "to_sec": 450.0,
+        "trips": 297,
+        "waiting_sec": 12.35,
+        "travel_sec": 76.97,
+        "queue_veh": 15.23
+      },
+      "during": {
+        "from_sec": 450.0,
+        "to_sec": 630.0,
+        "trips": 134,
+        "waiting_sec": 12.2,
+        "travel_sec": 96.9,
+        "queue_veh": 12.72
+      },
+      "after": {
+        "from_sec": 630.0,
+        "to_sec": 930.0,
+        "trips": 292,
+        "waiting_sec": 10.66,
+        "travel_sec": 78.01,
+        "queue_veh": 12.63
+      },
+      "added_waiting_sec": -0.15,
+      "during_change_pct": {
+        "waiting_sec": -1.2,
+        "queue_veh": -16.5,
+        "travel_sec": 25.9
+      },
+      "after_change_pct": {
+        "waiting_sec": -13.7,
+        "queue_veh": -17.1,
+        "travel_sec": 1.4
+      }
+    }
+  ]
+}

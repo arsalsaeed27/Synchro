@@ -56,32 +56,37 @@ function Label({
 function FurnitureImpl({
   layout,
   junctions,
+  labels = true,
 }: {
   layout: RoadLayout;
   junctions: readonly SignalisedJunction[];
+  /** False hides every piece of text. */
+  labels?: boolean;
 }) {
   return (
     <group>
       {layout.shelters.map((post, i) => (
         <Shelter key={i} post={post} />
       ))}
-      {layout.schoolSigns.map((post, i) => (
-        <group key={i} position={toScene(...post.point)}>
-          <mesh position={[0, 1.4, 0]}>
-            <cylinderGeometry args={[0.08, 0.08, 2.8, 8]} />
-            <meshLambertMaterial color="#2b2f36" />
-          </mesh>
-          <Label text="SCHOOL" position={[0, 3.2, 0]} size={5} />
-        </group>
-      ))}
-      {junctions.map((j) => (
-        <Label
-          key={j.id}
-          text={j.name}
-          position={toScene(j.centre[0], j.centre[1] + 14, 13)}
-          size={18}
-        />
-      ))}
+      {labels &&
+        layout.schoolSigns.map((post, i) => (
+          <group key={i} position={toScene(...post.point)}>
+            <mesh position={[0, 1.4, 0]}>
+              <cylinderGeometry args={[0.08, 0.08, 2.8, 8]} />
+              <meshLambertMaterial color="#2b2f36" />
+            </mesh>
+            <Label text="SCHOOL" position={[0, 3.2, 0]} size={5} />
+          </group>
+        ))}
+      {labels &&
+        junctions.map((j) => (
+          <Label
+            key={j.id}
+            text={j.name}
+            position={toScene(j.centre[0], j.centre[1] + 14, 13)}
+            size={18}
+          />
+        ))}
     </group>
   );
 }

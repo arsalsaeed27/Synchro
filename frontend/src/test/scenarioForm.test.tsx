@@ -48,7 +48,7 @@ describe('scenario form', () => {
     await user.click(screen.getByRole('radio', { name: 'synchro_town' }));
     await user.click(screen.getByRole('button', { name: 'Add incident' }));
     await user.selectOptions(screen.getByLabelText('Incident type'), 'ROAD_BLOCKAGE');
-    await screen.findByRole('option', { name: 'Main Boulevard (eb)' });
+    await screen.findByRole('option', { name: 'Main Boulevard, eastbound' });
     await user.selectOptions(screen.getByLabelText('Road'), 'eb');
     await user.click(screen.getByRole('button', { name: 'Save scenario' }));
 

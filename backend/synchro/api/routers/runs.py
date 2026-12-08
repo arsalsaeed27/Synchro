@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, status
 
 from synchro.api import schemas
-from synchro.api.deps import Incidents, Simulations
+from synchro.api.deps import Context, Incidents, Simulations
 from synchro.api.presenters import Limit, Offset, errors, run_out
 from synchro.domain.enums import RunStatus
 from synchro.security.role_checker import AnyRole, Operator
@@ -47,6 +47,12 @@ def list_runs(
     """Newest first; filter by scenario and status."""
     page, total = simulations.list(limit, offset, scenario_id, run_status)
     return schemas.Page(items=[run_out(r) for r in page], total=total, limit=limit, offset=offset)
+
+
+@router.get("/options", responses=errors(401), summary="Launcher settings")
+def run_options(_: AnyRole, context: Context) -> schemas.RunOptionsOut:
+    """Declared before /{run_id}, so "options" is not read as a run id."""
+    return schemas.RunOptionsOut(incidents_per_hour=context.settings.incidents_per_hour)
 
 
 @router.get("/{run_id}", responses=errors(401, 404), summary="One run")

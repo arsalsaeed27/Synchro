@@ -19,6 +19,18 @@ import { renderApp } from './render';
 import { api, apiError, server } from './server';
 
 describe('signing in', () => {
+  it('shows a card with the logo and the Sign in button, and no figures', async () => {
+    renderApp('/login');
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(screen.getByRole('img', { name: 'SYNCHRO logo' })).toHaveAttribute(
+      'src',
+      '/synchro-logo.svg',
+    );
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+    expect(screen.queryByText(/demo accounts|admin|viewer|env\.example/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/average wait|queue|throughput/i)).not.toBeInTheDocument();
+  });
+
   it('redirects a visitor to the login page and back after signing in', async () => {
     const { user, router } = renderApp('/scenarios');
     await screen.findByRole('heading', { name: 'Sign in' });

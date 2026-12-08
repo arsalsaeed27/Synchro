@@ -22,8 +22,11 @@ from synchro.domain.incidents import (
     EmergencyVehicle,
     IncidentSpec,
     LaneClosure,
+    LocalRain,
+    LocalWeather,
     RainShower,
     RoadBlockage,
+    Smog,
     SpeedRestriction,
 )
 from synchro.domain.network_spec import DemandRole, NetworkSpec
@@ -171,6 +174,13 @@ def _rain(incident: RainShower, ctx: IncidentContext) -> Effect:
     return Effect(ctx.changes, capacity_factor=RAIN_CAPACITY)
 
 
+@apply_incident.register(LocalRain)
+@apply_incident.register(Smog)
+def _local_weather(incident: LocalWeather, ctx: IncidentContext) -> Effect:
+    ctx.changes.slow_zone(incident.target_edge_id, incident.radius_m, incident.speed_factor)
+    return Effect(ctx.changes, capacity_factor=incident.speed_factor)
+
+
 @apply_incident.register
 def _demand_surge(incident: DemandSurge, ctx: IncidentContext) -> Effect:
     through = [p for p in ctx.planned_trips() if incident.target_edge_id in p.edges]
@@ -185,8 +195,10 @@ def _emergency_vehicle(incident: EmergencyVehicle, ctx: IncidentContext) -> Effe
     route = emergency_route(ctx, incident.target_edge_id)
     route_id = f"emergency_{incident.incident_id}"
     ctx.sim.add_route(route_id, route)
-    (vehicle,) = ctx.sim.add_vehicles(route_id, 1, AMBULANCE)
-    return Effect(ctx.changes, ambulance=vehicle)
+    added = ctx.sim.add_vehicles(route_id, 1, AMBULANCE)
+    if not added:
+        raise InvalidTargetError(f"The ambulance cannot enter: its way in is closed ({route[0]})")
+    return Effect(ctx.changes, ambulance=added[0])
 
 
 def emergency_route(ctx: IncidentContext, via: EdgeId) -> tuple[EdgeId, ...]:

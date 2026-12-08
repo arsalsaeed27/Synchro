@@ -164,3 +164,17 @@
 - **Root cause:** the vehicle was inserted at the position rounded to 2 decimals but told to stop at the unrounded one, which could lie just behind it.
 - **Fix:** round once and use that value for both (`add_stopped_vehicle`).
 - **Test:** `test_a_broken_down_vehicle_stands_then_disappears` uses an awkward fraction.
+
+## BUG-022 · A surge during a blockage ended the run
+- **Symptom:** `compare --all --auto-incidents` stopped on murree_road: `Vehicle 'surge_...' ... is not allowed to depart on any lane of edge 'eb0'`.
+- **How traced:** the log showed a road blockage applied on `eb0` one step before, while a demand surge was still inserting vehicles whose routes start there.
+- **Root cause:** incidents can now overlap; `add_vehicles` let SUMO's refusal escape as a fatal error.
+- **Fix:** a refused vehicle is logged and skipped; an ambulance that cannot enter is rejected like any other impossible incident.
+- **Test:** `test_a_vehicle_for_a_closed_road_is_skipped_not_fatal`.
+
+## BUG-023 · Login page cars drove through each other
+- **Symptom:** the decorative cars behind the login card overlapped at the junction and where the road widens.
+- **How traced:** a test that moves the traffic for ten minutes and measures the gap between every pair of car bodies; a printout of the closest pairs.
+- **Root cause:** cars entered a junction while crossing traffic was still inside, and paths chained from lane to lane jogged sideways at widenings.
+- **Fix:** a car crosses only when the junction is clear and there is room beyond it; each path is one straight line (`three/loginTraffic.ts`).
+- **Test:** `loginTraffic.test.ts`.

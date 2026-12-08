@@ -103,6 +103,7 @@ export function InjectPanel({ runId, geometry }: { runId: number; geometry: Geom
         <IncidentFields
           draft={draft}
           roads={roads}
+          geometry={geometry}
           errors={errors}
           scheduled={false}
           onChange={setDraft}
@@ -140,7 +141,7 @@ export function IncidentList({
   return (
     <Panel title="Incidents">
       {incidents.length === 0 ? (
-        <Empty>No active incidents.</Empty>
+        <Empty>No active incident</Empty>
       ) : (
         <ul className="flex flex-col gap-2 text-sm">
           {incidents.map((incident) => {

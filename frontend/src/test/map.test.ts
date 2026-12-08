@@ -67,7 +67,9 @@ describe('top-down projection', () => {
   });
 
   it('offers only roads with car lanes', () => {
-    expect(roads(geometry)).toEqual([{ edge: 'eb', name: 'Main Boulevard', carLanes: [0, 1] }]);
+    expect(roads(geometry)).toEqual([
+      { edge: 'eb', name: 'Main Boulevard', label: 'Main Boulevard, eastbound', carLanes: [0, 1] },
+    ]);
   });
 });
 

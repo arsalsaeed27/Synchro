@@ -62,7 +62,12 @@ export const defaultSeverity = (type: IncidentType): string =>
       ? '10'
       : type === 'ACCIDENT'
         ? '2'
-        : '';
+        : isLocalWeather(type)
+          ? '80'
+          : '';
+
+/** Rain or smog over an area around a road; its severity is the radius. */
+export const isLocalWeather = (type: string): boolean => type === 'LOCAL_RAIN' || type === 'SMOG';
 
 /** Incident types that happen in one lane. */
 export const takesLane = (type: string): boolean =>
@@ -133,6 +138,12 @@ export function checkIncident(
     const vehicles = toInteger(draft.severity);
     if (vehicles !== 2 && vehicles !== 3) errors.severity = '2 or 3 vehicles.';
     else extra.severity = vehicles;
+  }
+
+  if (isLocalWeather(draft.type)) {
+    const radius = toDecimal(draft.severity);
+    if (radius === null || radius < 30 || radius > 200) errors.severity = '30 to 200 metres.';
+    else extra.severity = radius;
   }
 
   const ok = Object.keys(errors).length === 0 && duration !== null;

@@ -117,10 +117,12 @@ function Lamps({ lamps }: { lamps: readonly Lamp[] }) {
 function EnvironmentImpl({
   city,
   detail,
+  labels = true,
   shadows,
 }: {
   city: City;
   detail: boolean;
+  labels?: boolean;
   shadows: boolean;
 }) {
   const [walls, trim] = useDisposable(
@@ -144,7 +146,7 @@ function EnvironmentImpl({
     <group name="environment">
       <mesh geometry={walls} material={facade} castShadow={shadows} receiveShadow />
       <mesh geometry={trim} material={plain} castShadow={shadows} />
-      {school && (
+      {labels && school && (
         <sprite position={toScene(...school.centre, school.height + 3)} scale={[22, 4.1, 1]}>
           <spriteMaterial map={sign} />
         </sprite>

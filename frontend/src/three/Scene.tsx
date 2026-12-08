@@ -18,11 +18,13 @@ import { Pedestrians } from './components/Pedestrians';
 import { Roads } from './components/Roads';
 import { Signals } from './components/Signals';
 import { Vehicles } from './components/Vehicles';
+import { WeatherEffects } from './components/WeatherEffects';
 import { createBeacon } from './frameState';
 import type { QualitySettings } from './quality';
 import { placeEnvironment } from './scene/placement';
 import { roadLayout } from './scene/roadLayout';
 import { CONTEXT_LOST } from './webgl';
+import { RoadHover } from './components/RoadHover';
 
 export interface SceneCamera {
   readonly request: CameraRequest | null;
@@ -38,9 +40,10 @@ interface Props {
   readonly settings: QualitySettings;
   readonly camera: SceneCamera;
   readonly onUnavailable: (reason: string) => void;
+  readonly onHover: (edge: string | null) => void;
 }
 
-export function Scene({ geometry, incidents, settings, camera, onUnavailable }: Props) {
+export function Scene({ geometry, incidents, settings, camera, onUnavailable, onHover }: Props) {
   // SC: immutability — scene data is computed once per network and never changed
   const layout = useMemo(() => roadLayout(geometry), [geometry]);
   const junctions = useMemo(() => signalisedJunctions(geometry), [geometry]);
@@ -75,6 +78,7 @@ export function Scene({ geometry, incidents, settings, camera, onUnavailable }: 
       <Lighting shadows={settings.shadows} />
       <Ground bounds={geometry.bounds} />
       <Roads layout={layout} />
+      <RoadHover geometry={geometry} onHover={onHover} />
       <Furniture layout={layout} junctions={junctions} />
       <Environment city={city} detail={settings.detail} shadows={settings.shadows} />
       <Vehicles detail={settings.detail} shadows={settings.shadows} ambulance={ambulance} />
@@ -82,6 +86,7 @@ export function Scene({ geometry, incidents, settings, camera, onUnavailable }: 
       <Signals geometry={geometry} />
       <Incidents geometry={geometry} incidents={incidents} ambulance={ambulance} />
       <Beacons geometry={geometry} incidents={incidents} ambulance={ambulance} />
+      <WeatherEffects geometry={geometry} incidents={incidents} />
       <CameraRig
         geometry={geometry}
         ambulance={ambulance}

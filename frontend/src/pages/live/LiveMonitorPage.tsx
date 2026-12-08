@@ -22,6 +22,7 @@ import { useNavigation } from '@/navigation/store';
 import { CRASHED } from '@/three/webgl';
 
 import { IncidentList, InjectPanel, RunControls } from './controls';
+import { ScenarioLine } from './ScenarioLine';
 import { DecisionFeed, KpiPanel, LiveCharts, SignalPanel } from './panels';
 import { ViewBoundary } from './ViewBoundary';
 
@@ -159,14 +160,14 @@ function Monitor({
 
   return (
     <>
-      <PageHeader title={`Run ${run.id} · ${run.scenario_name}`}>
+      <ScenarioLine scenario={run.scenario_name} map={run.network_name} />
+      <PageHeader title={`Run ${run.id}`}>
         {operator && active && !ended && (
           <RunControls runId={run.id} paused={paused} speed={speed} />
         )}
       </PageHeader>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted">
         <StatusPill run={{ status, paused, error_message: ended?.error ?? run.error_message }} />
-        <span>{run.network_name}</span>
         <span>{MODE_LABEL[run.control_mode]}</span>
         {scenario.data && <span>seed {scenario.data.random_seed}</span>}
         <SimClock duration={run.duration_sec} />

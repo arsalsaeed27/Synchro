@@ -21,6 +21,8 @@ export const INCIDENT_LABEL: Readonly<Record<IncidentType, string>> = {
   BREAKDOWN: 'Breakdown',
   ACCIDENT: 'Accident',
   RAIN: 'Rain',
+  LOCAL_RAIN: 'Local rain',
+  SMOG: 'Smog',
 };
 
 /** Label for an incident type that arrived as plain text (the stream). */

@@ -60,6 +60,20 @@ def _lanes(facts: NetworkFacts, one_way: set[str], school: set[str]) -> list[dic
     return lanes
 
 
+def _edges(facts: NetworkFacts) -> list[dict[str, Any]]:
+    """Each road's name and end nodes, so the views can say which junctions it lies between."""
+    return [
+        {
+            "id": edge.getID(),
+            "name": edge.getName() or None,
+            "from_node": edge.getFromNode().getID(),
+            "to_node": edge.getToNode().getID(),
+        }
+        for edge in facts.net.getEdges(withInternal=False)
+        if not edge.getFunction()
+    ]
+
+
 def _junctions(facts: NetworkFacts, names: dict[str, str]) -> list[dict[str, Any]]:
     signals = set(facts.signal_ids())
     junctions = []
@@ -210,6 +224,7 @@ def build_geometry(
     return {
         "bounds": _bounds(lanes, junctions),
         "lanes": lanes,
+        "edges": _edges(facts),
         "junctions": junctions,
         "tls": (
             _heads(facts, spec, crossings)

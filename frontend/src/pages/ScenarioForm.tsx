@@ -168,6 +168,7 @@ export function ScenarioForm({ initial, networks, busy, onSubmit }: Props) {
               <IncidentFields
                 draft={incident}
                 roads={roads}
+                geometry={geometry.data}
                 scheduled
                 errors={Object.fromEntries(
                   ['edge', 'lane', 'severity', 'start', 'duration'].flatMap((field) => {

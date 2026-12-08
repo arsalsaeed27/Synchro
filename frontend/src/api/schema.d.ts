@@ -251,6 +251,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Launcher settings
+         * @description Declared before /{run_id}, so "options" is not read as a run id.
+         */
+        get: operations["run_options_api_runs_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -573,6 +593,20 @@ export interface components {
          */
         DetectorType: "E1" | "E2";
         /**
+         * EdgeGeometry
+         * @description A road and the nodes it runs between.
+         */
+        EdgeGeometry: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** From Node */
+            from_node: string;
+            /** To Node */
+            to_node: string;
+        };
+        /**
          * ErrorBody
          * @description Body of every error response (ARCHITECTURE.md §5).
          */
@@ -597,6 +631,8 @@ export interface components {
             bounds: number[];
             /** Lanes */
             lanes: components["schemas"]["LaneGeometry"][];
+            /** Edges */
+            edges?: components["schemas"]["EdgeGeometry"][];
             /** Junctions */
             junctions: components["schemas"]["JunctionGeometry"][];
             /** Tls */
@@ -706,7 +742,7 @@ export interface components {
          * @description Incidents that can be scheduled or injected (SIMULATION.md §6).
          * @enum {string}
          */
-        IncidentType: "LANE_CLOSURE" | "ROAD_BLOCKAGE" | "DEMAND_SURGE" | "EMERGENCY_VEHICLE" | "SPEED_RESTRICTION" | "BREAKDOWN" | "ACCIDENT" | "RAIN";
+        IncidentType: "LANE_CLOSURE" | "ROAD_BLOCKAGE" | "DEMAND_SURGE" | "EMERGENCY_VEHICLE" | "SPEED_RESTRICTION" | "BREAKDOWN" | "ACCIDENT" | "RAIN" | "LOCAL_RAIN" | "SMOG";
         /**
          * JunctionGeometry
          * @description A junction polygon.
@@ -1005,6 +1041,17 @@ export interface components {
              * @description optional; must be true for ADAPTIVE, false for FIXED_TIMER
              */
             coordination_enabled?: boolean | null;
+        };
+        /**
+         * RunOptionsOut
+         * @description Server settings the run launcher shows.
+         */
+        RunOptionsOut: {
+            /**
+             * Incidents Per Hour
+             * @description automatic incidents per simulated hour
+             */
+            incidents_per_hour: number;
         };
         /**
          * RunOut
@@ -2256,6 +2303,35 @@ export interface operations {
             };
             /** @description Capacity or rate limit reached */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    run_options_api_runs_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOptionsOut"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

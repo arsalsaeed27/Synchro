@@ -14,7 +14,10 @@ export interface CurrentIncident {
   readonly severity?: number | undefined;
 }
 
-/** Incidents that are neither cleared nor rejected. The stream is newer than the database. */
+/**
+ * The incidents in effect right now; ones not yet applied are never returned. The stream is newer
+ * than the database.
+ */
 export function currentIncidents(
   stored: readonly Incident[],
   live: Readonly<Record<number, LiveIncident>>,
@@ -46,5 +49,6 @@ export function currentIncidents(
       severity: known?.severity,
     });
   }
-  return [...result.values()].sort((a, b) => a.id - b.id);
+  // filtered last: a scheduled row still supplies the lane and severity once it starts
+  return [...result.values()].filter((i) => i.state === 'active').sort((a, b) => a.id - b.id);
 }

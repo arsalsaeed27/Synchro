@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import math
 from collections.abc import Callable, Sequence
 from functools import partial
 from itertools import count
@@ -39,6 +40,7 @@ log = logging.getLogger(__name__)
 __all__ = ["SumoSession", "SumoTraciAdapter"]
 
 HOLD_PHASE_SEC: Final = 1_000_000.0  # "forever": the runner decides when a phase ends
+STALLED_TYPES = ("breakdown", "wreck")
 RAIN_SPEED_FACTOR = 0.65  # share of the dry top speed
 RAIN_HEADWAY_FACTOR = 1.6  # time gap kept to the vehicle ahead
 CONNECT_RETRIES: Final = 10
@@ -47,6 +49,18 @@ STOPPED_SPEED: Final = 0.1  # m/s
 _CONNECTION_ERRORS: Final = (FatalTraCIError, TraCIException, ConnectionError, OSError)
 
 T = TypeVar("T")
+
+
+def midpoint(shape: Sequence[tuple[float, float]]) -> tuple[float, float]:
+    """The point half way along a polyline."""
+    steps = [math.dist(a, b) for a, b in zip(shape, shape[1:], strict=False)]
+    left = sum(steps) / 2
+    for (a, b), step in zip(zip(shape, shape[1:], strict=False), steps, strict=True):
+        if left <= step and step > 0:
+            k = left / step
+            return a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k
+        left -= step
+    return shape[0]
 
 
 class SumoTraciAdapter:
@@ -74,6 +88,8 @@ class SumoTraciAdapter:
         self._reconnects = 0
         self._added = count()  # unique ids for vehicles inserted over TraCI
         self._removed: set[str] = set()
+        self._zones: dict[str, tuple[float, float, float, float]] = {}  # x, y, radius, factor
+        self._slowed: dict[str, float] = {}  # vehicle -> factor applied to it
         self._dry: dict[str, tuple[float, float]] = {}  # vType values before rain
         self._reroute_tried: set[tuple[str, EdgeId]] = set()
         self._link_edges: dict[str, int] = {}  # edge id -> subscribed (shared between links)
@@ -253,6 +269,7 @@ class SumoTraciAdapter:
                 key = self._e1_owner[det]
                 self._arrivals[key] = self._arrivals.get(key, 0) + new
         self._e2 = dict(c.lanearea.getAllSubscriptionResults())
+        self._apply_zones()
         return StepReport(
             time_sec=t,
             completed=tuple(completed),
@@ -423,9 +440,15 @@ class SumoTraciAdapter:
             for _ in range(n):
                 # a run-wide counter: SUMO aborts the whole simulation on a repeated vehicle id
                 vid = f"{route_id}.added.{next(self._added)}"
-                self._conn.vehicle.add(
-                    vid, route_id, typeID=vtype, depart="now", departLane="best", departSpeed="max"
-                )
+                try:
+                    self._conn.vehicle.add(
+                        vid, route_id, typeID=vtype, depart="now", departLane="best",
+                        departSpeed="max",
+                    )  # fmt: skip
+                except TraCIException as e:
+                    # e.g. a blockage has closed the road this route starts on
+                    log.warning("vehicle %s not inserted: %s", vid, e)
+                    continue
                 ids.append(VehicleId(vid))
             return tuple(ids)
 
@@ -482,6 +505,46 @@ class SumoTraciAdapter:
                 types.setTau(name, tau * (RAIN_HEADWAY_FACTOR if raining else 1.0))
 
         self._guarded(apply)
+
+    def set_slow_zone(self, key: str, edge_id: EdgeId, radius_m: float, factor: float) -> None:
+        """Register a circle around the edge's middle; applied after every step."""
+
+        def centre() -> tuple[float, float]:
+            lane = self._conn.lane
+            shape = lane.getShape(f"{edge_id}_0")
+            return midpoint([(float(x), float(y)) for x, y in shape])
+
+        x, y = self._guarded(centre)
+        self._zones[key] = (x, y, radius_m, factor)
+
+    def clear_slow_zone(self, key: str) -> None:
+        """Forget the zone and release vehicles that are no longer in any."""
+        self._zones.pop(key, None)
+        self._guarded(self._apply_zones)
+
+    def _apply_zones(self) -> None:
+        """Cap the speed of vehicles inside a zone; release those that have left."""
+        if not self._zones and not self._slowed:
+            return
+        v = self._conn.vehicle
+        inside: dict[str, float] = {}
+        for vid, values in v.getAllSubscriptionResults().items():
+            if tc.VAR_POSITION not in values or values[tc.VAR_TYPE] in STALLED_TYPES:
+                continue
+            px, py = values[tc.VAR_POSITION]
+            factors = [f for x, y, r, f in self._zones.values() if math.hypot(px - x, py - y) <= r]
+            if factors:
+                inside[vid] = min(factors)
+        present = set(v.getIDList()) if self._slowed else set()
+        for vid in [k for k in self._slowed if k not in inside]:
+            del self._slowed[vid]
+            if vid in present:  # an arrived vehicle needs nothing, and SUMO would complain
+                v.setSpeed(vid, -1)  # hand the speed back to SUMO
+        for vid, factor in inside.items():
+            if self._slowed.get(vid) != factor:
+                # setSpeed keeps SUMO's safety checks: red lights and queues still apply
+                v.setSpeed(vid, factor * float(v.getAllowedSpeed(vid)))
+                self._slowed[vid] = factor
 
     def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
         """Next signal and the distance to its stop line."""

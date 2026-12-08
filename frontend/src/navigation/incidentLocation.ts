@@ -64,6 +64,8 @@ const LOCATORS: Readonly<Record<IncidentType, (context: Context) => Spot | null>
   BREAKDOWN: ({ incident, lanes }) => stalled(lanes, incident.lane),
   ACCIDENT: ({ incident, lanes }) => stalled(lanes, incident.lane),
   RAIN: () => null, // rain is everywhere: there is no spot to fly to
+  LOCAL_RAIN: ({ lanes }) => along(lanes[0], Infinity, 60),
+  SMOG: ({ lanes }) => along(lanes[0], Infinity, 60),
   EMERGENCY_VEHICLE: ({ ambulance }) => {
     if (!ambulance) return null;
     const radians = (ambulance.angle * Math.PI) / 180;

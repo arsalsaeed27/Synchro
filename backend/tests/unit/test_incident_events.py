@@ -20,8 +20,10 @@ from synchro.domain.incidents import (
     IncidentEvent,
     IncidentSpec,
     LaneClosure,
+    LocalRain,
     RainShower,
     RoadBlockage,
+    Smog,
     SpeedRestriction,
 )
 from synchro.domain.value_objects import RunSummary, ScenarioSpec, ScoreWeights, TimingLimits
@@ -43,7 +45,7 @@ def closure(**kw: int) -> LaneClosure:
 # ----------------------------------------------------------------------------- value objects
 def test_incidents_share_a_base_and_have_a_type() -> None:
     classes = (LaneClosure, RoadBlockage, SpeedRestriction, DemandSurge, EmergencyVehicle)
-    kinds = {c.kind for c in (*classes, Breakdown, Accident, RainShower)}
+    kinds = {c.kind for c in (*classes, Breakdown, Accident, RainShower, LocalRain, Smog)}
     assert kinds == set(IncidentType)
     assert closure(start_at_sec=10, duration_sec=60).end_at_sec == 70
     assert isinstance(closure(), IncidentSpec)

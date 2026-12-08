@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useRuns } from '@/api/hooks';
 import type { Run } from '@/api/types';
 import { GroupedBars } from '@/components/charts';
+import { FeatureComparisons } from '@/components/FeatureComparisons';
 import { PageHeader, Panel } from '@/components/common';
 import { Field } from '@/components/Field';
 import { Empty, QueryState } from '@/components/states';
@@ -38,7 +39,12 @@ function Picker({ runs }: { runs: readonly Run[] }) {
   const other = swap ? chosenA : chosenB;
 
   if (runs.length < 2) {
-    return <Empty>Two completed runs of one scenario are needed. Finish some runs first.</Empty>;
+    return (
+      <>
+        <Empty>Two completed runs of one scenario are needed. Finish some runs first.</Empty>
+        <FeatureComparisons runs={runs} />
+      </>
+    );
   }
   return (
     <>
@@ -91,6 +97,7 @@ function Picker({ runs }: { runs: readonly Run[] }) {
         )}
       </Panel>
       {base && other && <Comparison base={base} other={other} />}
+      <FeatureComparisons runs={base && other ? [base, other] : []} />
     </>
   );
 }

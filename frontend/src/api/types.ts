@@ -38,3 +38,4 @@ export interface Page<T> {
   readonly limit: number;
   readonly offset: number;
 }
+export type RunOptions = Readonly<Schemas['RunOptionsOut']>;

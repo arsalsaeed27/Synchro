@@ -55,3 +55,43 @@ def test_a_broken_down_vehicle_stands_then_disappears() -> None:
         sim.remove_vehicle(vehicle)
         assert sim.step().completed == ()
         assert sim.vehicle_frames() == ()
+
+
+def test_a_vehicle_for_a_closed_road_is_skipped_not_fatal() -> None:
+    settings = Settings()
+    network = load_network(settings.networks_dir, "synchro_town")
+    cfg = SimulationConfig(network=network, route_files=(), seed=1, end_time_sec=100)
+    with SumoSession(SumoTraciAdapter(settings), cfg) as sim:
+        sim.step()
+        sim.add_route("r", (EdgeId("eb_j3_e"),))
+        for lane in sim.edge_lanes(EdgeId("eb_j3_e")):
+            sim.close_lane(lane)
+        assert sim.add_vehicles("r", 1, "car") == ()
+        sim.step()
+
+
+def test_local_rain_slows_vehicles_inside_its_area_only() -> None:
+    settings = Settings()
+    network = load_network(settings.networks_dir, "synchro_town")
+    cfg = SimulationConfig(network=network, route_files=(), seed=1, end_time_sec=200)
+    with SumoSession(SumoTraciAdapter(settings), cfg) as sim:
+        sim.step()
+        # two long open roads far apart: one under the rain, one dry
+        sim.add_route("wet", (EdgeId("eb_j3_e"),))
+        sim.add_route("dry", (EdgeId("wb_j1_w"),))
+        sim.set_slow_zone("rain", EdgeId("eb_j3_e"), 100.0, 0.7)
+        (wet,) = sim.add_vehicles("wet", 1, "car")
+        (dry,) = sim.add_vehicles("dry", 1, "car")
+
+        def speeds() -> dict[str, float]:
+            return {v.vehicle_id: v.speed for v in sim.vehicle_frames()}
+
+        for _ in range(12):  # mid-road: inside the circle around the middle
+            sim.step()
+        during = speeds()
+        assert during[wet] < 0.8 * during[dry]
+        sim.clear_slow_zone("rain")
+        for _ in range(3):
+            sim.step()
+        after = speeds()
+        assert after[wet] > 0.9 * after[dry]

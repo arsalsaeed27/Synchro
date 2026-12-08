@@ -1,5 +1,6 @@
 /** Pure geometry for the top-down view. */
 import type { Geometry } from '@/api/types';
+import { roadNames } from './roadName';
 
 export type XY = readonly [number, number];
 
@@ -64,6 +65,8 @@ export const isFootpath = (allow: readonly string[]): boolean =>
 export interface Road {
   readonly edge: string;
   readonly name: string | null;
+  /** Readable description, shown instead of the id. */
+  readonly label: string;
   /** SUMO lane indices open to cars (0 = kerb side). */
   readonly carLanes: readonly number[];
 }
@@ -77,7 +80,8 @@ export function roads(geometry: Geometry): Road[] {
     road.carLanes.push(Number(lane.id.slice(lane.id.lastIndexOf('_') + 1)));
     byEdge.set(lane.edge, road);
   }
+  const names = roadNames(geometry);
   return [...byEdge]
-    .map(([edge, road]) => ({ edge, ...road }))
-    .sort((a, b) => a.edge.localeCompare(b.edge));
+    .map(([edge, road]) => ({ edge, ...road, label: names.get(edge) ?? edge }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }

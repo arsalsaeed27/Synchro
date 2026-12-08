@@ -142,6 +142,14 @@ class TrafficSimulator(Protocol):
         """Lower top speeds and lengthen gaps for every vehicle type, or restore them."""
         ...
 
+    def set_slow_zone(self, key: str, edge_id: EdgeId, radius_m: float, factor: float) -> None:
+        """Slow every vehicle within ``radius_m`` of the middle of ``edge_id``, until cleared."""
+        ...
+
+    def clear_slow_zone(self, key: str) -> None:
+        """End a slow zone; vehicles outside every zone drive normally again."""
+        ...
+
     def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
         """The next signal on the vehicle's route; None if it is not driving or has none left."""
         ...

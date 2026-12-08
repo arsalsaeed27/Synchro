@@ -1,23 +1,33 @@
 /** The inputs of one incident, shared by the scenario schedule and live injection. */
-import type { IncidentType } from '@/api/types';
+import type { Geometry, IncidentType } from '@/api/types';
 import { INCIDENT_LABEL } from '@/lib/format';
-import { defaultSeverity, takesLane, type Errors, type IncidentDraft } from '@/lib/validation';
+import {
+  defaultSeverity,
+  isLocalWeather,
+  takesLane,
+  type Errors,
+  type IncidentDraft,
+} from '@/lib/validation';
 import type { Road } from '@/map/geometry';
 
 import { Field } from './Field';
+import { RoadPicker } from './RoadPicker';
 
 const TYPES = Object.keys(INCIDENT_LABEL) as IncidentType[];
 
 interface Props {
   readonly draft: IncidentDraft;
   readonly roads: readonly Road[];
+  /** Given, a clickable map of the roads is shown above the fields. */
+  readonly geometry?: Geometry | undefined;
   readonly errors: Errors;
   /** Scheduled incidents have a start time; live ones start now. */
   readonly scheduled: boolean;
   readonly onChange: (draft: IncidentDraft) => void;
 }
 
-export function IncidentFields({ draft, roads, errors, scheduled, onChange }: Props) {
+export function IncidentFields(props: Props) {
+  const { draft, roads, geometry, errors, scheduled, onChange } = props;
   const set = (change: Partial<IncidentDraft>) => {
     onChange({ ...draft, ...change });
   };
@@ -29,10 +39,23 @@ export function IncidentFields({ draft, roads, errors, scheduled, onChange }: Pr
         ? 'Speed limit (km/h)'
         : draft.type === 'ACCIDENT'
           ? 'Vehicles involved'
-          : null;
+          : isLocalWeather(draft.type)
+            ? 'Radius (m)'
+            : null;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      {geometry && (
+        <div className="sm:col-span-2">
+          <RoadPicker
+            geometry={geometry}
+            selected={draft.edge}
+            onSelect={(edge) => {
+              set({ edge, lane: '' });
+            }}
+          />
+        </div>
+      )}
       <Field label="Incident type">
         {(control) => (
           <select
@@ -65,7 +88,7 @@ export function IncidentFields({ draft, roads, errors, scheduled, onChange }: Pr
             <option value="">Choose…</option>
             {roads.map((r) => (
               <option key={r.edge} value={r.edge}>
-                {r.name ? `${r.name} (${r.edge})` : r.edge}
+                {r.label}
               </option>
             ))}
           </select>

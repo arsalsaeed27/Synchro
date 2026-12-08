@@ -240,7 +240,12 @@ def disruption(
         return []
     network = load_network(settings.networks_dir, scenario.network)
     planned = automatic_incidents(
-        network, scenario.random_seed, scenario.duration_sec, auto, weather
+        network,
+        scenario.random_seed,
+        scenario.duration_sec,
+        auto,
+        weather,
+        settings.incidents_per_hour,
     )
     return [to_spec(data, n) for n, data in enumerate(planned, 1000)]
 

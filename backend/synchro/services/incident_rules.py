@@ -12,6 +12,7 @@ from typing import Final
 
 from synchro.domain.enums import IncidentType
 from synchro.domain.incidents import (
+    DEFAULT_RADIUS_M,
     DEFAULT_SURGE_MULTIPLIER,
     Accident,
     Breakdown,
@@ -19,8 +20,10 @@ from synchro.domain.incidents import (
     EmergencyVehicle,
     IncidentSpec,
     LaneClosure,
+    LocalRain,
     RainShower,
     RoadBlockage,
+    Smog,
     SpeedRestriction,
 )
 from synchro.domain.network_spec import NetworkSpec
@@ -33,6 +36,8 @@ DEFAULT_SPEED_KMH: Final = 10.8  # 3 m/s
 SPEED_KMH_RANGE: Final = (5.0, 50.0)
 SURGE_RANGE: Final = (1.0, 10.0)  # exclusive lower bound
 MAX_INCIDENT_SEC: Final = 3600
+RADIUS_RANGE: Final = (30.0, 200.0)  # metres, local weather
+WEATHER_TYPES: Final = (IncidentType.LOCAL_RAIN, IncidentType.SMOG)
 LANE_TYPES: Final = (IncidentType.LANE_CLOSURE, IncidentType.BREAKDOWN, IncidentType.ACCIDENT)
 
 
@@ -69,6 +74,10 @@ def resolve(data: IncidentData) -> IncidentData:
         severity = 2.0 if severity in (None, 1.0) else severity
         if severity not in (2.0, 3.0):
             raise DomainValidationError("ACCIDENT severity (vehicles involved) must be 2 or 3")
+    elif data.type in WEATHER_TYPES:
+        severity = DEFAULT_RADIUS_M if severity in (None, 1.0) else severity
+        if not RADIUS_RANGE[0] <= severity <= RADIUS_RANGE[1]:
+            raise DomainValidationError(f"{data.type} severity (radius in m) must be 30 to 200")
     elif severity not in (None, 1.0):
         raise DomainValidationError(f"{data.type} takes no severity")
     else:
@@ -109,6 +118,10 @@ def to_spec(data: IncidentData, incident_id: int) -> IncidentSpec:
             )
         case IncidentType.RAIN:
             return RainShower(**common)  # type: ignore[arg-type]
+        case IncidentType.LOCAL_RAIN:
+            return LocalRain(**common, radius_m=severity)  # type: ignore[arg-type]
+        case IncidentType.SMOG:
+            return Smog(**common, radius_m=severity)  # type: ignore[arg-type]
 
 
 def validate_timing(data: IncidentData, scenario_duration: int, limits: TimingLimits) -> None:

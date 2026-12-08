@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ConflictError, RateLimitedError, errorMessage } from '@/api/errors';
-import { useNetworks, useScenarios } from '@/api/hooks';
+import { useNetworks, useRunOptions, useScenarios } from '@/api/hooks';
 import { useCreateScenario, useStartRun } from '@/api/mutations';
 import type { ControlMode, Network, RunSpeed, Scenario } from '@/api/types';
 import { PageHeader, Panel } from '@/components/common';
@@ -66,6 +66,7 @@ function Launcher({
   // null means "as the scenario has it"
   const [seedText, setSeedText] = useState<string | null>(null);
 
+  const options = useRunOptions();
   const create = useCreateScenario();
   const start = useStartRun();
   const navigate = useNavigate();
@@ -205,7 +206,8 @@ function Launcher({
               Automatic incidents
             </label>
             <p className="text-sm text-muted">
-              Breakdowns, accidents, blockages, surges, ambulances and rain, fixed by the seed.
+              Breakdowns, accidents, blockages, surges, ambulances and rain, fixed by the seed
+              {options.data ? `: about ${options.data.incidents_per_hour} per simulated hour` : ''}.
             </p>
           </div>
           <Field label="Weather">

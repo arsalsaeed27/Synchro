@@ -163,6 +163,46 @@ class RainShower(IncidentSpec):
         return "rain"
 
 
+DEFAULT_RADIUS_M: Final = 80.0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LocalWeather(IncidentSpec):
+    """Weather over a circle around the middle of the target road; vehicles inside drive slower."""
+
+    speed_factor: ClassVar[float]
+    radius_m: float = DEFAULT_RADIUS_M
+
+    def __post_init__(self) -> None:
+        IncidentSpec.__post_init__(self)
+        if not math.isfinite(self.radius_m) or self.radius_m <= 0:
+            raise DomainValidationError(f"radius_m must be > 0, got {self.radius_m}")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LocalRain(LocalWeather):
+    """A rain shower over one area."""
+
+    kind: ClassVar[IncidentType] = IncidentType.LOCAL_RAIN
+    speed_factor: ClassVar[float] = 0.7
+
+    def describe(self) -> str:
+        """E.g. 'local rain within 80 m of eb_j3_e'."""
+        return f"local rain within {self.radius_m:.0f} m of {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Smog(LocalWeather):
+    """Smog over one area."""
+
+    kind: ClassVar[IncidentType] = IncidentType.SMOG
+    speed_factor: ClassVar[float] = 0.6
+
+    def describe(self) -> str:
+        """E.g. 'smog within 80 m of eb_j3_e'."""
+        return f"smog within {self.radius_m:.0f} m of {self.target_edge_id}"
+
+
 @dataclass(frozen=True, slots=True)
 class ClearIncident:
     """A request to end an incident early (``DELETE /incidents/{id}`` in M3)."""

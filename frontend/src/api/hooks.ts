@@ -109,3 +109,12 @@ export const useMetrics = (runId: number) =>
       return rows;
     },
   });
+
+/** Server settings shown in the run launcher. */
+export function useRunOptions() {
+  return useQuery({
+    queryKey: ['run-options'],
+    queryFn: () => request<T.RunOptions>('/runs/options'),
+    staleTime: Infinity,
+  });
+}

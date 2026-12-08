@@ -12,9 +12,7 @@ from typing import Any, Final
 
 from synchro.ids import IncidentId
 
-# the before/after windows are as long as the incident, within these bounds
-MIN_WINDOW_SEC: Final = 120.0
-MAX_WINDOW_SEC: Final = 300.0
+WINDOW_SEC: Final = 300.0  # five minutes before the start and after the end
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,12 +93,11 @@ def impact_of(
     queues: Sequence[tuple[float, int]],
 ) -> IncidentImpact:
     """The impact of an incident that lasted from ``started`` to ``ended``."""
-    span = min(MAX_WINDOW_SEC, max(MIN_WINDOW_SEC, ended - started))
     return IncidentImpact(
         incident_id,
         started,
         ended,
-        before=window(trips, queues, max(0.0, started - span), started),
+        before=window(trips, queues, max(0.0, started - WINDOW_SEC), started),
         during=window(trips, queues, started, ended),
-        after=window(trips, queues, ended, ended + span),
+        after=window(trips, queues, ended, ended + WINDOW_SEC),
     )

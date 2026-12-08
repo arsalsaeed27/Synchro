@@ -70,6 +70,7 @@ class FakeSimulator:
     added: list[tuple[float, str, str]] = field(default_factory=list)  # (time, route, vtype)
     stopped: dict[VehicleId, tuple[str, int, float]] = field(default_factory=dict)
     raining: bool = False
+    zones: dict[str, tuple[str, float, float]] = field(default_factory=dict)
     _junctions: dict[TlsId, JunctionSpec] = field(default_factory=dict)
     _state: dict[TlsId, dict[str, _Approach]] = field(default_factory=dict)
     _sumo_phase: dict[TlsId, int] = field(default_factory=dict)
@@ -238,6 +239,12 @@ class FakeSimulator:
 
     def set_rain(self, raining: bool) -> None:
         self.raining = raining
+
+    def set_slow_zone(self, key: str, edge_id: EdgeId, radius_m: float, factor: float) -> None:
+        self.zones[key] = (edge_id, radius_m, factor)
+
+    def clear_slow_zone(self, key: str) -> None:
+        self.zones.pop(key, None)
 
     def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
         if self.signal_script is None:

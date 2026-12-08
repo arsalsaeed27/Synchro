@@ -271,11 +271,21 @@ class PolygonGeometry(Dto):
     height: float | None
 
 
+class EdgeGeometry(Dto):
+    """A road and the nodes it runs between."""
+
+    id: str
+    name: str | None
+    from_node: str
+    to_node: str
+
+
 class Geometry(Dto):
     """FRONTEND.md geometry payload; coordinates are SUMO metres."""
 
     bounds: list[float]
     lanes: list[LaneGeometry]
+    edges: list[EdgeGeometry] = Field(default_factory=list)
     junctions: list[JunctionGeometry]
     tls: list[SignalGeometry]
     crossings: list[CrossingGeometry]
@@ -448,6 +458,12 @@ class RunCreate(Input):
                 f"coordination_enabled is locked to {str(locked).lower()} for {self.mode.value} runs"
             )
         return self
+
+
+class RunOptionsOut(Dto):
+    """Server settings the run launcher shows."""
+
+    incidents_per_hour: int = Field(description="automatic incidents per simulated hour")
 
 
 class RunAccepted(Dto):

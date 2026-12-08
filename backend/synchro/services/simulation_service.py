@@ -168,7 +168,12 @@ class SimulationService:
         network = load_network(self._settings.networks_dir, scenario.network.name)
         specs = []
         planned = automatic_incidents(
-            network, scenario.random_seed, scenario.duration_sec, auto, weather
+            network,
+            scenario.random_seed,
+            scenario.duration_sec,
+            auto,
+            weather,
+            self._settings.incidents_per_hour,
         )
         for data in planned:
             data = resolve(data)

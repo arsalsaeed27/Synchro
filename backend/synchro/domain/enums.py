@@ -49,6 +49,8 @@ class IncidentType(StrEnum):
     BREAKDOWN = "BREAKDOWN"
     ACCIDENT = "ACCIDENT"
     RAIN = "RAIN"
+    LOCAL_RAIN = "LOCAL_RAIN"  # rain around one road only
+    SMOG = "SMOG"
 
 
 class Weather(StrEnum):

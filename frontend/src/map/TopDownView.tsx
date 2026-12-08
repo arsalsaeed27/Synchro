@@ -1,11 +1,13 @@
 /** The 2D live view: static map once, signals and vehicles redrawn every animation frame. */
 import type Konva from 'konva';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { Layer, Line, Shape, Stage } from 'react-konva';
 
 import { useLive } from '@/live/store';
 import { ambulanceIn } from '@/navigation/ambulance';
 import { useNavigation } from '@/navigation/store';
+import { RoadCard } from '@/components/RoadCard';
+import { edgeAt, roadNames } from '@/map/roadName';
 import { useIncidentMarkers } from '@/navigation/useIncidentMarkers';
 
 import { drawMarkers, drawSignals, drawVehicles, type MapMarker } from './draw';
@@ -29,6 +31,7 @@ export function TopDownView({ geometry, incidentEdges, incidents }: ViewProps) {
     area,
   );
   const markers = useIncidentMarkers(geometry, incidents);
+  const [hovered, setHovered] = useState<string | null>(null);
   const selected = useNavigation((s) => s.selected);
   const pinch = useRef(0);
   const jumped = useRef(0);
@@ -139,6 +142,7 @@ export function TopDownView({ geometry, incidentEdges, incidents }: ViewProps) {
   };
 
   const project = projector(geometry.bounds);
+  const names = useMemo(() => roadNames(geometry), [geometry]);
   const legend =
     mode === 'speed'
       ? SPEED_LEGEND
@@ -171,7 +175,8 @@ export function TopDownView({ geometry, incidentEdges, incidents }: ViewProps) {
         ))}
         <span>Scroll to zoom, drag to move.</span>
       </div>
-      <div ref={box} className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div ref={box} className="relative overflow-hidden rounded-lg border border-border bg-bg">
+        <RoadCard text={hovered ? (names.get(hovered) ?? null) : null} />
         <Stage
           width={area.width}
           height={area.height}
@@ -190,6 +195,18 @@ export function TopDownView({ geometry, incidentEdges, incidents }: ViewProps) {
             setCamera((c) => ({ ...c, x: stage.x(), y: stage.y() }));
           }}
           onWheel={zoom}
+          onMouseMove={(e) => {
+            const pointer = e.target.getStage()?.getPointerPosition();
+            if (!pointer) return;
+            // screen -> map -> SUMO metres (the inverse of projector)
+            const [originX, originY] = project(0, 0);
+            const x = (pointer.x - camera.x) / camera.scale - originX;
+            const y = originY - (pointer.y - camera.y) / camera.scale;
+            setHovered(edgeAt(geometry, [x, y]));
+          }}
+          onMouseLeave={() => {
+            setHovered(null);
+          }}
         >
           <StaticLayer geometry={geometry} scale={camera.scale} />
           <Layer listening={false}>

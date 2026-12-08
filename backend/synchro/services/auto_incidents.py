@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from synchro.control.incident_scheduler import MainEdge, plan_incidents
+from synchro.control.incident_scheduler import (
+    DEFAULT_PER_HOUR,
+    MainEdge,
+    plan_incidents,
+    plan_weather,
+)
 from synchro.domain.enums import IncidentType, Weather
 from synchro.domain.network_spec import NetworkSpec
 from synchro.services.incident_rules import IncidentData
@@ -20,7 +25,12 @@ def main_road(network: NetworkSpec, facts: NetworkFacts) -> tuple[MainEdge, ...]
 
 
 def automatic_incidents(
-    network: NetworkSpec, seed: int, duration_sec: int, auto: bool, weather: Weather
+    network: NetworkSpec,
+    seed: int,
+    duration_sec: int,
+    auto: bool,
+    weather: Weather,
+    per_hour: int = DEFAULT_PER_HOUR,
 ) -> tuple[IncidentData, ...]:
     """Everything a run's options add to its scenario: all-day rain and/or the seeded schedule."""
     if not auto and weather is Weather.CLEAR:
@@ -30,10 +40,12 @@ def automatic_incidents(
     if weather is Weather.RAIN and road:
         planned.append(IncidentData(IncidentType.RAIN, road[0].edge, 0, duration_sec))
     if auto:
+        dry = weather is Weather.CLEAR  # no local showers when it already rains everywhere
         planned += [
             IncidentData(
                 p.type, p.target_edge_id, p.start_at_sec, p.duration_sec, p.severity, p.lane_index
             )
-            for p in plan_incidents(road, seed, duration_sec, rain=weather is Weather.CLEAR)
+            for p in plan_weather(road, seed, duration_sec, dry)
+            + plan_incidents(road, seed, duration_sec, weather is Weather.CLEAR, per_hour)
         ]
     return tuple(planned)

@@ -599,6 +599,7 @@ MATRIX: list[tuple[str, str, str, Any, set[Role]]] = [
     ("DELETE", "/api/scenarios/{scenario_id}", "/api/scenarios/99", None, OPERATORS),
     ("POST", "/api/runs", "/api/runs", {"scenario_id": 1, "mode": "ADAPTIVE"}, OPERATORS),
     ("GET", "/api/runs", "/api/runs", None, EVERYONE),
+    ("GET", "/api/runs/options", "/api/runs/options", None, EVERYONE),
     ("GET", "/api/runs/{run_id}", "/api/runs/99", None, EVERYONE),
     ("PATCH", "/api/runs/{run_id}", "/api/runs/99", {"paused": True}, OPERATORS),
     ("DELETE", "/api/runs/{run_id}", "/api/runs/99", None, OPERATORS),
