@@ -143,3 +143,10 @@
 - **Root cause:** the new compose file published PostgreSQL on `127.0.0.1` only. `DATABASE_URL` says `localhost`, which is tried as `::1` first; that attempt hung until it timed out before IPv4 was used.
 - **Fix:** publish the port on both `127.0.0.1` and `::1` (still loopback only). `alembic upgrade head` takes 3 s again.
 - **Regression test:** none automated; `start-demo.cmd` is timed in the manual check.
+
+## BUG-019 · A locked boolean accepted the number 1
+- **Symptom:** `test_invalid_scenarios_are_422` failed: `{"coordination_enabled": 1}` was accepted.
+- **How traced:** the case had passed while the field was `StrictBool`; the only change was to `Literal[True]`.
+- **Root cause:** `Literal[True]` matches by equality, and `1 == True` in Python, so strictness was lost.
+- **Fix:** `Annotated[StrictBool, AfterValidator(...)]` (`LockedOn` in `api/schemas.py`).
+- **Test:** the `1` and `False` cases of `test_invalid_scenarios_are_422`.

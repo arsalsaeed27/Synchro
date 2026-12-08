@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <edges>
-    <edge id="eb_w_p1" from="MW" to="P1e" numLanes="2" speed="13.89" priority="3" shape="-300,0 -288,1 -50,1" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="eb_p1_j1" from="P1e" to="J1" numLanes="3" speed="13.89" priority="3" shape="-50,1 -12,1 0,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="eb_j1_sa" from="J1" to="SAe" numLanes="2" speed="13.89" priority="3" shape="0,0 12,1 80,1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_w_p1" from="MW" to="P1e" numLanes="2" speed="13.89" priority="3" shape="-300,0 -294,1 -100,1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_p1_j1" from="P1e" to="J1" numLanes="3" speed="13.89" priority="3" shape="-100,1 -6,1 0,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_j1_sa" from="J1" to="SAe" numLanes="2" speed="13.89" priority="3" shape="0,0 6,1 25,1" name="Main Boulevard" disallow="pedestrian" />
     <edge id="eb_sa_sb" from="SAe" to="SBe" numLanes="2" speed="13.89" priority="3" name="Main Boulevard" disallow="pedestrian" />
     <edge id="eb_sb_p2" from="SBe" to="P2e" numLanes="2" speed="13.89" priority="3" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="eb_p2_j2" from="P2e" to="J2" numLanes="3" speed="13.89" priority="3" shape="350,1 388,1 400,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="eb_j2_u" from="J2" to="U" numLanes="2" speed="13.89" priority="3" shape="400,0 412,1 588,1 600,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="eb_u_p3" from="U" to="P3e" numLanes="2" speed="13.89" priority="3" shape="600,0 612,1 750,1" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="eb_p3_j3" from="P3e" to="J3" numLanes="3" speed="13.89" priority="3" shape="750,1 788,1 800,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="eb_j3_e" from="J3" to="ME" numLanes="2" speed="13.89" priority="3" shape="800,0 812,1 1088,1 1100,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="wb_e_j3" from="ME" to="J3" numLanes="2" speed="13.89" priority="3" shape="1100,0 1088,-1 812,-1 800,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="wb_j3_u" from="J3" to="U" numLanes="2" speed="13.89" priority="3" shape="800,0 788,-1 612,-1 600,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="wb_u_p2" from="U" to="P2w" numLanes="2" speed="13.89" priority="3" shape="600,0 588,-1 500,-1" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="wb_p2_j2" from="P2w" to="J2" numLanes="3" speed="13.89" priority="3" shape="500,-1 412,-1 400,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="wb_j2_p1" from="J2" to="P1w" numLanes="2" speed="13.89" priority="3" shape="400,0 388,-1 50,-1" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="wb_p1_j1" from="P1w" to="J1" numLanes="3" speed="13.89" priority="3" shape="50,-1 12,-1 0,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="wb_j1_w" from="J1" to="MW" numLanes="2" speed="13.89" priority="3" shape="0,0 -12,-1 -288,-1 -300,0" name="Main Boulevard" disallow="pedestrian" />
-    <edge id="svc" from="SAe" to="SBe" numLanes="1" speed="8.33" priority="1" shape="80,1 105,24 275,24 300,1" name="Service Road" disallow="pedestrian" />
+    <edge id="eb_p2_j2" from="P2e" to="J2" numLanes="3" speed="13.89" priority="3" shape="64,1 104,1 110,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_j2_u" from="J2" to="U" numLanes="2" speed="13.89" priority="3" shape="110,0 116,1 152,1 158,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_u_p3" from="U" to="P3e" numLanes="2" speed="13.89" priority="3" shape="158,0 164,1 170,1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_p3_j3" from="P3e" to="J3" numLanes="3" speed="13.89" priority="3" shape="170,1 214,1 220,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="eb_j3_e" from="J3" to="ME" numLanes="2" speed="13.89" priority="3" shape="220,0 226,1 514,1 520,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_e_j3" from="ME" to="J3" numLanes="2" speed="13.89" priority="3" shape="520,0 514,-1 226,-1 220,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_j3_u" from="J3" to="U" numLanes="2" speed="13.89" priority="3" shape="220,0 214,-1 164,-1 158,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_u_p2" from="U" to="P2w" numLanes="2" speed="13.89" priority="3" shape="158,0 152,-1 148,-1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_p2_j2" from="P2w" to="J2" numLanes="3" speed="13.89" priority="3" shape="148,-1 116,-1 110,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_j2_p1" from="J2" to="P1w" numLanes="2" speed="13.89" priority="3" shape="110,0 104,-1 56,-1" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_p1_j1" from="P1w" to="J1" numLanes="3" speed="13.89" priority="3" shape="56,-1 6,-1 0,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="wb_j1_w" from="J1" to="MW" numLanes="2" speed="13.89" priority="3" shape="0,0 -6,-1 -294,-1 -300,0" name="Main Boulevard" disallow="pedestrian" />
+    <edge id="svc" from="SAe" to="SBe" numLanes="1" speed="8.33" priority="1" shape="25,1 32,20 49,20 56,1" name="Service Road" disallow="pedestrian" />
     <edge id="j1n_in" from="J1N" to="Q1n" numLanes="1" speed="13.89" priority="2" name="Bazaar Street" disallow="pedestrian" />
     <edge id="j1n_in_p" from="Q1n" to="J1" numLanes="2" speed="13.89" priority="2" name="Bazaar Street" disallow="pedestrian" />
     <edge id="j1n_out" from="J1" to="J1N" numLanes="1" speed="13.89" priority="2" name="Bazaar Street" disallow="pedestrian" />

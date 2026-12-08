@@ -300,6 +300,7 @@ async def test_scenario_crud(api: Api) -> None:
         {"duration_sec": True},
         {"random_seed": -1},
         {"coordination_enabled": 1},
+        {"coordination_enabled": False},  # locked: the control mode decides
         {"name": "   "},
         {"vehicle_mix": {"car": 0.9}},
         {"vehicle_mix": {"car": "1.0"}},
@@ -373,6 +374,24 @@ async def test_start_get_and_list_runs(api: Api, launcher: FakeLauncher) -> None
     )
     for body in ({"scenario_id": "6", "mode": "ADAPTIVE"}, {"scenario_id": 6, "mode": "MAGIC"}):
         expect(await api.client.post("/api/runs", json=body, headers=api.analyst), 422)
+
+
+@pytest.mark.parametrize(("mode", "locked"), [("ADAPTIVE", True), ("FIXED_TIMER", False)])
+async def test_coordination_is_locked_to_the_mode(
+    api: Api, launcher: FakeLauncher, mode: str, locked: bool
+) -> None:
+    body = {"scenario_id": TOWN_SCENARIO, "mode": mode}
+    response = await api.client.post(
+        "/api/runs", json={**body, "coordination_enabled": not locked}, headers=api.analyst
+    )
+    expect(response, 422)
+    assert "locked" in response.text
+    assert not launcher.jobs
+    for extra in ({}, {"coordination_enabled": locked}):
+        run = expect(
+            await api.client.post("/api/runs", json={**body, **extra}, headers=api.analyst), 202
+        )
+        assert launcher.jobs[RunId(run["run_id"])].scenario.coordination_enabled is locked
 
 
 async def test_capacity_is_429(api: Api, launcher: FakeLauncher) -> None:

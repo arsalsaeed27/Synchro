@@ -142,13 +142,13 @@ describe('incidents (all five types)', () => {
 
 describe('scenario copy for a changed seed', () => {
   it('keeps everything else and names itself', () => {
-    const copy = scenarioCopy(scenario, 7, false);
+    const copy = scenarioCopy(scenario, 7);
     expect(copy).toMatchObject({
-      name: 'Rush hour (synchro_town) (seed 7, no coordination)',
+      name: 'Rush hour (synchro_town) (seed 7)',
       random_seed: 7,
-      coordination_enabled: false,
       duration_sec: 900,
     });
-    expect(scenarioCopy({ ...scenario, name: 'x'.repeat(120) }, 7, true).name).toHaveLength(120);
+    expect(scenarioCopy({ ...scenario, name: 'x'.repeat(120) }, 7).name).toHaveLength(120);
+    expect(copy.coordination_enabled).toBe(true); // locked on
   });
 });

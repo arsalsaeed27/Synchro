@@ -54,8 +54,11 @@ from synchro.sim.network_facts import network_facts
 log = logging.getLogger(__name__)
 
 
-def scenario_spec(scenario: Scenario) -> ScenarioSpec:
-    """The simulation's view of a stored scenario."""
+def scenario_spec(scenario: Scenario, mode: ControlMode) -> ScenarioSpec:
+    """The simulation's view of a stored scenario run in ``mode``.
+
+    Coordination is locked to the mode, whatever an older stored row says.
+    """
     return ScenarioSpec(
         name=scenario.name,
         network=scenario.network.name,
@@ -63,7 +66,7 @@ def scenario_spec(scenario: Scenario) -> ScenarioSpec:
         duration_sec=scenario.duration_sec,
         random_seed=scenario.random_seed,
         vehicle_mix=scenario.vehicle_mix,
-        coordination_enabled=scenario.coordination_enabled,
+        coordination_enabled=mode is ControlMode.ADAPTIVE,
     )
 
 
@@ -148,7 +151,7 @@ class SimulationService:
         s = self._settings
         return RunJob(
             run_id=RunId(run_id),
-            scenario=scenario_spec(scenario),
+            scenario=scenario_spec(scenario, mode),
             mode=mode,
             speed=speed,
             incidents=incidents,

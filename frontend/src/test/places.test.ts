@@ -36,7 +36,7 @@ describe('places', () => {
 
   it('puts the U-turn slot where the median opens', () => {
     const slot = buildPlaces(realGeometry('synchro_town')).find((p) => p.kind === 'uturn');
-    expect(slot?.centre[0]).toBeCloseTo(900, 0);
+    expect(slot?.centre[0]).toBeCloseTo(458, 0);
     expect(Math.abs((slot?.centre[1] ?? 0) - 300)).toBeLessThan(4); // within the opening
   });
 

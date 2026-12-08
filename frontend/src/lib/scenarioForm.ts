@@ -19,7 +19,6 @@ export interface ScenarioDraft {
   readonly demand: DemandType;
   readonly duration: string;
   readonly seed: string;
-  readonly coordination: boolean;
   readonly mix: Readonly<Record<string, number>>;
   readonly incidents: readonly IncidentDraft[];
 }
@@ -30,7 +29,6 @@ export const emptyDraft: ScenarioDraft = {
   demand: 'RUSH_HOUR',
   duration: '900',
   seed: '2026',
-  coordination: true,
   mix: DEFAULT_MIX,
   incidents: [],
 };
@@ -42,7 +40,6 @@ export function draftFrom(scenario: Scenario): ScenarioDraft {
     demand: scenario.demand_type,
     duration: String(scenario.duration_sec),
     seed: String(scenario.random_seed),
-    coordination: scenario.coordination_enabled,
     mix: Object.fromEntries(
       VEHICLE_TYPES.map((t) => [t, Math.round((scenario.vehicle_mix[t] ?? 0) * 1000) / 10]),
     ),
@@ -117,7 +114,7 @@ export function checkScenario(draft: ScenarioDraft, roads: readonly Road[]): Sce
       demand_type: draft.demand,
       duration_sec: duration,
       random_seed: seed,
-      coordination_enabled: draft.coordination,
+      coordination_enabled: true,
       vehicle_mix: Object.fromEntries(VEHICLE_TYPES.map((t) => [t, (draft.mix[t] ?? 0) / 100])),
       incidents: incidents.filter((i) => i !== null),
     },

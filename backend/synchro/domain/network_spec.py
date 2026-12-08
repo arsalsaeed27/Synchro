@@ -8,6 +8,8 @@ belong to which approach and which SUMO phase indices make up each logical signa
 from __future__ import annotations
 
 import json
+import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -144,6 +146,34 @@ class SchoolWalk:
 
 
 @dataclass(frozen=True, slots=True)
+class TurnShares:
+    """Share of vehicles taking each movement at a junction; the four sum to 1."""
+
+    straight: float
+    left: float
+    right: float
+    u_turn: float
+
+    def __post_init__(self) -> None:
+        values = (self.straight, self.left, self.right, self.u_turn)
+        if any(v < 0 for v in values) or not math.isclose(sum(values), 1.0, abs_tol=1e-9):
+            raise DomainValidationError(f"turn shares must be >= 0 and sum to 1, got {values}")
+
+    def of(self, movement: str) -> float:
+        """Share of one movement name (``straight``, ``left``, ``right``, ``u_turn``)."""
+        return float(getattr(self, movement))
+
+
+@dataclass(frozen=True, slots=True)
+class TurnPlan:
+    """What a network needs for seeded turn choice."""
+
+    shares: TurnShares
+    movements: Mapping[str, Mapping[str, str]]  # edge -> movement name -> next edge
+    decision_edges: frozenset[str]  # edges at whose end a vehicle picks a movement
+
+
+@dataclass(frozen=True, slots=True)
 class NetworkSpec:
     """A built network folder."""
 
@@ -163,6 +193,7 @@ class NetworkSpec:
     links: tuple[LinkSpec, ...] = ()
     road_edges: frozenset[EdgeId] = frozenset()  # every road edge (incident targets)
     one_way: tuple[EdgeId, ...] = ()  # one-way streets
+    turns: TurnPlan | None = None  # None: vehicles drive to a chosen destination
 
     def junction(self, tls_id: TlsId) -> JunctionSpec:
         """Look up a junction by its traffic-light id."""
@@ -185,6 +216,14 @@ def load_network(networks_dir: Path, name: str) -> NetworkSpec:
         return _parse(folder, meta)
     except (KeyError, TypeError, ValueError) as e:
         raise DomainValidationError(f"Invalid network metadata {meta_path}: {e}") from e
+
+
+def _turn_plan(data: dict[str, Any] | None) -> TurnPlan | None:
+    if data is None:
+        return None
+    return TurnPlan(
+        TurnShares(**data["shares"]), data["movements"], frozenset(data["decision_edges"])
+    )
 
 
 def _parse(folder: Path, meta: dict[str, Any]) -> NetworkSpec:
@@ -260,6 +299,7 @@ def _parse(folder: Path, meta: dict[str, Any]) -> NetworkSpec:
             )
             for link in meta.get("links", ())
         ),
+        turns=_turn_plan(demand.get("turns")),
         school_walk=(
             SchoolWalk(
                 EdgeId(walk["from"]),

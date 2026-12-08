@@ -38,7 +38,15 @@ def scenario(demand: DemandType = DemandType.ROUTINE, **kw: Any) -> ScenarioSpec
 
 
 def trips(xml: str) -> list[ET.Element]:
-    return list(ET.fromstring(xml).iter("trip"))
+    """Every vehicle: destination trips, and turn-choice vehicles with ``from``/``to`` filled in."""
+    root = ET.fromstring(xml)
+    vehicles = list(root.iter("vehicle"))
+    for vehicle in vehicles:
+        route = vehicle.find("route")
+        assert route is not None
+        edges = route.attrib["edges"].split()
+        vehicle.attrib.update({"from": edges[0], "to": edges[-1]})
+    return list(root.iter("trip")) + vehicles
 
 
 def test_same_inputs_give_identical_trips(town: NetworkSpec) -> None:
@@ -66,10 +74,10 @@ def test_rush_hour_is_heavier_towards_saddar(demo: NetworkSpec) -> None:
     assert by_origin["e_in"] > by_origin["w_in"]  # westbound (towards Saddar) dominates
 
 
-def test_no_trip_returns_to_its_origin(town: NetworkSpec) -> None:
-    node_of_origin = {str(o.edge): o.node for o in town.origins}
-    node_of_sink = {str(s.edge): s.node for s in town.sinks}
-    for t in trips(build_trips_xml(scenario(), town)):
+def test_no_trip_returns_to_its_origin(demo: NetworkSpec) -> None:
+    node_of_origin = {str(o.edge): o.node for o in demo.origins}
+    node_of_sink = {str(s.edge): s.node for s in demo.sinks}
+    for t in trips(build_trips_xml(scenario(network="demo_junction"), demo)):
         assert node_of_origin[t.attrib["from"]] != node_of_sink[t.attrib["to"]]
 
 

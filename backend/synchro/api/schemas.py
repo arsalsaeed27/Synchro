@@ -14,9 +14,10 @@ a float is expected (widening). Enums accept their string value, and query strin
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Generic, TypeVar
+from typing import Annotated, Any, Generic, TypeVar
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -323,6 +324,16 @@ class IncidentOut(Dto):
     rejected_reason: str | None
 
 
+def _must_be_on(value: bool) -> bool:
+    if not value:
+        raise ValueError("coordination_enabled is locked to true: the control mode decides")
+    return value
+
+
+# StrictBool first: Literal[True] alone would also accept the number 1
+LockedOn = Annotated[StrictBool, AfterValidator(_must_be_on)]
+
+
 class ScenarioCreate(Input):
     """A new scenario."""
 
@@ -344,7 +355,9 @@ class ScenarioCreate(Input):
     demand_type: DemandType
     duration_sec: StrictInt
     random_seed: StrictInt
-    coordination_enabled: StrictBool = True
+    coordination_enabled: LockedOn = Field(
+        default=True, description="locked: adaptive runs always coordinate, fixed runs never"
+    )
     vehicle_mix: dict[str, StrictFloat] | None = Field(
         default=None, description="shares per vehicle type; must sum to 1 ± 0.001"
     )
@@ -361,7 +374,7 @@ class ScenarioUpdate(Input):
     demand_type: DemandType | None = None
     duration_sec: StrictInt | None = None
     random_seed: StrictInt | None = None
-    coordination_enabled: StrictBool | None = None
+    coordination_enabled: LockedOn | None = None
     vehicle_mix: dict[str, StrictFloat] | None = None
     incidents: list[IncidentIn] | None = Field(default=None, max_length=20)
 
@@ -391,6 +404,18 @@ class RunCreate(Input):
     scenario_id: StrictInt
     mode: ControlMode
     speed: RunSpeed = RunSpeed.MAX
+    coordination_enabled: StrictBool | None = Field(
+        default=None, description="optional; must be true for ADAPTIVE, false for FIXED_TIMER"
+    )
+
+    @model_validator(mode="after")
+    def _coordination_follows_mode(self) -> RunCreate:
+        locked = self.mode is ControlMode.ADAPTIVE
+        if self.coordination_enabled is not None and self.coordination_enabled is not locked:
+            raise ValueError(
+                f"coordination_enabled is locked to {str(locked).lower()} for {self.mode.value} runs"
+            )
+        return self
 
 
 class RunAccepted(Dto):

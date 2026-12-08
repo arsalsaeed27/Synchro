@@ -39,6 +39,10 @@ MIN_E2_PIECE_M = 5.0
 DETECTOR_PERIOD_S = 3600
 PEDESTRIAN_APPROACH = "P"
 RIGHT_TURN_DIRS = frozenset({"r", "R", "t", "T"})  # left-hand traffic: right turns cross traffic
+LEFT_TURN_DIRS = {"l", "L"}
+TURN_NAMES = ("straight", "left", "right", "u_turn")
+MOVEMENT_OF_DIR = {"s": "straight", "l": "left", "L": "left", "r": "right", "R": "right",
+                   "t": "u_turn", "T": "u_turn"}  # fmt: skip
 
 
 # ----------------------------------------------------------------------------------------- design
@@ -142,6 +146,8 @@ class NetworkDesign:
     school_walk: tuple[str, str] | None = None  # (edge, edge) pedestrians walk between
     side_demand_scale: float = 1.0  # multiplies the preset's side-road rate for this network
     one_way: tuple[str, ...] = ()  # one-way streets (for the 3D view)
+    free_left: bool = False  # kerb-lane left turns ignore the signal and only yield
+    turn_shares: tuple[float, float, float, float] | None = None  # straight, left, right, U
     readme: str = ""
     features: tuple[str, ...] = field(default_factory=tuple)
 
@@ -375,12 +381,13 @@ def approach_edges(net: ParsedNet, tls_id: str) -> dict[str, str]:
 
 # ------------------------------------------------------------------------------ signal program
 def signal_program(
-    net: ParsedNet, signal: Signal
+    net: ParsedNet, signal: Signal, free_left: bool = False
 ) -> tuple[ET.Element, list[dict[str, object]], list[str]]:
     """Build our tlLogic, the phase metadata and the approach behind each signal link index."""
     links: dict[int, str] = {}  # link index -> approach id ("P" for the crossing)
     rights: set[int] = set()
     targets: dict[int, str] = {}  # vehicle link index -> target lane id
+    lefts: set[int] = set()  # kerb-lane left turns that never face a red
     for c in net.connections:
         if c.tl != signal.tls_id or c.link_index < 0:
             continue
@@ -389,6 +396,9 @@ def signal_program(
             targets[c.link_index] = f"{c.dst}_{c.to_lane}"
             if c.direction in RIGHT_TURN_DIRS:
                 rights.add(c.link_index)
+            kerb = min(ln.index for ln in net.edge_lanes[c.src] if ln.passenger)
+            if free_left and c.direction in LEFT_TURN_DIRS and c.from_lane == kerb:
+                lefts.add(c.link_index)
         elif c.src in net.crossings or c.dst in net.crossings:
             links[c.link_index] = PEDESTRIAN_APPROACH
     size = max(links) + 1
@@ -406,12 +416,14 @@ def signal_program(
     phases_meta: list[dict[str, object]] = []
     index = 0
     for group in signal.phases:
-        green = _green_state(links, rights, targets, group.approaches, size)
+        green = _green_state(links, rights | lefts, targets, group.approaches, size)
         yellow = "".join(
             "y" if green[i] in "Gg" and links[i] != PEDESTRIAN_APPROACH else "r"
             for i in range(size)
         )
         all_red = "r" * size
+        # SUMO 'g' = go but give way: exactly the free left turn, in every phase of the cycle
+        green, yellow, all_red = (_with_free(s, lefts) for s in (green, yellow, all_red))
         for duration, state, suffix in (
             (group.fixed_green_sec, green, ""),
             (YELLOW_SEC, yellow, " yellow"),
@@ -436,6 +448,11 @@ def signal_program(
         )
         index += 3
     return logic, phases_meta, [links[i] for i in range(size)]
+
+
+def _with_free(state: str, free: set[int]) -> str:
+    """``state`` with every link in ``free`` showing permissive green."""
+    return "".join("g" if i in free else c for i, c in enumerate(state))
 
 
 def _green_state(
@@ -569,7 +586,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     for signal in design.signals:
         if net1.junctions.get(signal.tls_id, ("",))[0] != "traffic_light":
             raise ValueError(f"{signal.tls_id} is not a traffic_light node")
-        logic, phases, order = signal_program(net1, signal)
+        logic, phases, order = signal_program(net1, signal, design.free_left)
         tll_root.append(logic)
         signals_meta[signal.tls_id] = phases
         link_order[signal.tls_id] = order
@@ -697,6 +714,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
             ],
             "school_walk": _school_walk(net, design.school_walk),
             "side_scale": design.side_demand_scale,
+            **_turn_plan(net, design),
         },
     }
     (out_dir / "network.json").write_text(
@@ -722,6 +740,29 @@ def _fed_links(
             link["id"] for link in links if link["from"] == tls_id and c.dst in link["entry_edges"]
         )
     return {k: sorted(v) for k, v in fed.items()}
+
+
+def _turn_plan(net: ParsedNet, design: NetworkDesign) -> dict[str, object]:
+    """Which movement leads from each edge to which, for seeded turn choice (opt-in)."""
+    if design.turn_shares is None:
+        return {}
+    movements: dict[str, dict[str, str]] = {}
+    for c in net.connections:
+        if c.src in net.edge_nodes and c.dst in net.edge_nodes:
+            movements.setdefault(c.src, {})[MOVEMENT_OF_DIR[c.direction]] = c.dst
+    signals = {s.tls_id for s in design.signals}
+    decisions = sorted(
+        edge
+        for edge, moves in movements.items()
+        if len(moves) > 1 and (net.edge_nodes[edge][1] in signals or "u_turn" in moves)
+    )
+    return {
+        "turns": {
+            "shares": dict(zip(TURN_NAMES, design.turn_shares, strict=True)),
+            "decision_edges": decisions,
+            "movements": {e: dict(sorted(m.items())) for e, m in sorted(movements.items())},
+        }
+    }
 
 
 def _school_walk(net: ParsedNet, walk: tuple[str, str] | None) -> dict[str, object] | None:

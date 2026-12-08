@@ -1,69 +1,72 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <additional>
-    <laneAreaDetector id="e2_J1_E_wb_p1_j1_0" lane="wb_p1_j1_0" pos="0" length="34.64" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_E_wb_p1_j1_1" lane="wb_p1_j1_1" pos="0" length="34.64" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_E_wb_p1_j1_2" lane="wb_p1_j1_2" pos="0" length="34.64" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_E_wb_j2_p1_0" lane="wb_j2_p1_0" pos="293.22" length="45.36" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_E_wb_j2_p1_1" lane="wb_j2_p1_1" pos="293.22" length="45.36" period="3600" file="NUL" />
-    <inductionLoop id="e1_J1_E_wb_j2_p1_0" lane="wb_j2_p1_0" pos="273.22" period="3600" file="NUL" />
-    <inductionLoop id="e1_J1_E_wb_j2_p1_1" lane="wb_j2_p1_1" pos="273.22" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_N_j1n_in_p_0" lane="j1n_in_p_0" pos="0" length="27.1" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_N_j1n_in_p_1" lane="j1n_in_p_1" pos="0" length="27.1" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_N_j1n_in_0" lane="j1n_in_0" pos="198.1" length="52.9" period="3600" file="NUL" />
-    <inductionLoop id="e1_J1_N_j1n_in_0" lane="j1n_in_0" pos="178.1" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_S_j1s_in_p_0" lane="j1s_in_p_0" pos="0" length="27.1" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_S_j1s_in_p_1" lane="j1s_in_p_1" pos="0" length="27.1" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_S_j1s_in_0" lane="j1s_in_0" pos="198.1" length="52.9" period="3600" file="NUL" />
-    <inductionLoop id="e1_J1_S_j1s_in_0" lane="j1s_in_0" pos="178.1" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_W_eb_p1_j1_0" lane="eb_p1_j1_0" pos="0" length="34.64" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_W_eb_p1_j1_1" lane="eb_p1_j1_1" pos="0" length="34.64" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_W_eb_p1_j1_2" lane="eb_p1_j1_2" pos="0" length="34.64" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_W_eb_w_p1_0" lane="eb_w_p1_0" pos="200.95" length="45.36" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J1_W_eb_w_p1_1" lane="eb_w_p1_1" pos="200.95" length="45.36" period="3600" file="NUL" />
-    <inductionLoop id="e1_J1_W_eb_w_p1_0" lane="eb_w_p1_0" pos="180.95" period="3600" file="NUL" />
-    <inductionLoop id="e1_J1_W_eb_w_p1_1" lane="eb_w_p1_1" pos="180.95" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_E_wb_p2_j2_0" lane="wb_p2_j2_0" pos="6.65" length="80" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_E_wb_p2_j2_1" lane="wb_p2_j2_1" pos="6.65" length="80" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_E_wb_p2_j2_2" lane="wb_p2_j2_2" pos="6.65" length="80" period="3600" file="NUL" />
-    <inductionLoop id="e1_J2_E_wb_u_p2_0" lane="wb_u_p2_0" pos="82.96" period="3600" file="NUL" />
-    <inductionLoop id="e1_J2_E_wb_u_p2_1" lane="wb_u_p2_1" pos="82.96" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_N_j2n_in_p_0" lane="j2n_in_p_0" pos="0" length="29.1" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_N_j2n_in_p_1" lane="j2n_in_p_1" pos="0" length="29.1" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_N_j2n_in_0" lane="j2n_in_0" pos="192.9" length="50.9" period="3600" file="NUL" />
-    <inductionLoop id="e1_J2_N_j2n_in_0" lane="j2n_in_0" pos="172.9" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_S_j2s_in_1" lane="j2s_in_1" pos="157.93" length="80" period="3600" file="NUL" />
-    <inductionLoop id="e1_J2_S_j2s_in_1" lane="j2s_in_1" pos="137.93" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_W_eb_p2_j2_0" lane="eb_p2_j2_0" pos="0" length="37.85" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_W_eb_p2_j2_1" lane="eb_p2_j2_1" pos="0" length="37.85" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_W_eb_p2_j2_2" lane="eb_p2_j2_2" pos="0" length="37.85" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_W_eb_sb_p2_0" lane="eb_sb_p2_0" pos="4.52" length="42.15" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J2_W_eb_sb_p2_1" lane="eb_sb_p2_1" pos="4.52" length="42.15" period="3600" file="NUL" />
-    <inductionLoop id="e1_J2_W_eb_sa_sb_0" lane="eb_sa_sb_0" pos="187.49" period="3600" file="NUL" />
-    <inductionLoop id="e1_J2_W_svc_0" lane="svc_0" pos="202.93" period="3600" file="NUL" />
-    <inductionLoop id="e1_J2_W_eb_sa_sb_1" lane="eb_sa_sb_1" pos="187.49" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_E_wb_e_j3_0" lane="wb_e_j3_0" pos="209.09" length="80" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_E_wb_e_j3_1" lane="wb_e_j3_1" pos="209.09" length="80" period="3600" file="NUL" />
-    <inductionLoop id="e1_J3_E_wb_e_j3_0" lane="wb_e_j3_0" pos="189.09" period="3600" file="NUL" />
-    <inductionLoop id="e1_J3_E_wb_e_j3_1" lane="wb_e_j3_1" pos="189.09" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_N_j3n_in_0" lane="j3n_in_0" pos="206.37" length="80" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_N_j3n_in_1" lane="j3n_in_1" pos="206.37" length="80" period="3600" file="NUL" />
-    <inductionLoop id="e1_J3_N_j3n_in_0" lane="j3n_in_0" pos="186.37" period="3600" file="NUL" />
-    <inductionLoop id="e1_J3_N_j3n_in_1" lane="j3n_in_1" pos="186.37" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_S_j3s_in_p_0" lane="j3s_in_p_0" pos="0" length="30.04" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_S_j3s_in_p_1" lane="j3s_in_p_1" pos="0" length="30.04" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_S_j3s_in_0" lane="j3s_in_0" pos="201.04" length="49.96" period="3600" file="NUL" />
-    <inductionLoop id="e1_J3_S_j3s_in_0" lane="j3s_in_0" pos="181.04" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_W_eb_p3_j3_0" lane="eb_p3_j3_0" pos="0" length="34.64" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_W_eb_p3_j3_1" lane="eb_p3_j3_1" pos="0" length="34.64" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_W_eb_p3_j3_2" lane="eb_p3_j3_2" pos="0" length="34.64" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_W_eb_u_p3_0" lane="eb_u_p3_0" pos="100.95" length="45.36" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J3_W_eb_u_p3_1" lane="eb_u_p3_1" pos="100.95" length="45.36" period="3600" file="NUL" />
-    <inductionLoop id="e1_J3_W_eb_u_p3_0" lane="eb_u_p3_0" pos="80.95" period="3600" file="NUL" />
-    <inductionLoop id="e1_J3_W_eb_u_p3_1" lane="eb_u_p3_1" pos="80.95" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J4_E_j4e_in_0" lane="j4e_in_0" pos="162.8" length="80" period="3600" file="NUL" />
-    <inductionLoop id="e1_J4_E_j4e_in_0" lane="j4e_in_0" pos="142.8" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J4_S_j2n_out_0" lane="j2n_out_0" pos="200.9" length="80" period="3600" file="NUL" />
-    <inductionLoop id="e1_J4_S_j2n_out_0" lane="j2n_out_0" pos="180.9" period="3600" file="NUL" />
-    <laneAreaDetector id="e2_J4_W_j4w_in_0" lane="j4w_in_0" pos="162.8" length="80" period="3600" file="NUL" />
-    <inductionLoop id="e1_J4_W_j4w_in_0" lane="j4w_in_0" pos="142.8" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_E_wb_p1_j1_0" lane="wb_p1_j1_0" pos="0" length="39.57" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_E_wb_p1_j1_1" lane="wb_p1_j1_1" pos="0" length="39.57" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_E_wb_p1_j1_2" lane="wb_p1_j1_2" pos="0" length="39.57" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_E_wb_j2_p1_0" lane="wb_j2_p1_0" pos="1.88" length="40.43" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_E_wb_j2_p1_1" lane="wb_j2_p1_1" pos="1.88" length="40.43" period="3600" file="NUL" />
+    <inductionLoop id="e1_J1_E_wb_j2_p1_0" lane="wb_j2_p1_0" pos="1" period="3600" file="NUL" />
+    <inductionLoop id="e1_J1_E_wb_j2_p1_1" lane="wb_j2_p1_1" pos="1" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_N_j1n_in_p_0" lane="j1n_in_p_0" pos="0" length="21.73" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_N_j1n_in_p_1" lane="j1n_in_p_1" pos="0" length="21.73" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_N_j1n_in_0" lane="j1n_in_0" pos="197.73" length="58.27" period="3600" file="NUL" />
+    <inductionLoop id="e1_J1_N_j1n_in_0" lane="j1n_in_0" pos="177.73" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_S_j1s_in_p_0" lane="j1s_in_p_0" pos="0" length="21.73" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_S_j1s_in_p_1" lane="j1s_in_p_1" pos="0" length="21.73" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_S_j1s_in_0" lane="j1s_in_0" pos="197.73" length="58.27" period="3600" file="NUL" />
+    <inductionLoop id="e1_J1_S_j1s_in_0" lane="j1s_in_0" pos="177.73" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_W_eb_p1_j1_0" lane="eb_p1_j1_0" pos="3.57" length="80" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_W_eb_p1_j1_1" lane="eb_p1_j1_1" pos="3.57" length="80" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J1_W_eb_p1_j1_2" lane="eb_p1_j1_2" pos="3.57" length="80" period="3600" file="NUL" />
+    <inductionLoop id="e1_J1_W_eb_w_p1_0" lane="eb_w_p1_0" pos="180.18" period="3600" file="NUL" />
+    <inductionLoop id="e1_J1_W_eb_w_p1_1" lane="eb_w_p1_1" pos="180.18" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_E_wb_p2_j2_0" lane="wb_p2_j2_0" pos="0" length="23.57" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_E_wb_p2_j2_1" lane="wb_p2_j2_1" pos="0" length="23.57" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_E_wb_p2_j2_2" lane="wb_p2_j2_2" pos="0" length="23.57" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_E_wb_u_p2_0" lane="wb_u_p2_0" pos="0" length="6.61" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_E_wb_u_p2_1" lane="wb_u_p2_1" pos="0" length="6.61" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_E_wb_j3_u_0" lane="wb_j3_u_0" pos="0.8" length="49.82" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_E_eb_j2_u_1" lane="eb_j2_u_1" pos="0" length="38.62" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_E_wb_j3_u_1" lane="wb_j3_u_1" pos="0.8" length="49.82" period="3600" file="NUL" />
+    <inductionLoop id="e1_J2_E_wb_j3_u_0" lane="wb_j3_u_0" pos="1" period="3600" file="NUL" />
+    <inductionLoop id="e1_J2_E_eb_j2_u_1" lane="eb_j2_u_1" pos="1" period="3600" file="NUL" />
+    <inductionLoop id="e1_J2_E_wb_j3_u_1" lane="wb_j3_u_1" pos="1" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_N_j2n_in_p_0" lane="j2n_in_p_0" pos="0" length="23.73" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_N_j2n_in_p_1" lane="j2n_in_p_1" pos="0" length="23.73" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_N_j2n_in_0" lane="j2n_in_0" pos="0" length="48.8" period="3600" file="NUL" />
+    <inductionLoop id="e1_J2_N_j2n_in_0" lane="j2n_in_0" pos="1" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_S_j2s_in_1" lane="j2s_in_1" pos="157.4" length="80" period="3600" file="NUL" />
+    <inductionLoop id="e1_J2_S_j2s_in_1" lane="j2s_in_1" pos="137.4" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_W_eb_p2_j2_0" lane="eb_p2_j2_0" pos="0" length="32.78" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_W_eb_p2_j2_1" lane="eb_p2_j2_1" pos="0" length="32.78" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J2_W_eb_p2_j2_2" lane="eb_p2_j2_2" pos="0" length="32.78" period="3600" file="NUL" />
+    <inductionLoop id="e1_J2_W_eb_j1_sa_0" lane="eb_j1_sa_0" pos="1" period="3600" file="NUL" />
+    <inductionLoop id="e1_J2_W_eb_j1_sa_1" lane="eb_j1_sa_1" pos="1" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_E_wb_e_j3_0" lane="wb_e_j3_0" pos="208.49" length="80" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_E_wb_e_j3_1" lane="wb_e_j3_1" pos="208.49" length="80" period="3600" file="NUL" />
+    <inductionLoop id="e1_J3_E_wb_e_j3_0" lane="wb_e_j3_0" pos="188.49" period="3600" file="NUL" />
+    <inductionLoop id="e1_J3_E_wb_e_j3_1" lane="wb_e_j3_1" pos="188.49" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_N_j3n_in_0" lane="j3n_in_0" pos="206.27" length="80" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_N_j3n_in_1" lane="j3n_in_1" pos="206.27" length="80" period="3600" file="NUL" />
+    <inductionLoop id="e1_J3_N_j3n_in_0" lane="j3n_in_0" pos="186.27" period="3600" file="NUL" />
+    <inductionLoop id="e1_J3_N_j3n_in_1" lane="j3n_in_1" pos="186.27" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_S_j3s_in_p_0" lane="j3s_in_p_0" pos="0" length="24.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_S_j3s_in_p_1" lane="j3s_in_p_1" pos="0" length="24.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_S_j3s_in_0" lane="j3s_in_0" pos="200.6" length="55.4" period="3600" file="NUL" />
+    <inductionLoop id="e1_J3_S_j3s_in_0" lane="j3s_in_0" pos="180.6" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_W_eb_p3_j3_0" lane="eb_p3_j3_0" pos="0" length="33.57" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_W_eb_p3_j3_1" lane="eb_p3_j3_1" pos="0" length="33.57" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_W_eb_p3_j3_2" lane="eb_p3_j3_2" pos="0" length="33.57" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_W_eb_u_p3_0" lane="eb_u_p3_0" pos="0" length="8.61" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_W_eb_u_p3_1" lane="eb_u_p3_1" pos="0" length="8.61" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_W_eb_j2_u_0" lane="eb_j2_u_0" pos="0.8" length="37.82" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J3_W_eb_j2_u_1" lane="eb_j2_u_1" pos="0.8" length="37.82" period="3600" file="NUL" />
+    <inductionLoop id="e1_J3_W_eb_j2_u_0" lane="eb_j2_u_0" pos="1" period="3600" file="NUL" />
+    <inductionLoop id="e1_J3_W_eb_j2_u_1" lane="eb_j2_u_1" pos="1" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J4_E_j4e_in_0" lane="j4e_in_0" pos="0" length="57.8" period="3600" file="NUL" />
+    <inductionLoop id="e1_J4_E_j4e_in_0" lane="j4e_in_0" pos="1" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J4_S_j2n_out_0" lane="j2n_out_0" pos="0.53" length="80" period="3600" file="NUL" />
+    <inductionLoop id="e1_J4_S_j2n_out_0" lane="j2n_out_0" pos="1" period="3600" file="NUL" />
+    <laneAreaDetector id="e2_J4_W_j4w_in_0" lane="j4w_in_0" pos="0" length="57.8" period="3600" file="NUL" />
+    <inductionLoop id="e1_J4_W_j4w_in_0" lane="j4w_in_0" pos="1" period="3600" file="NUL" />
 </additional>

@@ -30,7 +30,7 @@ from typing import Final
 
 from synchro.config import Settings
 from synchro.domain.enums import DemandType
-from synchro.domain.network_spec import DemandRole, NetworkSpec, load_network
+from synchro.domain.network_spec import DemandRole, NetworkSpec, TurnPlan, load_network
 from synchro.domain.value_objects import DEFAULT_VEHICLE_MIX, ScenarioSpec
 from synchro.errors import SimulationError, SumoStartError
 
@@ -71,6 +71,7 @@ class _Trip:
     sink: str
     vtype: str
     stop: tuple[str, int] | None = None
+    route: tuple[str, ...] = ()  # fixed by turn choice; empty: duarouter finds the way
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +152,8 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
         sinks, weights = _destinations(origin, network.sinks)
         rate = _rate(origin, rates, network.side_demand_scale)
         departs = list(_poisson(rng, rate, 0.0, duration))
+        # its own stream, so turn choice never disturbs departure times or the vehicle mix
+        turn_rng = random.Random(f"{scenario.random_seed}/turns/{origin.edge}")
         if origin.role == "school" and rates.school_surge > rate:
             surge_rng = random.Random(f"{scenario.random_seed}/surge/{origin.edge}")
             departs += _poisson(surge_rng, rates.school_surge - rate, window_start, window_end)
@@ -169,6 +172,10 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
                         (ws.id, rng.randint(*WAGON_DWELL_SEC)),
                     )
                 )
+                continue
+            if network.turns is not None:
+                route = turn_route(turn_rng, origin.edge, network.turns)
+                trips.append(_Trip(depart, origin.edge, route[-1], vtype, stop, route))
                 continue
             trips.append(_Trip(depart, origin.edge, sink.edge, vtype, stop))
 
@@ -194,16 +201,19 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
     for depart, _, item in items:
         if isinstance(item, _Trip):
             n_veh += 1
+            ends = {} if item.route else {"from": item.origin, "to": item.sink}
             el = ET.SubElement(
                 root,
-                "trip",
+                "vehicle" if item.route else "trip",
                 id=f"veh{n_veh:05d}",
                 type=item.vtype,
                 depart=f"{depart:.2f}",
                 departLane="best",
                 departSpeed="max",
-                attrib={"from": item.origin, "to": item.sink},
+                attrib=ends,
             )
+            if item.route:
+                ET.SubElement(el, "route", edges=" ".join(item.route))
             if item.stop is not None:
                 ET.SubElement(el, "stop", busStop=item.stop[0], duration=str(item.stop[1]))
         else:
@@ -223,6 +233,25 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
             )
     ET.indent(root, space="    ")
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+
+def turn_route(rng: random.Random, origin: str, plan: TurnPlan) -> tuple[str, ...]:
+    """Walk from ``origin`` to the edge of the map, drawing a movement at every decision edge.
+
+    Shares are re-normalised over the movements that exist there. At most one U-turn per vehicle,
+    which also guarantees the walk ends.
+    """
+    route = [origin]
+    turned_back = False
+    while moves := plan.movements.get(route[-1]):
+        options = [m for m in sorted(moves) if not (turned_back and m == "u_turn")]
+        if route[-1] in plan.decision_edges:
+            move = rng.choices(options, [plan.shares.of(m) for m in options])[0]
+        else:
+            move = "straight" if "straight" in options else options[0]
+        turned_back = turned_back or move == "u_turn"
+        route.append(moves[move])
+    return tuple(route)
 
 
 def _rate(origin: DemandRole, rates: DemandRates, side_scale: float) -> float:

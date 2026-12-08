@@ -971,6 +971,11 @@ export interface components {
             mode: components["schemas"]["ControlMode"];
             /** @default max */
             speed: components["schemas"]["RunSpeed"];
+            /**
+             * Coordination Enabled
+             * @description optional; must be true for ADAPTIVE, false for FIXED_TIMER
+             */
+            coordination_enabled?: boolean | null;
         };
         /**
          * RunOut
@@ -1054,6 +1059,7 @@ export interface components {
             random_seed: number;
             /**
              * Coordination Enabled
+             * @description locked: adaptive runs always coordinate, fixed runs never
              * @default true
              */
             coordination_enabled: boolean;

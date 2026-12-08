@@ -144,14 +144,8 @@ export function ScenarioForm({ initial, networks, busy, onSubmit }: Props) {
             )}
           </Field>
           <label className="flex min-h-touch items-center gap-2">
-            <input
-              type="checkbox"
-              checked={draft.coordination}
-              onChange={(e) => {
-                set({ coordination: e.target.checked });
-              }}
-            />
-            Coordinate neighbouring signals (adaptive runs)
+            <input type="checkbox" checked readOnly disabled />
+            Coordinate neighbouring signals (always on for adaptive runs)
           </label>
         </div>
       </Panel>
