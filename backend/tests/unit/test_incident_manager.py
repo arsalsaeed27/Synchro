@@ -19,7 +19,7 @@ from synchro.domain.incidents import (
     EmergencyVehicle,
     IncidentSpec,
     LaneClosure,
-    RoadBlockage,
+    RoadWorks,
     SpeedRestriction,
 )
 from synchro.domain.value_objects import (
@@ -71,7 +71,7 @@ TRIPS = tuple(PlannedTrip((W_IN, EdgeId("e_out")), v) for v in ("car", "wagon", 
     "incident",
     [
         LaneClosure(incident_id=ids(1), target_edge_id=W_IN, lane_index=1),
-        RoadBlockage(incident_id=ids(1), target_edge_id=W_IN),
+        RoadWorks(incident_id=ids(1), target_edge_id=W_IN, duration_sec=300),
         SpeedRestriction(incident_id=ids(1), target_edge_id=W_IN, max_speed_mps=4.0),
         DemandSurge(incident_id=ids(1), target_edge_id=W_IN),
         EmergencyVehicle(incident_id=ids(1), target_edge_id=W_IN),
@@ -96,8 +96,11 @@ def test_what_each_type_changes() -> None:
     push(m, sim, 0.0, LaneClosure(incident_id=ids(1), target_edge_id=W_IN, lane_index=1))
     assert "passenger" in effective(sim, "w_in", 1).disallowed
     assert effective(sim, "w_in", 0) == OPEN_LANE
-    push(m, sim, 0.0, RoadBlockage(incident_id=ids(2), target_edge_id=N_IN))
-    assert all("passenger" in effective(sim, "n_in", i).disallowed for i in range(2))
+    push(m, sim, 0.0, RoadWorks(incident_id=ids(2), target_edge_id=N_IN))
+    # works close nothing: one lane is filled with markers, the other only slows
+    assert all("passenger" not in effective(sim, "n_in", i).disallowed for i in range(2))
+    assert {lane for _, lane, _ in sim.stopped.values()} == {0}
+    assert effective(sim, "n_in", 1).max_speed == 6.0
     assert sim.rerouted_around == [N_IN]
     push(m, sim, 0.0, SpeedRestriction(incident_id=ids(3), target_edge_id=EdgeId("e_in")))
     assert effective(sim, "e_in", 0).max_speed == 3.0
@@ -111,7 +114,7 @@ def test_speed_restriction_never_raises_the_limit() -> None:
 
 def test_start_time_is_respected() -> None:
     sim, m = FakeSimulator(), manager()
-    later = RoadBlockage(incident_id=ids(1), target_edge_id=W_IN, start_at_sec=100)
+    later = RoadWorks(incident_id=ids(1), target_edge_id=W_IN, start_at_sec=100)
     assert push(m, sim, 50.0, later) == []
     assert push(m, sim, 100.0) == [later]
 
@@ -148,7 +151,7 @@ def test_dispatch_uses_the_runtime_class_not_the_declared_type() -> None:
     "incident",
     [
         LaneClosure(incident_id=ids(1), target_edge_id=W_IN, lane_index=5),
-        RoadBlockage(incident_id=ids(1), target_edge_id=EdgeId("nowhere")),
+        RoadWorks(incident_id=ids(1), target_edge_id=EdgeId("nowhere")),
         DemandSurge(incident_id=ids(1), target_edge_id=N_IN),  # no planned traffic there
     ],
     ids=["no-such-lane", "no-such-edge", "unused-edge"],
@@ -163,19 +166,21 @@ def test_bad_targets_are_rejected_without_changing_anything(incident: IncidentSp
 
 # ------------------------------------------------------------------------ failure and overlap
 class FailsOnSecondLane(FakeSimulator):
-    """Breaks half-way through a road blockage."""
+    """Breaks half-way through road works, after the first marker."""
 
-    def close_lane(self, lane_id: LaneId) -> None:
-        if lane_id.endswith("_1"):
-            raise SimulationError("TraCI failed on the second lane")
-        super().close_lane(lane_id)
+    def add_stopped_vehicle(
+        self, route_id: str, vtype: str, lane_index: int, position: float
+    ) -> VehicleId:
+        if self.stopped:
+            raise SimulationError("TraCI failed on the second marker")
+        return super().add_stopped_vehicle(route_id, vtype, lane_index, position)
 
 
 def test_a_failure_half_way_leaves_the_network_untouched() -> None:
     sim, m = FailsOnSecondLane(), manager()
     before = all_lanes(sim)
-    with pytest.raises(SimulationError, match="second lane"):
-        push(m, sim, 0, RoadBlockage(incident_id=ids(1), target_edge_id=W_IN))
+    with pytest.raises(SimulationError, match="second marker"):
+        push(m, sim, 0, RoadWorks(incident_id=ids(1), target_edge_id=W_IN))
     assert all_lanes(sim) == before
     assert m.active == ()
     # the claims were released too, so another incident may use the lane
@@ -255,8 +260,8 @@ def test_capacity_factors_follow_the_spec() -> None:
     assert m.get_capacity_factors(C) == {"W": 0.5}  # 1 - closed/total of 2 lanes
     push(m, sim, 0, LaneClosure(incident_id=ids(2), target_edge_id=W_IN, lane_index=1))
     assert m.get_capacity_factors(C) == {"W": 0.0}
-    push(m, sim, 0, RoadBlockage(incident_id=ids(3), target_edge_id=N_IN))
-    assert m.get_capacity_factors(C)["N"] == 0.05
+    push(m, sim, 0, RoadWorks(incident_id=ids(3), target_edge_id=N_IN))
+    assert m.get_capacity_factors(C)["N"] == 0.5  # one of two lanes
     push(m, sim, 0, SpeedRestriction(incident_id=ids(4), target_edge_id=EdgeId("e_in")))
     assert m.get_capacity_factors(C)["E"] == pytest.approx(3.0 / 13.89)
 
@@ -315,7 +320,7 @@ def test_ambulance_is_inserted_and_cleared_on_arrival() -> None:
 
 def test_blockage_reroutes_periodically() -> None:
     sim, m = FakeSimulator(), manager()
-    push(m, sim, 0, RoadBlockage(incident_id=ids(1), target_edge_id=W_IN))
+    push(m, sim, 0, RoadWorks(incident_id=ids(1), target_edge_id=W_IN))
     for t in range(1, 31):
         m.maintain(float(t), sim, ())
     assert len(sim.rerouted_around) == 4  # at apply, then at 10, 20, 30

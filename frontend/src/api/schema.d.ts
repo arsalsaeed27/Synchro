@@ -744,7 +744,7 @@ export interface components {
          * @description Incidents that can be scheduled or injected (SIMULATION.md §6).
          * @enum {string}
          */
-        IncidentType: "LANE_CLOSURE" | "ROAD_BLOCKAGE" | "DEMAND_SURGE" | "EMERGENCY_VEHICLE" | "SPEED_RESTRICTION" | "BREAKDOWN" | "ACCIDENT" | "RAIN" | "LOCAL_RAIN" | "SMOG";
+        IncidentType: "LANE_CLOSURE" | "ROAD_BLOCKAGE" | "ROAD_WORKS" | "DEMAND_SURGE" | "EMERGENCY_VEHICLE" | "SPEED_RESTRICTION" | "BREAKDOWN" | "ACCIDENT" | "RAIN" | "LOCAL_RAIN" | "SMOG";
         /**
          * JunctionGeometry
          * @description A junction polygon.
@@ -1092,6 +1092,12 @@ export interface components {
             incident_id?: number | null;
             /** Reason */
             reason?: string | null;
+            /** Edge */
+            edge?: string | null;
+            /** Lane */
+            lane?: number | null;
+            /** End Sec */
+            end_sec?: number | null;
         };
         /**
          * RunOptionsOut
@@ -1383,6 +1389,17 @@ export interface components {
             vehicles_completed: number;
             /** Duration Sec */
             duration_sec: number;
+            /**
+             * Vehicles Entered
+             * @default 0
+             */
+            vehicles_entered: number;
+            /**
+             * Vehicles On Map
+             * @description still driving or parked at the end
+             * @default 0
+             */
+            vehicles_on_map: number;
         };
         /**
          * TokenResponse

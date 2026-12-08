@@ -12,7 +12,10 @@ function incidentIn(i: Incident): IncidentIn {
     target_edge_id: i.target_edge_id,
     start_at_sec: i.start_at_sec,
     duration_sec: i.duration_sec,
-    ...(i.type === 'DEMAND_SURGE' || i.type === 'SPEED_RESTRICTION' || i.type === 'ACCIDENT'
+    ...(i.type === 'DEMAND_SURGE' ||
+    i.type === 'SPEED_RESTRICTION' ||
+    i.type === 'ACCIDENT' ||
+    i.type === 'ROAD_WORKS'
       ? { severity: i.severity }
       : {}),
     ...(takesLane(i.type) && i.lane_index !== null ? { lane_index: i.lane_index } : {}),

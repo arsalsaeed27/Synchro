@@ -26,7 +26,7 @@ from synchro.domain.incidents import (
     LocalRain,
     LocalWeather,
     RainShower,
-    RoadBlockage,
+    RoadWorks,
     Smog,
     SpeedRestriction,
 )
@@ -38,16 +38,20 @@ from synchro.sim.traffic_simulator import TrafficSimulator
 
 log = logging.getLogger(__name__)
 
-BLOCKAGE_CAPACITY: Final = 0.05  # SIMULATION.md §6
 MIN_CAPACITY: Final = 0.05
 CAR: Final = "car"
 AMBULANCE: Final = "ambulance"
 BROKEN_DOWN: Final = "breakdown"  # vehicle types the views draw as stalled / crashed
 WRECK: Final = "wreck"
+WORKS: Final = "works"  # the unmoving markers of road works; the views draw cones instead
+WORKS_SPACING_M: Final = 7.0  # too tight for a car to squeeze between two markers
+WORKS_MARGIN_M: Final = 3.0
+WORKS_SPEED_MPS: Final = 6.0
+WORKS_REROUTE_SHARE: Final = 0.3  # of the vehicles still heading there
 WRECK_SPACING_M: Final = 4.6  # car length plus the wreck type's tiny gap: bumper to bumper
 RAIN_CAPACITY: Final = 0.7
 # every vehicle type the incidents hand to the simulator
-INCIDENT_VEHICLE_TYPES: Final = (CAR, AMBULANCE, BROKEN_DOWN, WRECK)
+INCIDENT_VEHICLE_TYPES: Final = (CAR, AMBULANCE, BROKEN_DOWN, WRECK, WORKS)
 
 
 @dataclass
@@ -118,16 +122,33 @@ def _lane_closure(incident: LaneClosure, ctx: IncidentContext) -> Effect:
 
 
 @apply_incident.register
-def _road_blockage(incident: RoadBlockage, ctx: IncidentContext) -> Effect:
-    lanes = car_lanes(ctx.sim, incident.target_edge_id)
-    if not lanes:
-        raise InvalidTargetError(f"{incident.target_edge_id} has no open lane to block")
-    for lane in lanes:
-        ctx.changes.close_lane(lane)
-    ctx.sim.reroute_around(incident.target_edge_id)
-    return Effect(
-        ctx.changes, capacity_factor=BLOCKAGE_CAPACITY, reroute_edge=incident.target_edge_id
-    )
+def _road_works(incident: RoadWorks, ctx: IncidentContext) -> Effect:
+    require_type(ctx.sim, WORKS)
+    edge = incident.target_edge_id
+    lanes = ctx.sim.edge_lanes(edge)
+    open_lanes = car_lanes(ctx.sim, edge)
+    if incident.lane_index >= len(lanes) or lanes[incident.lane_index] not in open_lanes:
+        raise InvalidTargetError(f"{edge} has no open car lane {incident.lane_index}")
+    if len(open_lanes) < 2:
+        raise InvalidTargetError(f"Road works need a second lane to pass by; {edge} has one")
+    blocked = lanes[incident.lane_index]
+    length = ctx.sim.lane_length(blocked)
+    stretch = min(incident.length_m, length - 2 * WORKS_MARGIN_M)
+    if stretch < WRECK_SPACING_M:
+        raise InvalidTargetError(f"{edge} is too short for road works")
+    ctx.changes.claim_lane(blocked)
+    for lane in open_lanes:
+        if lane != blocked:
+            ctx.changes.limit_speed(lane, WORKS_SPEED_MPS)  # traffic slows past the works
+    # SUMO cannot close part of a lane, so unmoving markers fill the stretch (centred)
+    route_id = f"works_{incident.incident_id}"
+    ctx.sim.add_route(route_id, (edge,))
+    position = (length - stretch) / 2 + WRECK_SPACING_M
+    while position <= (length + stretch) / 2:
+        ctx.changes.stop_vehicle(route_id, WORKS, incident.lane_index, position)
+        position += WORKS_SPACING_M
+    ctx.sim.reroute_around(edge, WORKS_REROUTE_SHARE, f"works-{incident.incident_id}")
+    return Effect(ctx.changes, closed_lanes=1, total_lanes=len(open_lanes), reroute_edge=edge)
 
 
 @apply_incident.register

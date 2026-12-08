@@ -72,6 +72,8 @@ export const summary: Summary = {
   max_queue_length: 40,
   avg_travel_time_sec: 180,
   throughput_veh: 2000,
+  vehicles_entered: 0,
+  vehicles_on_map: 0,
   vehicles_completed: 500,
   duration_sec: 900,
 };

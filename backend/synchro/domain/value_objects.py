@@ -326,6 +326,9 @@ class RunSummary:
     throughput_veh: int  # completed vehicles per hour
     vehicles_completed: int
     duration_sec: int
+    # every vehicle that entered has either left through an exit or is still on the map
+    vehicles_entered: int = 0
+    vehicles_on_map: int = 0
 
 
 @dataclass(frozen=True, slots=True)

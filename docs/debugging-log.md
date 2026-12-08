@@ -190,3 +190,9 @@
 - **Symptom:** `could not assign stop 'busStop:place_school_main' after rerouting`; a full-run test failed on the error in SUMO's log.
 - **Root cause:** `reroute_around` also rerouted cars with a drop-off stop, whose new route could not reach it.
 - **Fix:** those cars keep their route and wait. **Test:** `test_scheduled_incidents_in_a_full_run`.
+
+## BUG-026 · Vehicles vanished at schools and offices; "parked" cars sat in the lane
+- **Symptom:** cars disappeared mid-road in front of a place; after adding car parks, a live-position test found many cars across the lane.
+- **Root cause:** trips ended at the place (`arrivalPos`); then SUMO's roadside parking put cars on the lane centre of this left-hand network.
+- **Fix:** trips park and continue to an exit; each car park lists explicit spaces beside the kerb (`netbuild._parking_spaces`).
+- **Test:** `test_sumo_parking.py`, `test_live_vehicle_positions_lie_on_the_geometry`.

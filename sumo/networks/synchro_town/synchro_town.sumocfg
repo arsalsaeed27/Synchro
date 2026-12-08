@@ -8,7 +8,9 @@
         <step-length value="1" />
     </time>
     <processing>
-        <time-to-teleport value="300" />
+        <time-to-teleport value="-1" />
+        <ignore-junction-blocker value="15" />
+        <collision.action value="warn" />
         <waiting-time-memory value="10000" />
     </processing>
     <report>

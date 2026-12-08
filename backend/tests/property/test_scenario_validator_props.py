@@ -108,7 +108,7 @@ def test_seed_range(seed: int) -> None:
 
 @given(st.integers(-100, 5000), st.integers(-100, 5000), st.integers(60, 3600))
 def test_incident_timing(start: int, duration: int, scenario: int) -> None:
-    data = IncidentData(IncidentType.ROAD_BLOCKAGE, "e", start, duration)
+    data = IncidentData(IncidentType.ROAD_WORKS, "e", start, duration)
     ok = 0 <= start < scenario and LIMITS.decision_interval <= duration <= 3600
     if ok:
         validate_timing(data, scenario, LIMITS)

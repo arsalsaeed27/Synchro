@@ -1,5 +1,7 @@
 # Automatic incidents, current schedule (2026-12-08)
 
+> Road works replaced road closure and the schedule is now 6 to 8 an hour (design changes 104-105).
+
 > synchro_town now has office and school traffic (design change 103): new runs differ from these.
 
 > Local rain and smog were added to the automatic schedule afterwards (design change 97) and are not

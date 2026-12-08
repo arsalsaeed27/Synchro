@@ -314,6 +314,7 @@ def design() -> NetworkDesign:
         side_demand_scale=SIDE_DEMAND_SCALE,
         one_way=("j3n_in", "svc"),
         free_left=True,
+        never_teleport=True,
         places=PLACES,
         turn_shares=TURN_SHARES,
         readme=(

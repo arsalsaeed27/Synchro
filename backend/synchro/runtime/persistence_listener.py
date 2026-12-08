@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from synchro.domain import entities
 from synchro.domain import value_objects as vo
 from synchro.domain.enums import ControlMode, RunSpeed, RunStatus
-from synchro.domain.incidents import IncidentEvent
+from synchro.domain.incidents import IncidentEvent, RoadWorks
 from synchro.ids import IncidentId, RunId, TlsId
 from synchro.repositories.database import Database
 from synchro.repositories.entity_repositories import (
@@ -134,6 +134,8 @@ class RunPersister(ProcessRunListener):
                 throughput_veh=summary.throughput_veh,
                 vehicles_completed=summary.vehicles_completed,
                 duration_sec=summary.duration_sec,
+                vehicles_entered=summary.vehicles_entered,
+                vehicles_on_map=summary.vehicles_on_map,
             )
             run.status = RunStatus.COMPLETED
             run.paused = False
@@ -229,10 +231,36 @@ class RunPersister(ProcessRunListener):
             start_at_sec=event.incident.start_at_sec,
             applied_at=int(event.time_sec),
         )
+        if isinstance(event.incident, RoadWorks):
+            self._works_event(event.incident, int(event.time_sec), None)
 
     def on_incident_ended(self, event: IncidentEvent) -> None:
         """Record when it was cleared."""
         self._incident(event.incident.incident_id, cleared_at=int(event.time_sec))
+        if isinstance(event.incident, RoadWorks):
+            self._works_event(event.incident, None, int(event.time_sec))
+
+    def _works_event(self, works: RoadWorks, start: int | None, end: int | None) -> None:
+        """One ROAD_WORKS entry in the run's events: added at the start, closed at the end."""
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            others = [e for e in run.events if e.get("incident_id") != works.incident_id]
+            mine = [e for e in run.events if e.get("incident_id") == works.incident_id]
+            entry = (
+                mine[0]
+                if mine
+                else {
+                    "type": "ROAD_WORKS",
+                    "incident_id": int(works.incident_id),
+                    "time_sec": start or 0,
+                    "edge": works.target_edge_id,
+                    "lane": works.lane_index,
+                }
+            )
+            run.events = [*others, {**entry, "end_sec": end}]
+
+        self._jobs.put(job)
 
     def on_mode_switch(self, time_sec: int, mode: ControlMode) -> None:
         """Add the switch to the run's events."""

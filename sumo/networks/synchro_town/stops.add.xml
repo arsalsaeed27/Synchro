@@ -2,10 +2,88 @@
 <additional>
     <busStop id="ws_eb" lane="eb_sa_sb_0" startPos="3" endPos="17" name="Wagon stop (eastbound)" lines="wagon" />
     <busStop id="ws_wb" lane="wb_j3_u_0" startPos="15" endPos="35" name="Wagon stop (westbound)" lines="wagon" />
-    <busStop id="place_office_boulevard" lane="wb_j1_w_0" startPos="60" endPos="90" name="Boulevard Office Tower" />
-    <busStop id="place_office_mall" lane="j3s_out_0" startPos="40" endPos="70" name="Mall Road Offices" />
-    <busStop id="place_office_bazaar" lane="j1n_out_0" startPos="40" endPos="70" name="Bazaar Business Centre" />
-    <busStop id="place_school_main" lane="eb_j3_e_0" startPos="60" endPos="90" name="Boulevard School" />
-    <busStop id="place_school_masjid" lane="j4e_out_0" startPos="15" endPos="45" name="Masjid Lane School" />
-    <busStop id="place_school_public" lane="j2s_out_1" startPos="45" endPos="75" name="Public School" />
+    <parkingArea id="place_office_boulevard" lane="wb_j1_w_0" startPos="60" endPos="90" name="Boulevard Office Tower" roadsideCapacity="0">
+        <space x="226.35" y="289.6" angle="270" />
+        <space x="220.85" y="289.6" angle="270" />
+        <space x="215.35" y="289.6" angle="270" />
+        <space x="209.85" y="289.6" angle="270" />
+        <space x="204.35" y="289.6" angle="270" />
+        <space x="198.85" y="289.6" angle="270" />
+        <space x="226.35" y="286.8" angle="270" />
+        <space x="220.85" y="286.8" angle="270" />
+        <space x="215.35" y="286.8" angle="270" />
+        <space x="209.85" y="286.8" angle="270" />
+        <space x="204.35" y="286.8" angle="270" />
+        <space x="198.85" y="286.8" angle="270" />
+    </parkingArea>
+    <parkingArea id="place_office_mall" lane="j3s_out_0" startPos="40" endPos="70" name="Mall Road Offices" roadsideCapacity="0">
+        <space x="526.2" y="245.6" angle="180" />
+        <space x="526.2" y="240.1" angle="180" />
+        <space x="526.2" y="234.6" angle="180" />
+        <space x="526.2" y="229.1" angle="180" />
+        <space x="526.2" y="223.6" angle="180" />
+        <space x="526.2" y="218.1" angle="180" />
+        <space x="529" y="245.6" angle="180" />
+        <space x="529" y="240.1" angle="180" />
+        <space x="529" y="234.6" angle="180" />
+        <space x="529" y="229.1" angle="180" />
+        <space x="529" y="223.6" angle="180" />
+        <space x="529" y="218.1" angle="180" />
+    </parkingArea>
+    <parkingArea id="place_office_bazaar" lane="j1n_out_0" startPos="40" endPos="70" name="Bazaar Business Centre" roadsideCapacity="0">
+        <space x="293.8" y="357.27" angle="0" />
+        <space x="293.8" y="362.77" angle="0" />
+        <space x="293.8" y="368.27" angle="0" />
+        <space x="293.8" y="373.77" angle="0" />
+        <space x="293.8" y="379.27" angle="0" />
+        <space x="293.8" y="384.77" angle="0" />
+        <space x="291" y="357.27" angle="0" />
+        <space x="291" y="362.77" angle="0" />
+        <space x="291" y="368.27" angle="0" />
+        <space x="291" y="373.77" angle="0" />
+        <space x="291" y="379.27" angle="0" />
+        <space x="291" y="384.77" angle="0" />
+    </parkingArea>
+    <parkingArea id="place_school_main" lane="eb_j3_e_0" startPos="60" endPos="90" name="Boulevard School" roadsideCapacity="0">
+        <space x="593.64" y="310.4" angle="90" />
+        <space x="599.14" y="310.4" angle="90" />
+        <space x="604.64" y="310.4" angle="90" />
+        <space x="610.14" y="310.4" angle="90" />
+        <space x="615.64" y="310.4" angle="90" />
+        <space x="621.14" y="310.4" angle="90" />
+        <space x="593.64" y="313.2" angle="90" />
+        <space x="599.14" y="313.2" angle="90" />
+        <space x="604.64" y="313.2" angle="90" />
+        <space x="610.14" y="313.2" angle="90" />
+        <space x="615.64" y="313.2" angle="90" />
+        <space x="621.14" y="313.2" angle="90" />
+    </parkingArea>
+    <parkingArea id="place_school_masjid" lane="j4e_out_0" startPos="15" endPos="45" name="Masjid Lane School" roadsideCapacity="0">
+        <space x="435.2" y="406.2" angle="90" />
+        <space x="440.7" y="406.2" angle="90" />
+        <space x="446.2" y="406.2" angle="90" />
+        <space x="451.7" y="406.2" angle="90" />
+        <space x="457.2" y="406.2" angle="90" />
+        <space x="462.7" y="406.2" angle="90" />
+        <space x="435.2" y="409" angle="90" />
+        <space x="440.7" y="409" angle="90" />
+        <space x="446.2" y="409" angle="90" />
+        <space x="451.7" y="409" angle="90" />
+        <space x="457.2" y="409" angle="90" />
+        <space x="462.7" y="409" angle="90" />
+    </parkingArea>
+    <parkingArea id="place_school_public" lane="j2s_out_1" startPos="45" endPos="75" name="Public School" roadsideCapacity="0">
+        <space x="416.2" y="239.4" angle="180" />
+        <space x="416.2" y="233.9" angle="180" />
+        <space x="416.2" y="228.4" angle="180" />
+        <space x="416.2" y="222.9" angle="180" />
+        <space x="416.2" y="217.4" angle="180" />
+        <space x="416.2" y="211.9" angle="180" />
+        <space x="419" y="239.4" angle="180" />
+        <space x="419" y="233.9" angle="180" />
+        <space x="419" y="228.4" angle="180" />
+        <space x="419" y="222.9" angle="180" />
+        <space x="419" y="217.4" angle="180" />
+        <space x="419" y="211.9" angle="180" />
+    </parkingArea>
 </additional>

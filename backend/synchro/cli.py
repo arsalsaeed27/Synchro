@@ -25,7 +25,7 @@ from synchro.domain.incidents import (
     EmergencyVehicle,
     IncidentSpec,
     LaneClosure,
-    RoadBlockage,
+    RoadWorks,
     SpeedRestriction,
 )
 from synchro.domain.network_spec import load_network
@@ -120,12 +120,12 @@ def build_networks(settings: Settings, only: str | None) -> None:
 
 INCIDENT_HELP = (
     "TYPE:EDGE[:START[:DURATION[:VALUE]]], repeatable. TYPE = lane_closure (VALUE = lane index), "
-    "road_blockage, speed_restriction (VALUE = km/h), demand_surge (VALUE = multiplier), ambulance. "
+    "road_works, speed_restriction (VALUE = km/h), demand_surge (VALUE = multiplier), ambulance. "
     "E.g. ambulance:eb_j2_u:300"
 )
 _INCIDENT_TYPES: dict[str, type[IncidentSpec]] = {
     "lane_closure": LaneClosure,
-    "road_blockage": RoadBlockage,
+    "road_works": RoadWorks,
     "speed_restriction": SpeedRestriction,
     "demand_surge": DemandSurge,
     "ambulance": EmergencyVehicle,

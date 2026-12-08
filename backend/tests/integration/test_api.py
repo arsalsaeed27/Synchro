@@ -260,7 +260,7 @@ async def test_scenario_crud(api: Api) -> None:
         {"type": "SPEED_RESTRICTION", "target_edge_id": "eb_p3_j3", "start_at_sec": 100},
         {"type": "DEMAND_SURGE", "target_edge_id": "eb_j2_u", "severity": 3},
         {"type": "EMERGENCY_VEHICLE", "target_edge_id": "eb_j2_u", "start_at_sec": 60},
-        {"type": "ROAD_BLOCKAGE", "target_edge_id": "wb_j3_u", "start_at_sec": 500},
+        {"type": "ROAD_WORKS", "target_edge_id": "wb_j3_u", "start_at_sec": 500},
     ]  # fmt: skip
     response = await api.client.post(
         "/api/scenarios", json=scenario_body(incidents=incidents), headers=api.analyst
@@ -307,16 +307,16 @@ async def test_scenario_crud(api: Api) -> None:
         {"vehicle_mix": {"tank": 1.0}},
         {"unexpected": 1},
         {"demand_type": "NIGHT"},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "nowhere"}]},
+        {"incidents": [{"type": "ROAD_WORKS", "target_edge_id": "nowhere"}]},
         {"incidents": [{"type": "LANE_CLOSURE", "target_edge_id": "eb_j2_u", "lane_index": 7}]},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u", "lane_index": 0}]},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u", "severity": 2}]},
+        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u"}]},  # replaced
+        {"incidents": [{"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u", "severity": 2}]},
         {"incidents": [{"type": "DEMAND_SURGE", "target_edge_id": "eb_j2_u", "severity": 1}]},
         {"incidents": [{"type": "SPEED_RESTRICTION", "target_edge_id": "eb_j2_u",
                         "severity": 200}]},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u",
+        {"incidents": [{"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u",
                         "start_at_sec": 900}]},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u",
+        {"incidents": [{"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u",
                         "duration_sec": 4}]},
     ],  # fmt: skip
 )
@@ -330,7 +330,7 @@ async def test_invalid_scenarios_are_422(api: Api, changes: dict[str, Any]) -> N
 
 async def test_overlapping_scheduled_incidents_are_409(api: Api) -> None:
     closure = {"type": "LANE_CLOSURE", "target_edge_id": "eb_j2_u", "start_at_sec": 100}
-    blockage = {"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u", "start_at_sec": 200}
+    blockage = {"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u", "start_at_sec": 200}
     response = await api.client.post(
         "/api/scenarios", json=scenario_body(incidents=[closure, blockage]), headers=api.analyst
     )
@@ -493,7 +493,7 @@ async def test_live_incidents(api: Api, launcher: FakeLauncher) -> None:
 
 
 async def test_scheduled_incidents_are_copied_to_each_run(api: Api, launcher: FakeLauncher) -> None:
-    incident = {"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u", "start_at_sec": 100}
+    incident = {"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u", "start_at_sec": 100}
     scenario = expect(
         await api.client.post(
             "/api/scenarios", json=scenario_body(incidents=[incident]), headers=api.analyst
@@ -585,7 +585,7 @@ EVERYONE = {Role.ADMIN, Role.ANALYST, Role.VIEWER}
 OPERATORS = {Role.ADMIN, Role.ANALYST}
 ADMINS = {Role.ADMIN}
 SCENARIO = scenario_body()
-INCIDENT = {"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u"}
+INCIDENT = {"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u"}
 # method, route template, concrete URL, JSON body, allowed roles
 MATRIX: list[tuple[str, str, str, Any, set[Role]]] = [
     ("GET", "/api/auth/me", "/api/auth/me", None, EVERYONE),

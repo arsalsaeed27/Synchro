@@ -112,7 +112,7 @@ def test_incident_belongs_to_exactly_one_of_scenario_or_run(seeded: Session) -> 
             with seeded.begin_nested():
                 IncidentRepository(seeded).add(
                     Incident(
-                        type=IncidentType.ROAD_BLOCKAGE,
+                        type=IncidentType.ROAD_WORKS,
                         target_edge_id="e",
                         start_at_sec=0,
                         duration_sec=10,

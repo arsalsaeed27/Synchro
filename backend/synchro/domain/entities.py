@@ -335,6 +335,8 @@ class RunSummary(Base):
     throughput_veh: Mapped[int] = mapped_column(Integer)
     vehicles_completed: Mapped[int] = mapped_column(Integer)
     duration_sec: Mapped[int] = mapped_column(Integer)
+    vehicles_entered: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    vehicles_on_map: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
 
 
 class Incident(Base):

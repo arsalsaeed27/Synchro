@@ -15,6 +15,7 @@ from synchro.domain.enums import IncidentType
 from synchro.errors import DomainValidationError
 from synchro.ids import EdgeId, IncidentId
 
+DEFAULT_WORKS_M: Final = 60.0
 DEFAULT_SURGE_MULTIPLIER: Final = 2.5  # SIMULATION.md §6: demand ×2.5 for the duration
 
 
@@ -67,14 +68,22 @@ class LaneClosure(IncidentSpec):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class RoadBlockage(IncidentSpec):
-    """Every lane of an edge is closed; traffic must reroute or wait."""
+class RoadWorks(IncidentSpec):
+    """Works on one lane over a stretch of road; the other lane stays open."""
 
-    kind: ClassVar[IncidentType] = IncidentType.ROAD_BLOCKAGE
+    kind: ClassVar[IncidentType] = IncidentType.ROAD_WORKS
+    duration_sec: int = 600
+    lane_index: int = 0
+    length_m: float = DEFAULT_WORKS_M
+
+    def __post_init__(self) -> None:
+        IncidentSpec.__post_init__(self)
+        if not math.isfinite(self.length_m) or self.length_m <= 0:
+            raise DomainValidationError(f"length_m must be > 0, got {self.length_m}")
 
     def describe(self) -> str:
-        """E.g. 'road blocked at eb_j2_u'."""
-        return f"road blocked at {self.target_edge_id}"
+        """E.g. 'road works on lane 0 of eb_j3_e'."""
+        return f"road works on lane {self.lane_index} of {self.target_edge_id}"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

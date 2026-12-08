@@ -69,6 +69,7 @@ export function vehicleColour(vehicle: Vehicle, mode: ColourMode): string {
   // stalled vehicles keep their own colour so they stand out from the queue behind them
   if (vehicle.type === 'breakdown') return '#F2B01E';
   if (vehicle.type === 'wreck') return '#FF4FA3';
+  if (vehicle.type === 'works') return '#FF7A1A';
   if (mode === 'type') return TYPE_COLOURS[vehicle.type] ?? COLOURS.text;
   if (vehicle.speed < STOPPED_BELOW_MPS) return COLOURS.bad;
   return vehicle.speed < SLOW_BELOW_MPS ? COLOURS.amber : COLOURS.good;

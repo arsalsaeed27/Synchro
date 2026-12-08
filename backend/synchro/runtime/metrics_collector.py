@@ -36,6 +36,8 @@ class MetricsCollector(RunEventListener):
         self._decisions: list[PhaseDecisionLog] = []
         self._incidents: list[IncidentEvent] = []
         self._trip_log: list[TripSample] = []
+        self._entered = 0
+        self._on_map = 0
         self.final: RunSummary | None = None
 
     @property
@@ -50,6 +52,8 @@ class MetricsCollector(RunEventListener):
 
     def on_step(self, snapshot: StepSnapshot) -> None:
         """Accumulate completed trips and E1 counts; sample queues on the interval."""
+        self._entered += snapshot.departed
+        self._on_map = snapshot.running
         for trip in snapshot.completed:
             self._trips += 1
             self._wait_sum += trip.waiting_sec
@@ -132,4 +136,6 @@ class MetricsCollector(RunEventListener):
             throughput_veh=round(n * SECONDS_PER_HOUR / duration_sec),
             vehicles_completed=n,
             duration_sec=duration_sec,
+            vehicles_entered=self._entered,
+            vehicles_on_map=self._on_map,
         )

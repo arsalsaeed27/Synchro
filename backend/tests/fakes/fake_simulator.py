@@ -70,7 +70,7 @@ class FakeSimulator:
     added: list[tuple[float, str, str]] = field(default_factory=list)  # (time, route, vtype)
     stopped: dict[VehicleId, tuple[str, int, float]] = field(default_factory=dict)
     raining: bool = False
-    types: frozenset[str] = frozenset({"car", "ambulance", "breakdown", "wreck"})
+    types: frozenset[str] = frozenset({"car", "ambulance", "breakdown", "wreck", "works"})
     zones: dict[str, tuple[str, float, float]] = field(default_factory=dict)
     _junctions: dict[TlsId, JunctionSpec] = field(default_factory=dict)
     _state: dict[TlsId, dict[str, _Approach]] = field(default_factory=dict)
@@ -201,7 +201,7 @@ class FakeSimulator:
     def set_lane_speed(self, lane_id: LaneId, v: float) -> None:
         self.lanes[lane_id] = LaneState(self.lane_state(lane_id).disallowed, v)
 
-    def reroute_around(self, edge_id: EdgeId) -> int:
+    def reroute_around(self, edge_id: EdgeId, share: float = 1.0, key: str = "") -> int:
         self.rerouted_around.append(edge_id)
         return 0
 

@@ -86,7 +86,6 @@ class _Trip:
     stop: tuple[str, int] | None = None
     route: tuple[str, ...] = ()  # fixed by turn choice; empty: duarouter finds the way
     depart_pos: float | None = None  # leaving a place
-    arrival_pos: float | None = None  # arriving at a place
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,12 +243,12 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
             )
             if item.depart_pos is not None:
                 el.set("departPos", f"{item.depart_pos:.2f}")
-            if item.arrival_pos is not None:
-                el.set("arrivalPos", f"{item.arrival_pos:.2f}")
+
             if item.route:
                 ET.SubElement(el, "route", edges=" ".join(item.route))
             if item.stop is not None:
-                ET.SubElement(el, "stop", busStop=item.stop[0], duration=str(item.stop[1]))
+                where = "parkingArea" if item.stop[0].startswith("place_") else "busStop"
+                ET.SubElement(el, "stop", {where: item.stop[0], "duration": str(item.stop[1])})
         else:
             n_ped += 1
             person = ET.SubElement(
@@ -305,7 +304,9 @@ def place_trip(
             easy = easy_destinations(network, origin.edge)
             weights = [1.0 if p.edge in easy else HARD_TURN_WEIGHT for p in options]
             place = rng.choices(options, weights)[0]
-            return _Trip(0, origin.edge, place.edge, "", arrival_pos=place.end)
+            # turn in, park, then drive on along the same road and off the map
+            dwell = rng.randint(*KERB_WAIT_SEC)
+            return _Trip(0, origin.edge, place.edge, "", stop=(place.id, dwell))
         place = rng.choice(places)
         sinks = [s.edge for s in network.sinks if s.edge != place.edge]
         easy = easy_destinations(network, place.depart_edge)

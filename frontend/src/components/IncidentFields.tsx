@@ -8,7 +8,9 @@ import type { Road } from '@/map/geometry';
 import { Field } from './Field';
 import { RoadPicker } from './RoadPicker';
 
-const TYPES = (Object.keys(INCIDENT_LABEL) as IncidentType[]).filter((t) => !isWeather(t));
+const TYPES = (Object.keys(INCIDENT_LABEL) as IncidentType[]).filter(
+  (t) => !isWeather(t) && t !== 'ROAD_BLOCKAGE',
+);
 
 interface Props {
   readonly draft: IncidentDraft;
@@ -34,7 +36,9 @@ export function IncidentFields(props: Props) {
         ? 'Speed limit (km/h)'
         : draft.type === 'ACCIDENT'
           ? 'Vehicles involved'
-          : null;
+          : draft.type === 'ROAD_WORKS'
+            ? 'Stretch length (m)'
+            : null;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -57,7 +61,12 @@ export function IncidentFields(props: Props) {
             value={draft.type}
             onChange={(e) => {
               const type = TYPES.find((t) => t === e.target.value) ?? 'LANE_CLOSURE';
-              set({ type, severity: defaultSeverity(type), lane: '' });
+              set({
+                type,
+                severity: defaultSeverity(type),
+                lane: '',
+                ...(type === 'ROAD_WORKS' ? { duration: '600' } : {}),
+              });
             }}
           >
             {TYPES.map((type) => (

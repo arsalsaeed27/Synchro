@@ -14,6 +14,7 @@ from synchro.domain.enums import IncidentType
 from synchro.domain.incidents import (
     DEFAULT_RADIUS_M,
     DEFAULT_SURGE_MULTIPLIER,
+    DEFAULT_WORKS_M,
     Accident,
     Breakdown,
     DemandSurge,
@@ -22,7 +23,7 @@ from synchro.domain.incidents import (
     LaneClosure,
     LocalRain,
     RainShower,
-    RoadBlockage,
+    RoadWorks,
     Smog,
     SpeedRestriction,
 )
@@ -40,7 +41,14 @@ MAX_INCIDENT_SEC: Final = 3600
 WEATHER_INCIDENTS: Final = (IncidentType.RAIN, IncidentType.LOCAL_RAIN, IncidentType.SMOG)
 RADIUS_RANGE: Final = (30.0, 200.0)  # metres, local weather
 WEATHER_TYPES: Final = (IncidentType.LOCAL_RAIN, IncidentType.SMOG)
-LANE_TYPES: Final = (IncidentType.LANE_CLOSURE, IncidentType.BREAKDOWN, IncidentType.ACCIDENT)
+LANE_TYPES: Final = (
+    IncidentType.LANE_CLOSURE,
+    IncidentType.BREAKDOWN,
+    IncidentType.ACCIDENT,
+    IncidentType.ROAD_WORKS,
+    IncidentType.ROAD_BLOCKAGE,
+)
+WORKS_RANGE: Final = (40.0, 80.0)  # metres
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +84,10 @@ def resolve(data: IncidentData) -> IncidentData:
         severity = 2.0 if severity in (None, 1.0) else severity
         if severity not in (2.0, 3.0):
             raise DomainValidationError("ACCIDENT severity (vehicles involved) must be 2 or 3")
+    elif data.type in (IncidentType.ROAD_WORKS, IncidentType.ROAD_BLOCKAGE):
+        severity = DEFAULT_WORKS_M if severity in (None, 1.0) else severity
+        if not WORKS_RANGE[0] <= severity <= WORKS_RANGE[1]:
+            raise DomainValidationError("ROAD_WORKS severity (stretch in m) must be 40 to 80")
     elif data.type in WEATHER_TYPES:
         severity = DEFAULT_RADIUS_M if severity in (None, 1.0) else severity
         if not RADIUS_RANGE[0] <= severity <= RADIUS_RANGE[1]:
@@ -104,8 +116,10 @@ def to_spec(data: IncidentData, incident_id: int) -> IncidentSpec:
     match data.type:
         case IncidentType.LANE_CLOSURE:
             return LaneClosure(**common, lane_index=data.lane_index or 0)  # type: ignore[arg-type]
-        case IncidentType.ROAD_BLOCKAGE:
-            return RoadBlockage(**common)  # type: ignore[arg-type]
+        case IncidentType.ROAD_WORKS | IncidentType.ROAD_BLOCKAGE:
+            return RoadWorks(
+                **common, lane_index=data.lane_index or 0, length_m=severity  # type: ignore[arg-type]
+            )
         case IncidentType.SPEED_RESTRICTION:
             return SpeedRestriction(**common, max_speed_mps=severity / 3.6)  # type: ignore[arg-type]
         case IncidentType.DEMAND_SURGE:
@@ -160,8 +174,6 @@ def lane_claims(data: IncidentData, car_lanes: Sequence[int]) -> frozenset[tuple
         return frozenset({(edge, data.lane_index or 0, "access")})
     if data.type is IncidentType.RAIN:
         return frozenset({(edge, 0, "weather")})
-    if data.type is IncidentType.ROAD_BLOCKAGE:
-        return frozenset((edge, lane, "access") for lane in car_lanes)
     if data.type is IncidentType.SPEED_RESTRICTION:
         return frozenset((edge, lane, "speed") for lane in car_lanes)
     return frozenset()

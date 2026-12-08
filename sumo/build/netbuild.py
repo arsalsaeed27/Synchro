@@ -164,6 +164,7 @@ class NetworkDesign:
     school_walk: tuple[str, str] | None = None  # (edge, edge) pedestrians walk between
     side_demand_scale: float = 1.0  # multiplies the preset's side-road rate for this network
     one_way: tuple[str, ...] = ()  # one-way streets (for the 3D view)
+    never_teleport: bool = False  # stuck vehicles wait instead of being moved by SUMO
     free_left: bool = False  # kerb-lane left turns ignore the signal and only yield
     turn_shares: tuple[float, float, float, float] | None = None  # straight, left, right, U
     places: tuple[Place, ...] = ()
@@ -704,15 +705,20 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
                 lines="wagon",
             )
         for p in design.places:
-            ET.SubElement(
+            # a car park beside the kerb: parked cars leave the lane, then rejoin it
+            lane_id = f"{p.edge}_{design.edge(p.edge).lane(0)}"
+            area = ET.SubElement(
                 stops_root,
-                "busStop",
+                "parkingArea",
                 id=p.id,
-                lane=f"{p.edge}_{design.edge(p.edge).lane(0)}",
+                lane=lane_id,
                 startPos=_fmt(p.start),
                 endPos=_fmt(p.end),
                 name=p.name,
+                roadsideCapacity="0",
             )
+            for x, y, angle in _parking_spaces(net_file, lane_id, p.start):
+                ET.SubElement(area, "space", x=_fmt(x), y=_fmt(y), angle=_fmt(angle))
         _write_xml(stops_root, out_dir / "stops.add.xml")
         additional.append("stops.add.xml")
 
@@ -795,6 +801,22 @@ def _turn_plan(net: ParsedNet, design: NetworkDesign) -> dict[str, object]:
     }
 
 
+def _parking_spaces(net_file: Path, lane_id: str, start: float) -> list[tuple[float, ...]]:
+    """Two rows of six spaces beside the kerb (left of travel), parallel to the road."""
+    lane = next(x for x in ET.parse(net_file).getroot().iter("lane") if x.get("id") == lane_id)
+    points = [tuple(float(v) for v in p.split(",")[:2]) for p in lane.attrib["shape"].split()]
+    (ax, ay), (bx, by) = points[0], points[1]
+    length = math.hypot(bx - ax, by - ay)
+    dx, dy = (bx - ax) / length, (by - ay) / length
+    heading = math.degrees(math.atan2(dx, dy)) % 360
+    spaces = []
+    for row in (4.6, 7.4):  # metres from the lane centre
+        for k in range(6):
+            along = start + 3.0 + 5.5 * k
+            spaces.append((ax + dx * along - dy * row, ay + dy * along + dx * row, heading))
+    return spaces
+
+
 def _places_meta(design: NetworkDesign) -> dict[str, object]:
     if not design.places:
         return {}
@@ -852,7 +874,11 @@ def _write_sumocfg(design: NetworkDesign, out_dir: Path, additional: Iterable[st
     time = ET.SubElement(root, "time")
     ET.SubElement(time, "step-length", value="1")
     proc = ET.SubElement(root, "processing")
-    ET.SubElement(proc, "time-to-teleport", value="300")
+    ET.SubElement(proc, "time-to-teleport", value="-1" if design.never_teleport else "300")
+    if design.never_teleport:
+        # a driver stuck behind a blocker inside a junction eventually squeezes past it
+        ET.SubElement(proc, "ignore-junction-blocker", value="15")
+        ET.SubElement(proc, "collision.action", value="warn")
     ET.SubElement(proc, "waiting-time-memory", value="10000")
     report = ET.SubElement(root, "report")
     ET.SubElement(report, "no-step-log", value="true")

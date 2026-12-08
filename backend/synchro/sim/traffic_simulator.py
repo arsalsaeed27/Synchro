@@ -112,7 +112,7 @@ class TrafficSimulator(Protocol):
         """Set one lane's speed limit in m/s (restores a speed restriction)."""
         ...
 
-    def reroute_around(self, edge_id: EdgeId) -> int:
+    def reroute_around(self, edge_id: EdgeId, share: float = 1.0, key: str = "") -> int:
         """Reroute vehicles heading for a blocked edge where an alternative exists."""
         ...
 

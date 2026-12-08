@@ -345,6 +345,8 @@ class IncidentIn(Input):
     @field_validator("type")
     @classmethod
     def _not_weather(cls, value: IncidentType) -> IncidentType:
+        if value is IncidentType.ROAD_BLOCKAGE:
+            raise ValueError("road closure was replaced by ROAD_WORKS")
         if value in WEATHER_INCIDENTS:
             raise ValueError("weather is a scenario setting, not an incident")
         return value
@@ -534,6 +536,8 @@ class SummaryOut(Dto):
     throughput_veh: int = Field(description="completed vehicles per hour")
     vehicles_completed: int
     duration_sec: int
+    vehicles_entered: int = 0
+    vehicles_on_map: int = Field(default=0, description="still driving or parked at the end")
 
 
 class WeatherPeriodOut(Dto):
@@ -561,6 +565,9 @@ class RunEventOut(Dto):
     mode: ControlMode | None = None
     incident_id: int | None = None
     reason: str | None = None
+    edge: str | None = None
+    lane: int | None = None
+    end_sec: int | None = None
 
 
 class RunOut(Dto):

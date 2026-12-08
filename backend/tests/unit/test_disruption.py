@@ -11,13 +11,15 @@ from synchro.control.incident_manager import IncidentManager, IncidentMessage
 from synchro.control.incident_scheduler import (
     DEFAULT_PER_HOUR,
     DURATION_RANGE,
+    FLOW_KINDS,
     MAX_ACTIVE,
+    MIN_GAP_SEC,
     MainEdge,
     gap_range,
     plan_incidents,
 )
 from synchro.domain.enums import IncidentType
-from synchro.domain.incidents import Accident, Breakdown, IncidentSpec, RainShower
+from synchro.domain.incidents import Accident, Breakdown, IncidentSpec, RainShower, RoadWorks
 from synchro.domain.network_spec import NetworkSpec, load_network
 from synchro.ids import EdgeId, IncidentId
 from synchro.runtime.incident_impact import TripSample, impact_of
@@ -38,25 +40,40 @@ def test_schedule_is_fixed_by_the_seed() -> None:
 ROADS = tuple(MainEdge(name, (0, 1), 100.0) for name in "abcd")
 
 
-@pytest.mark.parametrize("seed", range(20))
-def test_schedule_is_frequent_but_bounded(seed: int) -> None:
-    plan = plan_incidents(ROADS, seed, 900)
-    assert len(plan) >= 8
-    assert {p.type for p in plan[:7]} >= set(DURATION_RANGE)  # everything shows up early
+@pytest.mark.parametrize("seed", range(30))
+def test_schedule_is_paced(seed: int) -> None:
+    plan = plan_incidents(ROADS, seed, 3600)
+    assert 6 <= len(plan) <= 8
+    assert plan == plan_incidents(ROADS, seed, 3600)
+    for earlier, later in zip(plan, plan[1:], strict=False):
+        assert later.start_at_sec - earlier.start_at_sec >= MIN_GAP_SEC
     for p in plan:
-        assert p.start_at_sec + p.duration_sec <= 900
         active = [
             q for q in plan if q.start_at_sec <= p.start_at_sec < q.start_at_sec + q.duration_sec
         ]
-        assert len(active) <= MAX_ACTIVE
+        assert sum(q.type in FLOW_KINDS for q in active) <= MAX_ACTIVE
         assert [q.target_edge_id for q in active].count(p.target_edge_id) == 1
-        assert sum(q.type is IncidentType.ROAD_BLOCKAGE for q in active) <= 1
 
 
-def test_short_runs_and_no_weather_in_the_schedule() -> None:
+def test_short_runs_and_no_weather_or_closures_in_the_schedule() -> None:
     assert plan_incidents(ROAD, 1, 60) == ()
-    kinds = {p.type for p in plan_incidents(ROADS, 1, 3600)}
-    assert not kinds & {IncidentType.RAIN, IncidentType.LOCAL_RAIN, IncidentType.SMOG}
+    kinds = {p.type for seed in range(10) for p in plan_incidents(ROADS, seed, 3600)}
+    assert kinds == set(DURATION_RANGE)
+    assert IncidentType.ROAD_BLOCKAGE not in kinds and IncidentType.RAIN not in kinds
+
+
+def test_rate_never_breaks_the_minimum_gap() -> None:
+    assert gap_range(DEFAULT_PER_HOUR) == (411, 617)
+    assert gap_range(20) == (MIN_GAP_SEC, 216)
+
+
+def test_road_works_block_one_lane_and_are_removed_after_their_duration() -> None:
+    works = RoadWorks(incident_id=IncidentId(9), target_edge_id=EdgeId("eb_j3_e"), duration_sec=600)
+    manager, sim = run(works)
+    assert sim.stopped and {v[1] for v in sim.stopped.values()} == {0}  # one lane only
+    assert {v[0] for v in sim.stopped.values()} == {"works"}
+    assert manager.clear_expired(599, sim) == [] and sim.stopped
+    assert manager.clear_expired(600, sim) == [works] and not sim.stopped
 
 
 def run(incident: IncidentSpec) -> tuple[IncidentManager, FakeSimulator]:
@@ -108,11 +125,6 @@ def test_windows_are_five_minutes_and_half_open() -> None:
     assert impact_of(IncidentId(1), 100, 200, [], []).before.from_sec == 0  # run start
     edge = impact_of(IncidentId(1), 1000, 1100, [TripSample(1000, 4, 9)], [])
     assert (edge.before.trips, edge.during.trips) == (0, 1)
-
-
-def test_default_rate_is_the_current_schedule() -> None:
-    assert gap_range(DEFAULT_PER_HOUR) == (40, 90)
-    assert len(plan_incidents(ROADS, 1, 3600, per_hour=10)) < len(plan_incidents(ROADS, 1, 3600))
 
 
 def test_impact_compares_the_three_windows() -> None:

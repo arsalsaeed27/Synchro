@@ -46,6 +46,8 @@ VTYPES: tuple[dict[str, str], ...] = (
      "guiShape": "passenger", "color": "1,0.75,0.1"},
     {"id": "wreck", "vClass": "passenger", "length": "4.3", "minGap": "0.2", "maxSpeed": "15",
      "guiShape": "passenger", "color": "0.45,0.1,0.1"},
+    {"id": "works", "vClass": "passenger", "length": "4.3", "minGap": "0.2", "maxSpeed": "1",
+     "guiShape": "delivery", "color": "1,0.5,0"},
 )  # fmt: skip
 
 

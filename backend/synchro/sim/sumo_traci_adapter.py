@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import math
+import random
 from collections.abc import Callable, Sequence
 from functools import partial
 from itertools import count
@@ -40,7 +41,7 @@ log = logging.getLogger(__name__)
 __all__ = ["SumoSession", "SumoTraciAdapter"]
 
 HOLD_PHASE_SEC: Final = 1_000_000.0  # "forever": the runner decides when a phase ends
-STALLED_TYPES = ("breakdown", "wreck")
+STALLED_TYPES = ("breakdown", "wreck", "works")
 RAIN_SPEED_FACTOR = 0.65  # share of the dry top speed
 RAIN_HEADWAY_FACTOR = 1.6  # time gap kept to the vehicle ahead
 CONNECT_RETRIES: Final = 10
@@ -88,6 +89,7 @@ class SumoTraciAdapter:
         self._reconnects = 0
         self._added = count()  # unique ids for vehicles inserted over TraCI
         self._removed: set[str] = set()
+        self._stalled: set[str] = set()
         self._zones: dict[str, tuple[float, float, float, float]] = {}  # x, y, radius, factor
         self._slowed: dict[str, float] = {}  # vehicle -> factor applied to it
         self._dry: dict[str, tuple[float, float]] = {}  # vType values before rain
@@ -273,8 +275,8 @@ class SumoTraciAdapter:
         return StepReport(
             time_sec=t,
             completed=tuple(completed),
-            departed=len(sim[tc.VAR_DEPARTED_VEHICLES_IDS]),
-            running=len(vehicles),
+            departed=len(set(sim[tc.VAR_DEPARTED_VEHICLES_IDS]) - self._stalled),
+            running=len(set(vehicles) - self._stalled),
         )
 
     def read_network_state(self) -> NetworkState:
@@ -404,7 +406,7 @@ class SumoTraciAdapter:
         """Set one lane's speed limit (m/s)."""
         self._guarded(lambda: self._conn.lane.setMaxSpeed(lane_id, v))
 
-    def reroute_around(self, edge_id: EdgeId) -> int:
+    def reroute_around(self, edge_id: EdgeId, share: float = 1.0, key: str = "") -> int:
         """Give vehicles still heading for ``edge_id`` a new route if SUMO can find one.
 
         Each vehicle is tried once per edge; those without an alternative keep their route and wait.
@@ -425,7 +427,12 @@ class SumoTraciAdapter:
                 # cannot reach the stop
                 if any(s.stoppingPlaceID.startswith("place_") for s in v.getStops(vid, 1)):
                     continue
-                v.rerouteTraveltime(vid)
+                # SC: reproducibility — the draw depends on the seed and the vehicle only
+                seed = self._cfg.seed if self._cfg else 0
+                if random.Random(f"{seed}/{key}/{vid}").random() >= share:
+                    continue
+                v.setAdaptedTraveltime(vid, edge_id, 10_000)  # make this driver avoid it
+                v.rerouteTraveltime(vid, currentTravelTimes=False)
                 changed += tuple(v.getRoute(vid)) != route
             return changed
 
@@ -473,6 +480,7 @@ class SumoTraciAdapter:
 
         def add() -> VehicleId:
             vid = f"{route_id}.stopped.{next(self._added)}"
+            self._stalled.add(vid)  # scenery of an incident, not traffic: never counted
             v = self._conn.vehicle
             # one rounded value for both: a stop even 1 mm behind the insert point is refused
             at = round(position, 2)

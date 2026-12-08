@@ -10,7 +10,14 @@ import logging
 import queue
 from collections.abc import Callable, Collection, Sequence
 
-from synchro.control.incident_effects import CAR, Effect, IncidentContext, Surge, apply_incident
+from synchro.control.incident_effects import (
+    CAR,
+    WORKS_REROUTE_SHARE,
+    Effect,
+    IncidentContext,
+    Surge,
+    apply_incident,
+)
 from synchro.control.network_changes import Claims, NetworkChanges
 from synchro.domain.incidents import ClearIncident, IncidentSpec
 from synchro.domain.network_spec import NetworkSpec
@@ -131,7 +138,7 @@ class IncidentManager:
             if effect.surge is not None:
                 self._insert_surge(sim, incident_id, effect.surge)
             if effect.reroute_edge is not None and int(t) % REROUTE_INTERVAL_SEC == 0:
-                sim.reroute_around(effect.reroute_edge)
+                sim.reroute_around(effect.reroute_edge, WORKS_REROUTE_SHARE, f"works-{incident_id}")
             if effect.ambulance is not None and effect.ambulance in arrived:
                 self._cancelled.add(incident_id)  # cleared in the next step
         self._watch_ambulances(sim)

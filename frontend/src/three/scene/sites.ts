@@ -2,7 +2,7 @@
 import type { Geometry } from '@/api/types';
 import type { XY } from '@/map/geometry';
 
-const SETBACK_M = 14;
+const SETBACK_M = 16; // behind the car park
 /** Ordinary buildings closer than this to a place are not drawn. */
 export const CLEAR_M = 20;
 

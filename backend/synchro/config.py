@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     max_concurrent_runs: int = Field(default=4, gt=0)
     traci_base_port: int = Field(default=8813, gt=1024, lt=65536)
     # automatic incidents per simulated hour (incident_scheduler.DEFAULT_PER_HOUR)
-    incidents_per_hour: int = Field(default=55, ge=1, le=120)
+    incidents_per_hour: int = Field(default=7, ge=1, le=20)
     preempt_distance_m: float = Field(default=150.0, gt=0)  # emergency detection range
     timing: TimingLimits = Field(default_factory=TimingLimits)
     weights: ScoreWeights = Field(default_factory=ScoreWeights)

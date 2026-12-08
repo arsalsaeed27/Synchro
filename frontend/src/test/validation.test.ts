@@ -94,7 +94,7 @@ describe('scenario limits', () => {
 describe('incidents (all five types)', () => {
   it.each([
     ['LANE_CLOSURE', { lane: '1' }, { lane_index: 1 }],
-    ['ROAD_BLOCKAGE', {}, {}],
+    ['ROAD_WORKS', { lane: '0', severity: '60' }, { lane_index: 0, severity: 60 }],
     ['SPEED_RESTRICTION', { severity: '20' }, { severity: 20 }],
     ['DEMAND_SURGE', { severity: '2.5' }, { severity: 2.5 }],
     ['EMERGENCY_VEHICLE', {}, {}],

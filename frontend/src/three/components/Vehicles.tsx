@@ -49,6 +49,7 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
       const blend = blendAt(previous, current, now);
       const out = pose.current;
       for (const vehicle of current.snapshot.vehicles) {
+        if (vehicle.type === 'works') continue; // cones and a barrier stand there instead
         const kind: VehicleKind = kindOf(vehicle.type);
         poseInto(out, vehicle, blend);
         // crashed vehicles sit askew, each one the other way (SUMO keeps them in line)

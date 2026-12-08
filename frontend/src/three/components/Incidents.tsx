@@ -138,13 +138,16 @@ export function Incidents({ geometry, incidents, ambulance }: Props) {
     const next = ambulance.present ? preemptedJunctions(decisions, t).join(' ') : '';
     if (next !== held) setHeld(next);
   });
-  const [cone, barrier, orange, striped] = useDisposable(
+  const [cone, barrier, orange, striped, white, patch, broken] = useDisposable(
     () =>
       [
         new ConeGeometry(0.38, 1.05, 10),
         new BoxGeometry(0.45, 1, 3),
         new MeshLambertMaterial({ color: '#ff7a1a', emissive: '#5a2400' }),
         new MeshLambertMaterial({ color: '#f2f2ee', emissive: '#7a1f1f' }),
+        new MeshLambertMaterial({ color: '#ffffff', emissive: '#333333' }),
+        new BoxGeometry(2.2, 0.12, 1.6),
+        new MeshLambertMaterial({ color: '#6b5a47' }),
       ] as const,
     [],
   );
@@ -152,6 +155,8 @@ export function Incidents({ geometry, incidents, ambulance }: Props) {
   return (
     <group>
       <Instances items={props.cones} geometry={cone} material={orange} height={0.6} />
+      <Instances items={props.whiteCones} geometry={cone} material={white} height={0.6} />
+      <Instances items={props.rubble} geometry={patch} material={broken} height={0.12} />
       <Instances items={props.barriers} geometry={barrier} material={striped} height={0.6} />
       {props.speedSigns.map((sign, i) => (
         <Sign key={i} at={sign.at} kmh={sign.kmh} />

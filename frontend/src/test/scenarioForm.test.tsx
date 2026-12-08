@@ -47,9 +47,10 @@ describe('scenario form', () => {
     await user.type(await screen.findByLabelText('Name'), 'Evening');
     await user.click(screen.getByRole('radio', { name: 'synchro_town' }));
     await user.click(screen.getByRole('button', { name: 'Add incident' }));
-    await user.selectOptions(screen.getByLabelText('Incident type'), 'ROAD_BLOCKAGE');
+    await user.selectOptions(screen.getByLabelText('Incident type'), 'ROAD_WORKS');
     await screen.findByRole('option', { name: 'Main Boulevard, eastbound' });
     await user.selectOptions(screen.getByLabelText('Road'), 'eb');
+    await user.selectOptions(screen.getByLabelText('Lane'), '0');
     await user.click(screen.getByRole('button', { name: 'Save scenario' }));
 
     await waitFor(() => {
@@ -57,7 +58,7 @@ describe('scenario form', () => {
     });
     expect(sent).toMatchObject({
       name: 'Evening',
-      incidents: [{ type: 'ROAD_BLOCKAGE', target_edge_id: 'eb', duration_sec: 300 }],
+      incidents: [{ type: 'ROAD_WORKS', target_edge_id: 'eb', duration_sec: 600, severity: 60 }],
     });
   });
 

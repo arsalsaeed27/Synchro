@@ -61,6 +61,8 @@ const LOCATORS: Readonly<Record<IncidentType, (context: Context) => Spot | null>
   ROAD_BLOCKAGE: ({ lanes }) => along(lanes[0], 22, 30),
   SPEED_RESTRICTION: ({ lanes }) => along(lanes[0], 12, 22),
   DEMAND_SURGE: ({ lanes }) => along(lanes[0], 25, 30),
+  ROAD_WORKS: ({ incident, lanes }) =>
+    along(lanes.find((l) => l.index === incident.lane) ?? lanes[0], Infinity, 40),
   BREAKDOWN: ({ incident, lanes }) => stalled(lanes, incident.lane),
   ACCIDENT: ({ incident, lanes }) => stalled(lanes, incident.lane),
   RAIN: () => null, // rain is everywhere: there is no spot to fly to

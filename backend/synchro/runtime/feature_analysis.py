@@ -24,7 +24,7 @@ from synchro.domain.incidents import (
     EmergencyVehicle,
     IncidentSpec,
     RainShower,
-    RoadBlockage,
+    RoadWorks,
     SpeedRestriction,
 )
 from synchro.domain.network_spec import load_network
@@ -86,7 +86,7 @@ def isolated_incidents() -> tuple[tuple[str, IncidentSpec], ...]:
         (CONTROL, SpeedRestriction(**at("wb_e_j3", 180), max_speed_mps=100.0)),
         ("BREAKDOWN", Breakdown(**at("wb_e_j3", 180), lane_index=1)),
         ("ACCIDENT", Accident(**at("wb_e_j3", 180), lane_index=1, vehicles=3)),
-        ("ROAD_BLOCKAGE", RoadBlockage(**at("eb_p2_j2", 60))),
+        ("ROAD_WORKS", RoadWorks(**at("eb_p2_j2", 60))),
         ("DEMAND_SURGE", DemandSurge(**at("wb_p1_j1", 180))),
         ("EMERGENCY_VEHICLE", EmergencyVehicle(**at("eb_p3_j3", 180))),
         ("RAIN", RainShower(**at("eb_w_p1", 180))),
