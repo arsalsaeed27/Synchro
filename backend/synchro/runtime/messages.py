@@ -24,6 +24,7 @@ from synchro.domain.value_objects import (
     TimingLimits,
 )
 from synchro.ids import IncidentId, RunId
+from synchro.runtime.incident_impact import IncidentImpact
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +137,13 @@ class MetricsSampled(Event):
     """Per-junction metric samples taken since the previous message."""
 
     samples: tuple[MetricSnapshot, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ImpactsMeasured(Event):
+    """Before / during / after figures of the run's incidents."""
+
+    impacts: tuple[IncidentImpact, ...]
 
 
 @dataclass(frozen=True, slots=True)

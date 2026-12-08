@@ -24,7 +24,14 @@ def start_run(
     body: schemas.RunCreate, user: Operator, simulations: Simulations
 ) -> schemas.RunAccepted:
     """The run is queued and a worker process starts it. 429 when all workers are busy."""
-    run = simulations.start_run(body.scenario_id, body.mode, body.speed, user.id)
+    run = simulations.start_run(
+        body.scenario_id,
+        body.mode,
+        body.speed,
+        user.id,
+        auto_incidents=body.auto_incidents,
+        weather=body.weather,
+    )
     return schemas.RunAccepted(run_id=run.id, status=RunStatus.QUEUED)
 
 

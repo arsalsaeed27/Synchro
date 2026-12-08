@@ -68,6 +68,8 @@ class FakeSimulator:
     routes: dict[str, tuple[EdgeId, ...]] = field(default_factory=dict)
     rerouted_around: list[EdgeId] = field(default_factory=list)
     added: list[tuple[float, str, str]] = field(default_factory=list)  # (time, route, vtype)
+    stopped: dict[VehicleId, tuple[str, int, float]] = field(default_factory=dict)
+    raining: bool = False
     _junctions: dict[TlsId, JunctionSpec] = field(default_factory=dict)
     _state: dict[TlsId, dict[str, _Approach]] = field(default_factory=dict)
     _sumo_phase: dict[TlsId, int] = field(default_factory=dict)
@@ -220,6 +222,22 @@ class FakeSimulator:
         ids = tuple(VehicleId(f"{route_id}.added.{len(self.added) + k}") for k in range(n))
         self.added += [(self.now, route_id, vtype)] * n
         return ids
+
+    def lane_length(self, lane_id: LaneId) -> float:
+        return 100.0
+
+    def add_stopped_vehicle(
+        self, route_id: str, vtype: str, lane_index: int, position: float
+    ) -> VehicleId:
+        vehicle = VehicleId(f"{route_id}.stopped.{len(self.stopped)}.{position:.1f}")
+        self.stopped[vehicle] = (vtype, lane_index, position)
+        return vehicle
+
+    def remove_vehicle(self, vehicle_id: VehicleId) -> None:
+        del self.stopped[vehicle_id]
+
+    def set_rain(self, raining: bool) -> None:
+        self.raining = raining
 
     def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
         if self.signal_script is None:

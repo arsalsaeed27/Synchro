@@ -10,6 +10,7 @@ from synchro.runtime.messages import (
     DecisionMade,
     Event,
     FrameProduced,
+    ImpactsMeasured,
     IncidentChanged,
     IncidentRejected,
     MetricsSampled,
@@ -76,6 +77,8 @@ def dispatch(event: Event, listener: ProcessRunListener) -> None:
             listener.on_incident_ended(event.change)
     elif isinstance(event, IncidentRejected):
         listener.on_rejected(event.incident_id, event.reason)
+    elif isinstance(event, ImpactsMeasured):
+        listener.on_incident_impacts(event.impacts)
     elif isinstance(event, StateChanged):
         listener.on_state(event.paused, event.speed.value, event.sim_time_sec)
     elif isinstance(event, RunStarted):

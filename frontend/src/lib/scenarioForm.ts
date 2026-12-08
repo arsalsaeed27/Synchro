@@ -48,8 +48,9 @@ export function draftFrom(scenario: Scenario): ScenarioDraft {
       edge: i.target_edge_id,
       start: String(i.start_at_sec),
       duration: String(i.duration_sec),
-      severity:
-        i.type === 'DEMAND_SURGE' || i.type === 'SPEED_RESTRICTION' ? String(i.severity) : '',
+      severity: ['DEMAND_SURGE', 'SPEED_RESTRICTION', 'ACCIDENT'].includes(i.type)
+        ? String(i.severity)
+        : '',
       lane: i.lane_index === null ? '' : String(i.lane_index),
     })),
   };

@@ -7,4 +7,6 @@
     <vType id="bus" vClass="bus" length="10" maxSpeed="11" guiShape="bus" color="0.95,0.6,0.1" />
     <vType id="truck" vClass="truck" length="8" maxSpeed="11" guiShape="truck" color="0.55,0.35,0.2" />
     <vType id="ambulance" vClass="emergency" length="5" maxSpeed="20" guiShape="emergency" color="1,0.2,0.2" />
+    <vType id="breakdown" vClass="passenger" length="4.3" maxSpeed="15" guiShape="passenger" color="1,0.75,0.1" />
+    <vType id="wreck" vClass="passenger" length="4.3" minGap="0.2" maxSpeed="15" guiShape="passenger" color="0.45,0.1,0.1" />
 </additional>

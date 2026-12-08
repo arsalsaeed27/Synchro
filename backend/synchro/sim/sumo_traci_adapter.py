@@ -7,6 +7,7 @@ phase duration, so SUMO never advances a signal on its own while the runner is i
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from collections.abc import Callable, Sequence
 from functools import partial
@@ -38,6 +39,8 @@ log = logging.getLogger(__name__)
 __all__ = ["SumoSession", "SumoTraciAdapter"]
 
 HOLD_PHASE_SEC: Final = 1_000_000.0  # "forever": the runner decides when a phase ends
+RAIN_SPEED_FACTOR = 0.65  # share of the dry top speed
+RAIN_HEADWAY_FACTOR = 1.6  # time gap kept to the vehicle ahead
 CONNECT_RETRIES: Final = 10
 BRAKING_DECEL: Final = -0.5  # m/s² below which a vehicle shows brake lights
 STOPPED_SPEED: Final = 0.1  # m/s
@@ -70,6 +73,8 @@ class SumoTraciAdapter:
         self._e2: dict[str, dict[int, Any]] = {}
         self._reconnects = 0
         self._added = count()  # unique ids for vehicles inserted over TraCI
+        self._removed: set[str] = set()
+        self._dry: dict[str, tuple[float, float]] = {}  # vType values before rain
         self._reroute_tried: set[tuple[str, EdgeId]] = set()
         self._link_edges: dict[str, int] = {}  # edge id -> subscribed (shared between links)
         self._edge_vehicles: dict[str, dict[int, Any]] = {}
@@ -218,6 +223,12 @@ class SumoTraciAdapter:
             )
         completed = []
         for vid in sim[tc.VAR_ARRIVED_VEHICLES_IDS]:
+            if vid in self._removed:  # a cleared wreck is not a finished journey
+                self._depart.pop(vid, None)
+                self._acc_wait.pop(vid, None)
+                self._wait.pop(vid, None)
+                self._motion.pop(vid, None)
+                continue
             completed.append(
                 CompletedTrip(
                     VehicleId(vid),
@@ -419,6 +430,58 @@ class SumoTraciAdapter:
             return tuple(ids)
 
         return self._guarded(add)
+
+    def lane_length(self, lane_id: LaneId) -> float:
+        """Length of a lane in metres."""
+        return self._guarded(lambda: float(self._conn.lane.getLength(lane_id)))
+
+    def add_stopped_vehicle(
+        self, route_id: str, vtype: str, lane_index: int, position: float
+    ) -> VehicleId:
+        """Insert a standing vehicle and hold it there with a stop."""
+
+        def add() -> VehicleId:
+            vid = f"{route_id}.stopped.{next(self._added)}"
+            v = self._conn.vehicle
+            # one rounded value for both: a stop even 1 mm behind the insert point is refused
+            at = round(position, 2)
+            v.add(
+                vid, route_id, typeID=vtype, depart="now",
+                departLane=str(lane_index), departPos=f"{at:.2f}", departSpeed="0",
+            )  # fmt: skip
+            edge = self._conn.route.getEdges(route_id)[0]
+            v.setStop(vid, edge, pos=at, laneIndex=lane_index, duration=HOLD_PHASE_SEC)
+            return VehicleId(vid)
+
+        return self._guarded(add)
+
+    def remove_vehicle(self, vehicle_id: VehicleId) -> None:
+        """Remove a vehicle and keep it out of the trip statistics."""
+
+        def remove() -> None:
+            self._removed.add(vehicle_id)
+            # a vehicle still waiting to be inserted is not in the id list but can be removed
+            with contextlib.suppress(TraCIException):
+                self._conn.vehicle.unsubscribe(vehicle_id)  # else SUMO reports it as unknown
+            with contextlib.suppress(TraCIException):
+                self._conn.vehicle.remove(vehicle_id)
+
+        self._guarded(remove)
+
+    def set_rain(self, raining: bool) -> None:
+        """Scale every vehicle type's top speed and headway (and back)."""
+
+        def apply() -> None:
+            types = self._conn.vehicletype
+            for name in types.getIDList():
+                if name not in self._dry:
+                    self._dry[name] = (float(types.getMaxSpeed(name)), float(types.getTau(name)))
+                speed, tau = self._dry[name]
+                types.setMaxSpeed(name, speed * (RAIN_SPEED_FACTOR if raining else 1.0))
+                # headway only: raising minGap makes standing queues count as collisions
+                types.setTau(name, tau * (RAIN_HEADWAY_FACTOR if raining else 1.0))
+
+        self._guarded(apply)
 
     def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
         """Next signal and the distance to its stop line."""

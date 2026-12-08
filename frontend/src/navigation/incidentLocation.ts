@@ -44,8 +44,16 @@ function along(lane: RoadLane | undefined, distance: number, radius: number): Sp
   return { centre: point, direction, radius };
 }
 
+/** Stalled vehicles stand two thirds of the way along their lane (the backend's choice). */
+function stalled(lanes: readonly RoadLane[], index: number | null | undefined): Spot | null {
+  const lane = lanes.find((l) => l.index === index) ?? lanes[0];
+  if (!lane) return null;
+  const { point, direction } = frameAt(lane.line, (lane.length * 2) / 3);
+  return { centre: point, direction, radius: 22 };
+}
+
 // SC: dispatch over an enum — a Record keyed by IncidentType: the compiler rejects the object if
-// any of the five types has no locator (Java: an EnumMap, or an exhaustive `switch` expression).
+// any type has no locator (Java: an EnumMap, or an exhaustive `switch` expression).
 // The distances match where incidents.ts puts the cones, barriers, signs and surge marker.
 const LOCATORS: Readonly<Record<IncidentType, (context: Context) => Spot | null>> = {
   LANE_CLOSURE: ({ incident, lanes }) =>
@@ -53,6 +61,9 @@ const LOCATORS: Readonly<Record<IncidentType, (context: Context) => Spot | null>
   ROAD_BLOCKAGE: ({ lanes }) => along(lanes[0], 22, 30),
   SPEED_RESTRICTION: ({ lanes }) => along(lanes[0], 12, 22),
   DEMAND_SURGE: ({ lanes }) => along(lanes[0], 25, 30),
+  BREAKDOWN: ({ incident, lanes }) => stalled(lanes, incident.lane),
+  ACCIDENT: ({ incident, lanes }) => stalled(lanes, incident.lane),
+  RAIN: () => null, // rain is everywhere: there is no spot to fly to
   EMERGENCY_VEHICLE: ({ ambulance }) => {
     if (!ambulance) return null;
     const radians = (ambulance.angle * Math.PI) / 180;

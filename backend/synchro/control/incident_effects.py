@@ -16,10 +16,13 @@ from typing import Final
 
 from synchro.control.network_changes import NetworkChanges
 from synchro.domain.incidents import (
+    Accident,
+    Breakdown,
     DemandSurge,
     EmergencyVehicle,
     IncidentSpec,
     LaneClosure,
+    RainShower,
     RoadBlockage,
     SpeedRestriction,
 )
@@ -33,6 +36,10 @@ BLOCKAGE_CAPACITY: Final = 0.05  # SIMULATION.md §6
 MIN_CAPACITY: Final = 0.05
 CAR: Final = "car"
 AMBULANCE: Final = "ambulance"
+BROKEN_DOWN: Final = "breakdown"  # vehicle types the views draw as stalled / crashed
+WRECK: Final = "wreck"
+WRECK_SPACING_M: Final = 4.6  # car length plus the wreck type's tiny gap: bumper to bumper
+RAIN_CAPACITY: Final = 0.7
 
 
 @dataclass
@@ -125,6 +132,43 @@ def _speed_restriction(incident: SpeedRestriction, ctx: IncidentContext) -> Effe
         ctx.changes.limit_speed(lane, incident.max_speed_mps)
     factor = max(MIN_CAPACITY, min(1.0, incident.max_speed_mps / old))
     return Effect(ctx.changes, capacity_factor=factor)
+
+
+def _stalled(
+    incident: IncidentSpec, ctx: IncidentContext, lane_index: int, vtype: str, count: int
+) -> Effect:
+    """Stand ``count`` vehicles in one lane, the first about two thirds along the edge."""
+    edge = incident.target_edge_id
+    lanes = ctx.sim.edge_lanes(edge)
+    if lane_index >= len(lanes) or lanes[lane_index] not in car_lanes(ctx.sim, edge):
+        raise InvalidTargetError(f"{edge} has no open car lane {lane_index}")
+    total = len(car_lanes(ctx.sim, edge))
+    ctx.changes.claim_lane(lanes[lane_index])
+    length = ctx.sim.lane_length(lanes[lane_index])
+    front = max(min(length - 1.0, count * WRECK_SPACING_M), length * 2 / 3)
+    route_id = f"stalled_{incident.incident_id}"
+    ctx.sim.add_route(route_id, (edge,))
+    for i in range(count):
+        position = front - i * WRECK_SPACING_M
+        if position >= WRECK_SPACING_M:
+            ctx.changes.stop_vehicle(route_id, vtype, lane_index, position)
+    return Effect(ctx.changes, closed_lanes=1, total_lanes=max(1, total))
+
+
+@apply_incident.register
+def _breakdown(incident: Breakdown, ctx: IncidentContext) -> Effect:
+    return _stalled(incident, ctx, incident.lane_index, BROKEN_DOWN, 1)
+
+
+@apply_incident.register
+def _accident(incident: Accident, ctx: IncidentContext) -> Effect:
+    return _stalled(incident, ctx, incident.lane_index, WRECK, incident.vehicles)
+
+
+@apply_incident.register
+def _rain(incident: RainShower, ctx: IncidentContext) -> Effect:
+    ctx.changes.rain(LaneId("network"))
+    return Effect(ctx.changes, capacity_factor=RAIN_CAPACITY)
 
 
 @apply_incident.register

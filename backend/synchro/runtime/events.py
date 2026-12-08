@@ -15,6 +15,7 @@ from synchro.domain.value_objects import (
     RunSummary,
 )
 from synchro.ids import TlsId
+from synchro.runtime.incident_impact import IncidentImpact
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +54,9 @@ class RunEventListener(ABC):
 
     def on_incident_rejected(self, incident: IncidentSpec, reason: str) -> None:  # noqa: B027
         """Called when an incident could not be applied (default: ignore)."""
+
+    def on_incident_impacts(self, impacts: Sequence[IncidentImpact]) -> None:  # noqa: B027
+        """Called once, just before the run ends (default: ignore)."""
 
     def on_metrics(self, samples: Sequence[MetricSnapshot]) -> None:  # noqa: B027
         """Called with new metric samples (used across the process boundary; default: ignore)."""

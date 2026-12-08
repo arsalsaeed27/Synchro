@@ -296,6 +296,9 @@ class SimulationRunner:
                 # put back before SUMO is closed.
                 self._restore_incidents(sim, t)
         summary = self.collector.summary(duration)
+        impacts = self.collector.impacts()
+        for listener in self._listeners:
+            listener.on_incident_impacts(impacts)
         for listener in self._listeners:
             listener.on_run_end(summary)
         log.info(

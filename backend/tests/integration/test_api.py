@@ -191,7 +191,7 @@ async def test_geometry(api: Api) -> None:
     j2 = next(t for t in geometry["tls"] if t["id"] == "J2")
     assert [p["name"] for p in j2["phases"]] == ["E–W", "N–S", "WALK"]
     assert sorted(i for h in j2["heads"] if h["approach"] != "P" for i in h["link_indices"]) == (
-        list(range(14))
+        list(range(16))  # includes the two U-turn links
     )
     assert geometry["school_zone"] == ["j2s_in", "j2s_out"]
     assert geometry["one_way"] == ["j3n_in", "svc"]
@@ -392,6 +392,16 @@ async def test_coordination_is_locked_to_the_mode(
             await api.client.post("/api/runs", json={**body, **extra}, headers=api.analyst), 202
         )
         assert launcher.jobs[RunId(run["run_id"])].scenario.coordination_enabled is locked
+
+
+async def test_a_run_can_add_automatic_incidents_and_rain(api: Api, launcher: FakeLauncher) -> None:
+    body = {"scenario_id": TOWN_SCENARIO, "mode": "ADAPTIVE", "weather": "RAIN"}
+    run = expect(await api.client.post("/api/runs", json=body, headers=api.analyst), 202)
+    url = f"/api/runs/{run['run_id']}"
+    stored = expect(await api.client.get(f"{url}/incidents", headers=api.viewer), 200)
+    assert [(i["type"], i["automatic"], i["impact"]) for i in stored] == [("RAIN", True, None)]
+    assert len(launcher.jobs[RunId(run["run_id"])].incidents) == 1
+    assert expect(await api.client.get(url, headers=api.viewer), 200)["weather"] == "RAIN"
 
 
 async def test_capacity_is_429(api: Api, launcher: FakeLauncher) -> None:

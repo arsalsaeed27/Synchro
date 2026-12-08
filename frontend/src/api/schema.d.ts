@@ -618,6 +618,21 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * ImpactOut
+         * @description The run measured before, during and after an incident.
+         */
+        ImpactOut: {
+            /** Started Sec */
+            started_sec: number;
+            /** Ended Sec */
+            ended_sec: number;
+            before: components["schemas"]["WindowOut"];
+            during: components["schemas"]["WindowOut"];
+            after: components["schemas"]["WindowOut"];
+            /** Added Waiting Sec */
+            added_waiting_sec: number | null;
+        };
+        /**
          * IncidentIn
          * @description An incident to schedule (``start_at_sec``) or inject now.
          * @example {
@@ -644,12 +659,12 @@ export interface components {
             duration_sec: number;
             /**
              * Severity
-             * @description DEMAND_SURGE: multiplier; SPEED_RESTRICTION: km/h
+             * @description DEMAND_SURGE: multiplier; SPEED_RESTRICTION: km/h; ACCIDENT: vehicles
              */
             severity?: number | null;
             /**
              * Lane Index
-             * @description LANE_CLOSURE only
+             * @description LANE_CLOSURE, BREAKDOWN, ACCIDENT
              */
             lane_index?: number | null;
         };
@@ -679,13 +694,19 @@ export interface components {
             cleared_at: number | null;
             /** Rejected Reason */
             rejected_reason: string | null;
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+            impact?: components["schemas"]["ImpactOut"] | null;
         };
         /**
          * IncidentType
          * @description Incidents that can be scheduled or injected (SIMULATION.md §6).
          * @enum {string}
          */
-        IncidentType: "LANE_CLOSURE" | "ROAD_BLOCKAGE" | "DEMAND_SURGE" | "EMERGENCY_VEHICLE" | "SPEED_RESTRICTION";
+        IncidentType: "LANE_CLOSURE" | "ROAD_BLOCKAGE" | "DEMAND_SURGE" | "EMERGENCY_VEHICLE" | "SPEED_RESTRICTION" | "BREAKDOWN" | "ACCIDENT" | "RAIN";
         /**
          * JunctionGeometry
          * @description A junction polygon.
@@ -972,6 +993,14 @@ export interface components {
             /** @default max */
             speed: components["schemas"]["RunSpeed"];
             /**
+             * Auto Incidents
+             * @description add the seeded schedule of breakdowns, accidents, rain etc.
+             * @default false
+             */
+            auto_incidents: boolean;
+            /** @default CLEAR */
+            weather: components["schemas"]["Weather"];
+            /**
              * Coordination Enabled
              * @description optional; must be true for ADAPTIVE, false for FIXED_TIMER
              */
@@ -997,6 +1026,9 @@ export interface components {
             speed: components["schemas"]["RunSpeed"];
             /** Paused */
             paused: boolean;
+            /** Auto Incidents */
+            auto_incidents: boolean;
+            weather: components["schemas"]["Weather"];
             /** Sim Time Sec */
             sim_time_sec: number;
             /** Duration Sec */
@@ -1281,6 +1313,30 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * Weather
+         * @description Weather of a whole run; rain can also arrive as a temporary incident.
+         * @enum {string}
+         */
+        Weather: "CLEAR" | "RAIN";
+        /**
+         * WindowOut
+         * @description Traffic in one time window of a run.
+         */
+        WindowOut: {
+            /** From Sec */
+            from_sec: number;
+            /** To Sec */
+            to_sec: number;
+            /** Trips */
+            trips: number;
+            /** Waiting Sec */
+            waiting_sec: number | null;
+            /** Travel Sec */
+            travel_sec: number | null;
+            /** Queue Veh */
+            queue_veh: number | null;
         };
     };
     responses: never;

@@ -124,6 +124,24 @@ class TrafficSimulator(Protocol):
         """Insert ``n`` vehicles of ``vtype`` on an existing route now; return their ids."""
         ...
 
+    def lane_length(self, lane_id: LaneId) -> float:
+        """Length of a lane in metres."""
+        ...
+
+    def add_stopped_vehicle(
+        self, route_id: str, vtype: str, lane_index: int, position: float
+    ) -> VehicleId:
+        """Put a vehicle on the route's first edge that stands at ``position`` until removed."""
+        ...
+
+    def remove_vehicle(self, vehicle_id: VehicleId) -> None:
+        """Take a vehicle away; it never counts as a completed trip."""
+        ...
+
+    def set_rain(self, raining: bool) -> None:
+        """Lower top speeds and lengthen gaps for every vehicle type, or restore them."""
+        ...
+
     def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
         """The next signal on the vehicle's route; None if it is not driving or has none left."""
         ...

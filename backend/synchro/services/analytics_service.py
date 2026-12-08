@@ -22,7 +22,7 @@ from synchro.errors import ConflictError, NotFoundError, SimulationError
 from synchro.ids import RunId
 from synchro.repositories.entity_repositories import ComparisonRepository, RunRepository
 from synchro.services.scenario_service import incident_data
-from synchro.services.simulation_service import SimulationService
+from synchro.services.simulation_service import RunOptions, SimulationService
 
 MAY_START_BASELINE: Final = frozenset({Role.ADMIN, Role.ANALYST})
 # (API name, RunSummary field, label)
@@ -101,16 +101,21 @@ class AnalyticsService:
             else ControlMode.ADAPTIVE
         )
         seed = run.scenario.random_seed
-        other = self._runs.find_baseline(run.scenario_id, seed, other_mode)
+        options: RunOptions = {"auto_incidents": run.auto_incidents, "weather": run.weather}
+        other = self._runs.find_baseline(run.scenario_id, seed, other_mode, **options)
         if other is None:
             pending = self._runs.find_baseline(
-                run.scenario_id, seed, other_mode, (RunStatus.QUEUED, RunStatus.RUNNING)
+                run.scenario_id,
+                seed,
+                other_mode,
+                (RunStatus.QUEUED, RunStatus.RUNNING),
+                **options,
             )
             if pending is None:
                 if role not in MAY_START_BASELINE:
                     raise NotFoundError(f"No {other_mode.value} run to compare run {run_id} with")
                 pending = self._simulation.start_run(
-                    run.scenario_id, other_mode, RunSpeed.MAX, user_id
+                    run.scenario_id, other_mode, RunSpeed.MAX, user_id, **options
                 )
             return BaselinePending(RunId(pending.id), pending.status)
         adaptive, baseline = (

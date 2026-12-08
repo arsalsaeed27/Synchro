@@ -74,6 +74,14 @@ export function incidentProps(
           label: `DEMAND SURGE ×${incident.severity ?? 2.5}`,
         });
         break;
+      case 'BREAKDOWN':
+      case 'ACCIDENT': {
+        // warning cones behind the stalled vehicles, which the stream itself draws
+        const hit = lanes.find((l) => l.index === incident.lane) ?? kerb;
+        const front = (hit.length * 2) / 3;
+        for (const back of [17, 21]) if (front > back) cones.push(spot(hit, front - back));
+        break;
+      }
       default:
         break; // an ambulance is a vehicle of its own
     }

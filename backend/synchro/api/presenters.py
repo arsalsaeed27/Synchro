@@ -82,6 +82,8 @@ def run_out(run: SimulationRun) -> schemas.RunOut:
         status=run.status,
         speed=run.speed,
         paused=run.paused,
+        auto_incidents=run.auto_incidents,
+        weather=run.weather,
         sim_time_sec=run.sim_time_sec,
         duration_sec=scenario.duration_sec,
         error_message=run.error_message,

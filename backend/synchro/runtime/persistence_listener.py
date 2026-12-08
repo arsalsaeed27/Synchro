@@ -32,6 +32,7 @@ from synchro.repositories.entity_repositories import (
     MetricRepository,
     RunRepository,
 )
+from synchro.runtime.incident_impact import IncidentImpact
 from synchro.runtime.process_events import ProcessRunListener
 
 log = logging.getLogger(__name__)
@@ -232,6 +233,11 @@ class RunPersister(ProcessRunListener):
     def on_incident_ended(self, event: IncidentEvent) -> None:
         """Record when it was cleared."""
         self._incident(event.incident.incident_id, cleared_at=int(event.time_sec))
+
+    def on_incident_impacts(self, impacts: Sequence[IncidentImpact]) -> None:
+        """Store each incident's before / during / after figures."""
+        for impact in impacts:
+            self._incident(impact.incident_id, impact=impact.to_dict())
 
     def on_rejected(self, incident_id: IncidentId, reason: str) -> None:
         """Record why it never happened."""

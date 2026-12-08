@@ -19,7 +19,7 @@ from typing import Any, TextIO
 from sqlalchemy.exc import SQLAlchemyError
 
 from synchro.config import NETWORK_BUILD_SCRIPT, Settings, get_settings
-from synchro.domain.enums import ControlMode, DemandType, RunSpeed
+from synchro.domain.enums import ControlMode, DemandType, RunSpeed, Weather
 from synchro.domain.incidents import (
     DemandSurge,
     EmergencyVehicle,
@@ -35,6 +35,8 @@ from synchro.ids import EdgeId, IncidentId, RunId
 from synchro.logging_context import LOG_FORMAT, RunIdFilter
 from synchro.repositories.database import Database
 from synchro.runtime.comparison import ComparisonRecord, compare_scenario, run_once
+from synchro.services.auto_incidents import automatic_incidents
+from synchro.services.incident_rules import to_spec
 from synchro.services.seed_service import SeedService
 from synchro.sim.demand_generator import DemandGenerator
 from synchro.sim.geometry import cached_geometry
@@ -221,10 +223,26 @@ def compare(
     duration: int,
     coordination: bool = True,
     incidents: Sequence[IncidentSpec] = (),
+    auto: bool = False,
+    weather: Weather = Weather.CLEAR,
 ) -> ComparisonRecord:
-    """Run fixed-timer then adaptive on identical demand."""
+    """Run fixed-timer then adaptive on identical demand and identical disruption."""
     scenario = _scenario(network, scenario_name, seed, duration, coordination)
+    incidents = (*incidents, *disruption(settings, scenario, auto, weather))
     return compare_scenario(settings, scenario, incidents)
+
+
+def disruption(
+    settings: Settings, scenario: ScenarioSpec, auto: bool, weather: Weather
+) -> list[IncidentSpec]:
+    """The automatic incidents of a command-line run (ids from 1000, clear of --incident)."""
+    if not auto and weather is Weather.CLEAR:
+        return []
+    network = load_network(settings.networks_dir, scenario.network)
+    planned = automatic_incidents(
+        network, scenario.random_seed, scenario.duration_sec, auto, weather
+    )
+    return [to_spec(data, n) for n, data in enumerate(planned, 1000)]
 
 
 def compare_all(
@@ -234,12 +252,16 @@ def compare_all(
     seed: int,
     duration: int,
     coordination: bool = True,
+    auto: bool = False,
+    weather: Weather = Weather.CLEAR,
 ) -> list[ComparisonRecord]:
     """Every network x scenario, printing each table as soon as it is ready."""
     records = []
     for network in networks:
         for scenario_name in scenarios:
-            record = compare(settings, network, scenario_name, seed, duration, coordination)
+            record = compare(
+                settings, network, scenario_name, seed, duration, coordination, (), auto, weather
+            )
             _out(format_comparison(_title(record), record.fixed, record.adaptive) + "\n")
             records.append(record)
     return records
@@ -286,6 +308,10 @@ def _parser() -> argparse.ArgumentParser:
             help="adaptive control without the spillback guard and green wave",
         )
         c.add_argument("--incident", action="append", default=[], help=INCIDENT_HELP)
+        c.add_argument(
+            "--auto-incidents", action="store_true", help="add the seeded incident schedule"
+        )
+        c.add_argument("--weather", choices=["clear", "rain"], default="clear")
         if name == "run":
             c.add_argument("--mode", required=True, choices=sorted(MODES))
             c.add_argument("--speed", choices=[s.value for s in RunSpeed], default="max")
@@ -305,6 +331,7 @@ def run_compare(
 ) -> None:
     """The ``compare`` command: one scenario, or all of them with ``--all``."""
     coordination = not args.no_coordination
+    auto, weather = args.auto_incidents, Weather(args.weather.upper())
     if args.all:
         if incidents:
             raise DomainValidationError("--incident needs one network; do not combine with --all")
@@ -315,12 +342,22 @@ def run_compare(
             DEFAULT_SEED if args.seed is None else args.seed,
             args.duration,
             coordination,
+            auto,
+            weather,
         )
     else:
         if not (args.network and args.scenario and args.seed is not None):
             raise DomainValidationError("compare needs --network, --scenario and --seed, or --all")
         record = compare(
-            settings, args.network, args.scenario, args.seed, args.duration, coordination, incidents
+            settings,
+            args.network,
+            args.scenario,
+            args.seed,
+            args.duration,
+            coordination,
+            incidents,
+            auto,
+            weather,
         )
         _out(format_comparison(_title(record), record.fixed, record.adaptive))
         records = [record]
@@ -354,7 +391,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 routes,
                 RunSpeed(args.speed),
                 args.gui,
-                incidents,
+                [
+                    *incidents,
+                    *disruption(
+                        settings, scenario, args.auto_incidents, Weather(args.weather.upper())
+                    ),
+                ],
             )
             _out(f"SYNCHRO run | {scenario.name} | {mode.value} | {args.duration} s\n")
             _out("\n".join(f"{label:<24}{value:>12}" for label, value in _summary_rows(summary)))

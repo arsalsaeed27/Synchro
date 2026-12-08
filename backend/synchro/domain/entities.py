@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -28,6 +29,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -40,6 +42,7 @@ from synchro.domain.enums import (
     Role,
     RunSpeed,
     RunStatus,
+    Weather,
 )
 
 NAMING = {
@@ -247,6 +250,10 @@ class SimulationRun(Base):
     )
     speed: Mapped[RunSpeed] = mapped_column(_enum(RunSpeed, "run_speed"), default=RunSpeed.MAX)
     paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_incidents: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    weather: Mapped[Weather] = mapped_column(
+        _enum(Weather, "weather"), default=Weather.CLEAR, server_default="CLEAR"
+    )
     sim_time_sec: Mapped[int] = mapped_column(Integer, default=0)
     error_message: Mapped[str | None] = mapped_column(Text, default=None)
     started_by_id: Mapped[int | None] = mapped_column(
@@ -336,6 +343,9 @@ class Incident(Base):
     applied_at: Mapped[int | None] = mapped_column(Integer, default=None)  # simulation seconds
     cleared_at: Mapped[int | None] = mapped_column(Integer, default=None)  # simulation seconds
     rejected_reason: Mapped[str | None] = mapped_column(Text, default=None)
+    automatic: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # before / during / after figures (IncidentImpact.to_dict), filled when the run ends
+    impact: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
 
 
 class ComparisonResult(Base):

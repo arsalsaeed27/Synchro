@@ -61,6 +61,8 @@ function Launcher({
   const [scenarioId, setScenarioId] = useState(first?.id ?? 0);
   const [mode, setMode] = useState<ControlMode>('ADAPTIVE');
   const [speed, setSpeed] = useState<RunSpeed>('3x');
+  const [autoIncidents, setAutoIncidents] = useState(true);
+  const [raining, setRaining] = useState(false);
   // null means "as the scenario has it"
   const [seedText, setSeedText] = useState<string | null>(null);
 
@@ -101,6 +103,8 @@ function Launcher({
         mode,
         speed,
         coordination_enabled: coordination,
+        auto_incidents: autoIncidents,
+        weather: raining ? 'RAIN' : 'CLEAR',
       });
       navigate(`/runs/${run.run_id}`);
     } catch {
@@ -189,6 +193,36 @@ function Launcher({
               Set by the control mode: always on for adaptive, always off for fixed-timer.
             </p>
           </div>
+          <div>
+            <label className="flex min-h-touch items-center gap-2">
+              <input
+                type="checkbox"
+                checked={autoIncidents}
+                onChange={(e) => {
+                  setAutoIncidents(e.target.checked);
+                }}
+              />
+              Automatic incidents
+            </label>
+            <p className="text-sm text-muted">
+              Breakdowns, accidents, blockages, surges, ambulances and rain, fixed by the seed.
+            </p>
+          </div>
+          <Field label="Weather">
+            {(control) => (
+              <select
+                {...control}
+                className="input"
+                value={raining ? 'RAIN' : 'CLEAR'}
+                onChange={(e) => {
+                  setRaining(e.target.value === 'RAIN');
+                }}
+              >
+                <option value="CLEAR">Clear</option>
+                <option value="RAIN">Rain for the whole run</option>
+              </select>
+            )}
+          </Field>
           <Field label="Seed" error={seedOk ? undefined : 'A whole number from 0.'}>
             {(control) => (
               <input

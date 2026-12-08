@@ -150,3 +150,17 @@
 - **Root cause:** `Literal[True]` matches by equality, and `1 == True` in Python, so strictness was lost.
 - **Fix:** `Annotated[StrictBool, AfterValidator(...)]` (`LockedOn` in `api/schemas.py`).
 - **Test:** the `1` and `False` cases of `test_invalid_scenarios_are_422`.
+
+## BUG-020 · The first second of rain teleported dozens of vehicles
+- **Symptom:** a disrupted run logged "Teleporting vehicle ...; collision" for many vehicles at the second the rain started.
+- **How traced:** every warning carried the same time stamp as the "incident applied: rain" line, with gaps of about -1.25 m.
+- **Root cause:** rain multiplied the vehicle types' `minGap`; vehicles already queued at the old gap were suddenly closer than allowed, which SUMO treats as a collision.
+- **Fix:** rain changes top speed and `tau` (time headway) only (`SumoTraciAdapter.set_rain`).
+- **Test:** `test_sumo_disruption.py`; the comparison run is also checked for collision warnings.
+
+## BUG-021 · A breakdown ended the whole run
+- **Symptom:** `stop for vehicle 'stalled_...' on lane 'wb_j2_p1_0' is not downstream the current route`, then a traceback.
+- **How traced:** the same call worked on another edge; the difference was a position with more than two decimals.
+- **Root cause:** the vehicle was inserted at the position rounded to 2 decimals but told to stop at the unrounded one, which could lie just behind it.
+- **Fix:** round once and use that value for both (`add_stopped_vehicle`).
+- **Test:** `test_a_broken_down_vehicle_stands_then_disappears` uses an awkward fraction.

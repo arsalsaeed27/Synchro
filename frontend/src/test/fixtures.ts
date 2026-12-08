@@ -84,6 +84,8 @@ export const run: Run = {
   status: 'COMPLETED',
   speed: 'max',
   paused: false,
+  auto_incidents: false,
+  weather: 'CLEAR',
   sim_time_sec: 900,
   duration_sec: 900,
   error_message: null,

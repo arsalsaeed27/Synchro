@@ -1,7 +1,7 @@
 /** The inputs of one incident, shared by the scenario schedule and live injection. */
 import type { IncidentType } from '@/api/types';
 import { INCIDENT_LABEL } from '@/lib/format';
-import { defaultSeverity, type Errors, type IncidentDraft } from '@/lib/validation';
+import { defaultSeverity, takesLane, type Errors, type IncidentDraft } from '@/lib/validation';
 import type { Road } from '@/map/geometry';
 
 import { Field } from './Field';
@@ -27,7 +27,9 @@ export function IncidentFields({ draft, roads, errors, scheduled, onChange }: Pr
       ? 'Demand multiplier'
       : draft.type === 'SPEED_RESTRICTION'
         ? 'Speed limit (km/h)'
-        : null;
+        : draft.type === 'ACCIDENT'
+          ? 'Vehicles involved'
+          : null;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -69,7 +71,7 @@ export function IncidentFields({ draft, roads, errors, scheduled, onChange }: Pr
           </select>
         )}
       </Field>
-      {draft.type === 'LANE_CLOSURE' && (
+      {takesLane(draft.type) && (
         <Field label="Lane" error={errors.lane} hint="Lane 0 is the kerb (left-most) lane.">
           {(control) => (
             <select

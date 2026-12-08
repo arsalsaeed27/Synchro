@@ -18,6 +18,9 @@ export const INCIDENT_LABEL: Readonly<Record<IncidentType, string>> = {
   SPEED_RESTRICTION: 'Speed restriction',
   DEMAND_SURGE: 'Demand surge',
   EMERGENCY_VEHICLE: 'Ambulance',
+  BREAKDOWN: 'Breakdown',
+  ACCIDENT: 'Accident',
+  RAIN: 'Rain',
 };
 
 /** Label for an incident type that arrived as plain text (the stream). */

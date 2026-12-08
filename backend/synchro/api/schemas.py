@@ -36,6 +36,7 @@ from synchro.domain.enums import (
     Role,
     RunSpeed,
     RunStatus,
+    Weather,
 )
 from synchro.domain.value_objects import DEFAULT_VEHICLE_MIX
 from synchro.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
@@ -303,9 +304,34 @@ class IncidentIn(Input):
     start_at_sec: StrictInt = Field(default=0, ge=0)
     duration_sec: StrictInt = Field(default=300, gt=0)
     severity: StrictFloat | None = Field(
-        default=None, description="DEMAND_SURGE: multiplier; SPEED_RESTRICTION: km/h"
+        default=None,
+        description="DEMAND_SURGE: multiplier; SPEED_RESTRICTION: km/h; ACCIDENT: vehicles",
     )
-    lane_index: StrictInt | None = Field(default=None, ge=0, description="LANE_CLOSURE only")
+    lane_index: StrictInt | None = Field(
+        default=None, ge=0, description="LANE_CLOSURE, BREAKDOWN, ACCIDENT"
+    )
+
+
+class WindowOut(Dto):
+    """Traffic in one time window of a run."""
+
+    from_sec: float
+    to_sec: float
+    trips: int
+    waiting_sec: float | None
+    travel_sec: float | None
+    queue_veh: float | None
+
+
+class ImpactOut(Dto):
+    """The run measured before, during and after an incident."""
+
+    started_sec: float
+    ended_sec: float
+    before: WindowOut
+    during: WindowOut
+    after: WindowOut
+    added_waiting_sec: float | None
 
 
 class IncidentOut(Dto):
@@ -322,6 +348,8 @@ class IncidentOut(Dto):
     applied_at: int | None
     cleared_at: int | None
     rejected_reason: str | None
+    automatic: bool = False
+    impact: ImpactOut | None = None
 
 
 def _must_be_on(value: bool) -> bool:
@@ -404,6 +432,10 @@ class RunCreate(Input):
     scenario_id: StrictInt
     mode: ControlMode
     speed: RunSpeed = RunSpeed.MAX
+    auto_incidents: StrictBool = Field(
+        default=False, description="add the seeded schedule of breakdowns, accidents, rain etc."
+    )
+    weather: Weather = Weather.CLEAR
     coordination_enabled: StrictBool | None = Field(
         default=None, description="optional; must be true for ADAPTIVE, false for FIXED_TIMER"
     )
@@ -464,6 +496,8 @@ class RunOut(Dto):
     status: RunStatus
     speed: RunSpeed
     paused: bool
+    auto_incidents: bool
+    weather: Weather
     sim_time_sec: int
     duration_sec: int
     error_message: str | None

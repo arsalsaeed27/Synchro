@@ -1,0 +1,355 @@
+{
+  "seed": 2026,
+  "duration_sec": 3600,
+  "coordination": true,
+  "comparisons": [
+    {
+      "network": "demo_junction",
+      "scenario": "ROUTINE",
+      "fixed": {
+        "avg_waiting_time_sec": 14.28,
+        "avg_queue_length": 6.49,
+        "max_queue_length": 30,
+        "avg_travel_time_sec": 70.1,
+        "throughput_veh": 1433,
+        "vehicles_completed": 1433,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 5.31,
+        "avg_queue_length": 2.35,
+        "max_queue_length": 10,
+        "avg_travel_time_sec": 60.41,
+        "throughput_veh": 1433,
+        "vehicles_completed": 1433,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -62.82,
+        "queue": -63.79,
+        "max_queue": -66.67,
+        "travel_time": -13.82,
+        "throughput": 0.0
+      }
+    },
+    {
+      "network": "demo_junction",
+      "scenario": "RUSH_HOUR",
+      "fixed": {
+        "avg_waiting_time_sec": 43.92,
+        "avg_queue_length": 26.95,
+        "max_queue_length": 59,
+        "avg_travel_time_sec": 114.38,
+        "throughput_veh": 2391,
+        "vehicles_completed": 2391,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 9.79,
+        "avg_queue_length": 7.6,
+        "max_queue_length": 32,
+        "avg_travel_time_sec": 71.53,
+        "throughput_veh": 2462,
+        "vehicles_completed": 2462,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -77.71,
+        "queue": -71.8,
+        "max_queue": -45.76,
+        "travel_time": -37.46,
+        "throughput": 2.97
+      }
+    },
+    {
+      "network": "demo_junction",
+      "scenario": "SCHOOL_DISMISSAL",
+      "fixed": {
+        "avg_waiting_time_sec": 14.28,
+        "avg_queue_length": 6.49,
+        "max_queue_length": 30,
+        "avg_travel_time_sec": 70.1,
+        "throughput_veh": 1433,
+        "vehicles_completed": 1433,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 5.31,
+        "avg_queue_length": 2.35,
+        "max_queue_length": 10,
+        "avg_travel_time_sec": 60.41,
+        "throughput_veh": 1433,
+        "vehicles_completed": 1433,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -62.82,
+        "queue": -63.79,
+        "max_queue": -66.67,
+        "travel_time": -13.82,
+        "throughput": 0.0
+      }
+    },
+    {
+      "network": "demo_junction",
+      "scenario": "UNEVEN",
+      "fixed": {
+        "avg_waiting_time_sec": 29.06,
+        "avg_queue_length": 12.72,
+        "max_queue_length": 42,
+        "avg_travel_time_sec": 92.77,
+        "throughput_veh": 1898,
+        "vehicles_completed": 1898,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 7.62,
+        "avg_queue_length": 4.78,
+        "max_queue_length": 23,
+        "avg_travel_time_sec": 68.81,
+        "throughput_veh": 1904,
+        "vehicles_completed": 1904,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -73.78,
+        "queue": -62.42,
+        "max_queue": -45.24,
+        "travel_time": -25.83,
+        "throughput": 0.32
+      }
+    },
+    {
+      "network": "synchro_town",
+      "scenario": "ROUTINE",
+      "fixed": {
+        "avg_waiting_time_sec": 28.45,
+        "avg_queue_length": 4.71,
+        "max_queue_length": 32,
+        "avg_travel_time_sec": 93.27,
+        "throughput_veh": 2006,
+        "vehicles_completed": 2006,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 7.27,
+        "avg_queue_length": 1.47,
+        "max_queue_length": 10,
+        "avg_travel_time_sec": 69.0,
+        "throughput_veh": 2015,
+        "vehicles_completed": 2015,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -74.45,
+        "queue": -68.79,
+        "max_queue": -68.75,
+        "travel_time": -26.02,
+        "throughput": 0.45
+      }
+    },
+    {
+      "network": "synchro_town",
+      "scenario": "RUSH_HOUR",
+      "fixed": {
+        "avg_waiting_time_sec": 70.18,
+        "avg_queue_length": 13.87,
+        "max_queue_length": 49,
+        "avg_travel_time_sec": 156.21,
+        "throughput_veh": 3180,
+        "vehicles_completed": 3180,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 13.82,
+        "avg_queue_length": 4.0,
+        "max_queue_length": 28,
+        "avg_travel_time_sec": 81.71,
+        "throughput_veh": 3354,
+        "vehicles_completed": 3354,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -80.31,
+        "queue": -71.16,
+        "max_queue": -42.86,
+        "travel_time": -47.69,
+        "throughput": 5.47
+      }
+    },
+    {
+      "network": "synchro_town",
+      "scenario": "SCHOOL_DISMISSAL",
+      "fixed": {
+        "avg_waiting_time_sec": 29.19,
+        "avg_queue_length": 5.03,
+        "max_queue_length": 36,
+        "avg_travel_time_sec": 94.88,
+        "throughput_veh": 2100,
+        "vehicles_completed": 2100,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 12.49,
+        "avg_queue_length": 2.28,
+        "max_queue_length": 26,
+        "avg_travel_time_sec": 78.67,
+        "throughput_veh": 2107,
+        "vehicles_completed": 2107,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -57.21,
+        "queue": -54.67,
+        "max_queue": -27.78,
+        "travel_time": -17.08,
+        "throughput": 0.33
+      }
+    },
+    {
+      "network": "synchro_town",
+      "scenario": "UNEVEN",
+      "fixed": {
+        "avg_waiting_time_sec": 69.15,
+        "avg_queue_length": 8.45,
+        "max_queue_length": 39,
+        "avg_travel_time_sec": 161.4,
+        "throughput_veh": 2227,
+        "vehicles_completed": 2227,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 8.45,
+        "avg_queue_length": 1.74,
+        "max_queue_length": 16,
+        "avg_travel_time_sec": 75.24,
+        "throughput_veh": 2260,
+        "vehicles_completed": 2260,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -87.78,
+        "queue": -79.41,
+        "max_queue": -58.97,
+        "travel_time": -53.38,
+        "throughput": 1.48
+      }
+    },
+    {
+      "network": "murree_road",
+      "scenario": "ROUTINE",
+      "fixed": {
+        "avg_waiting_time_sec": 35.88,
+        "avg_queue_length": 6.26,
+        "max_queue_length": 34,
+        "avg_travel_time_sec": 321.53,
+        "throughput_veh": 2039,
+        "vehicles_completed": 2039,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 13.81,
+        "avg_queue_length": 2.49,
+        "max_queue_length": 13,
+        "avg_travel_time_sec": 295.93,
+        "throughput_veh": 2065,
+        "vehicles_completed": 2065,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -61.51,
+        "queue": -60.22,
+        "max_queue": -61.76,
+        "travel_time": -7.96,
+        "throughput": 1.28
+      }
+    },
+    {
+      "network": "murree_road",
+      "scenario": "RUSH_HOUR",
+      "fixed": {
+        "avg_waiting_time_sec": 51.75,
+        "avg_queue_length": 14.09,
+        "max_queue_length": 58,
+        "avg_travel_time_sec": 353.9,
+        "throughput_veh": 3314,
+        "vehicles_completed": 3314,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 17.52,
+        "avg_queue_length": 4.82,
+        "max_queue_length": 25,
+        "avg_travel_time_sec": 308.58,
+        "throughput_veh": 3360,
+        "vehicles_completed": 3360,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -66.14,
+        "queue": -65.79,
+        "max_queue": -56.9,
+        "travel_time": -12.81,
+        "throughput": 1.39
+      }
+    },
+    {
+      "network": "murree_road",
+      "scenario": "SCHOOL_DISMISSAL",
+      "fixed": {
+        "avg_waiting_time_sec": 35.88,
+        "avg_queue_length": 6.26,
+        "max_queue_length": 34,
+        "avg_travel_time_sec": 321.53,
+        "throughput_veh": 2039,
+        "vehicles_completed": 2039,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 13.81,
+        "avg_queue_length": 2.49,
+        "max_queue_length": 13,
+        "avg_travel_time_sec": 295.93,
+        "throughput_veh": 2065,
+        "vehicles_completed": 2065,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -61.51,
+        "queue": -60.22,
+        "max_queue": -61.76,
+        "travel_time": -7.96,
+        "throughput": 1.28
+      }
+    },
+    {
+      "network": "murree_road",
+      "scenario": "UNEVEN",
+      "fixed": {
+        "avg_waiting_time_sec": 38.16,
+        "avg_queue_length": 7.14,
+        "max_queue_length": 44,
+        "avg_travel_time_sec": 352.06,
+        "throughput_veh": 2189,
+        "vehicles_completed": 2189,
+        "duration_sec": 3600
+      },
+      "adaptive": {
+        "avg_waiting_time_sec": 12.17,
+        "avg_queue_length": 2.36,
+        "max_queue_length": 13,
+        "avg_travel_time_sec": 314.81,
+        "throughput_veh": 2219,
+        "vehicles_completed": 2219,
+        "duration_sec": 3600
+      },
+      "change_pct": {
+        "waiting_time": -68.11,
+        "queue": -66.95,
+        "max_queue": -70.45,
+        "travel_time": -10.58,
+        "throughput": 1.37
+      }
+    }
+  ]
+}

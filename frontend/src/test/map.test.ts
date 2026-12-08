@@ -121,6 +121,7 @@ describe('current incidents', () => {
     applied_at: null,
     cleared_at: null,
     rejected_reason: null,
+    automatic: false,
   } as const;
 
   it('trusts the stream over an older database row', () => {

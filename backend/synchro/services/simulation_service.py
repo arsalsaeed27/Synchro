@@ -6,6 +6,7 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TypedDict
 
 from sqlalchemy import ColumnElement
 
@@ -17,8 +18,9 @@ from synchro.domain.entities import (
     Scenario,
     SimulationRun,
 )
-from synchro.domain.enums import ControlMode, RunSpeed, RunStatus
+from synchro.domain.enums import ControlMode, RunSpeed, RunStatus, Weather
 from synchro.domain.incidents import IncidentSpec
+from synchro.domain.network_spec import load_network
 from synchro.domain.value_objects import ScenarioSpec
 from synchro.errors import RunNotActiveError
 from synchro.ids import IncidentId, RunId
@@ -39,6 +41,7 @@ from synchro.runtime.messages import (
     RunJob,
     RunLauncher,
 )
+from synchro.services.auto_incidents import automatic_incidents
 from synchro.services.incident_rules import (
     IncidentData,
     check_no_overlap,
@@ -70,6 +73,13 @@ def scenario_spec(scenario: Scenario, mode: ControlMode) -> ScenarioSpec:
     )
 
 
+class RunOptions(TypedDict):
+    """The disruption settings of a run."""
+
+    auto_incidents: bool
+    weather: Weather
+
+
 class SimulationService:
     """Use cases around simulation runs."""
 
@@ -93,7 +103,13 @@ class SimulationService:
 
     # -------------------------------------------------------------------------------- start
     def start_run(
-        self, scenario_id: int, mode: ControlMode, speed: RunSpeed, user_id: int | None
+        self,
+        scenario_id: int,
+        mode: ControlMode,
+        speed: RunSpeed,
+        user_id: int | None,
+        auto_incidents: bool = False,
+        weather: Weather = Weather.CLEAR,
     ) -> SimulationRun:
         """Record a QUEUED run and start its worker (404 / 429)."""
         scenario = self._scenarios.require(scenario_id)
@@ -106,9 +122,12 @@ class SimulationService:
                     status=RunStatus.QUEUED,
                     speed=speed,
                     started_by_id=user_id,
+                    auto_incidents=auto_incidents,
+                    weather=weather,
                 )
             )
             specs = self._copy_scheduled_incidents(scenario, run.id)
+            specs += self._add_disruption(scenario, run.id, auto_incidents, weather)
             job = self._job(run.id, scenario, mode, speed, specs)
             # commit before the worker starts: its first events update this row from another thread
             self._runs.session.commit()
@@ -136,6 +155,25 @@ class SimulationService:
             data = incident_data(template)
             row = incident_row(data)
             row.run_id = run_id
+            self._incidents.add(row)
+            specs.append(to_spec(data, row.id))
+        return tuple(specs)
+
+    def _add_disruption(
+        self, scenario: Scenario, run_id: int, auto: bool, weather: Weather
+    ) -> tuple[IncidentSpec, ...]:
+        """Store the run's automatic incidents, so the schedule can be shown afterwards."""
+        if not auto and weather is Weather.CLEAR:
+            return ()
+        network = load_network(self._settings.networks_dir, scenario.network.name)
+        specs = []
+        planned = automatic_incidents(
+            network, scenario.random_seed, scenario.duration_sec, auto, weather
+        )
+        for data in planned:
+            data = resolve(data)
+            row = incident_row(data)
+            row.run_id, row.automatic = run_id, True
             self._incidents.add(row)
             specs.append(to_spec(data, row.id))
         return tuple(specs)

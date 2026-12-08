@@ -126,6 +126,9 @@ function Charts({ runId, network }: { runId: number; network: NetworkDetail }) {
   );
 }
 
+const value = (v: number | null | undefined): string => (v == null ? '–' : number(v));
+
+/** The run's incidents (scheduled and automatic) with what each did to traffic. */
 function Incidents({ runId }: { runId: number }) {
   const incidents = useIncidents(runId);
   return (
@@ -135,22 +138,69 @@ function Incidents({ runId }: { runId: number }) {
           rows.length === 0 ? (
             <Empty>This run had no incidents.</Empty>
           ) : (
-            <ul className="text-sm">
-              {rows.map((i) => (
-                <li key={i.id} className="border-b border-border py-1">
-                  {INCIDENT_LABEL[i.type]} on {i.target_edge_id}:{' '}
-                  <span className="text-muted">
-                    {i.rejected_reason
-                      ? `rejected (${i.rejected_reason})`
-                      : i.applied_at === null
-                        ? 'never applied'
-                        : `from ${clock(i.applied_at)}${
-                            i.cleared_at === null ? '' : ` to ${clock(i.cleared_at)}`
-                          }`}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-muted">
+                  <tr>
+                    <th>Incident</th>
+                    <th>When</th>
+                    <th>Wait before / during / after (s)</th>
+                    <th>Queue before / during / after</th>
+                    <th>Travel before / during / after (s)</th>
+                    <th>Added wait (s)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...rows]
+                    .sort((a, b) => a.start_at_sec - b.start_at_sec)
+                    .map((i) => {
+                      const m = i.impact;
+                      // another incident ran at the same time: the figures mix their effects
+                      const overlapped = rows.some(
+                        (o) =>
+                          o.id !== i.id &&
+                          o.applied_at !== null &&
+                          i.applied_at !== null &&
+                          o.applied_at < (i.cleared_at ?? Infinity) &&
+                          i.applied_at < (o.cleared_at ?? Infinity),
+                      );
+                      const three = (key: 'waiting_sec' | 'queue_veh' | 'travel_sec') =>
+                        m
+                          ? [m.before, m.during, m.after].map((w) => value(w[key])).join(' / ')
+                          : '–';
+                      return (
+                        <tr key={i.id} className="border-b border-border">
+                          <td className="py-1">
+                            {INCIDENT_LABEL[i.type]}
+                            {i.type === 'RAIN' ? '' : ` on ${i.target_edge_id}`}
+                            {i.automatic ? ' (automatic)' : ''}
+                            {overlapped ? ' · overlapped' : ''}
+                          </td>
+                          <td className="text-muted">
+                            {i.rejected_reason
+                              ? `rejected (${i.rejected_reason})`
+                              : i.applied_at === null
+                                ? 'never applied'
+                                : `from ${clock(i.applied_at)}${
+                                    i.cleared_at === null ? '' : ` to ${clock(i.cleared_at)}`
+                                  }`}
+                          </td>
+                          <td>{three('waiting_sec')}</td>
+                          <td>{three('queue_veh')}</td>
+                          <td>{three('travel_sec')}</td>
+                          <td>{value(m?.added_waiting_sec)}</td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+              <p className="mt-2 text-sm text-muted">
+                Added wait = average wait of trips finishing during the incident minus those
+                finishing just before it. Traffic also varies by itself, so small values are noise.
+                &quot;Overlapped&quot; rows share their time with another incident, so their figures
+                mix both.
+              </p>
+            </div>
           )
         }
       </QueryState>

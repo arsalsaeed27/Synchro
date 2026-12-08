@@ -51,6 +51,8 @@ export const TYPE_COLOURS: Readonly<Record<string, string>> = {
   bus: '#A5B4FC',
   truck: '#C9A27E',
   ambulance: '#FFFFFF',
+  breakdown: '#F2B01E',
+  wreck: '#FF4FA3',
 };
 
 export const SPEED_LEGEND = [
@@ -64,6 +66,9 @@ const STOPPED_BELOW_MPS = 0.5;
 
 export function vehicleColour(vehicle: Vehicle, mode: ColourMode): string {
   if (vehicle.type === 'ambulance') return '#FFFFFF';
+  // stalled vehicles keep their own colour so they stand out from the queue behind them
+  if (vehicle.type === 'breakdown') return '#F2B01E';
+  if (vehicle.type === 'wreck') return '#FF4FA3';
   if (mode === 'type') return TYPE_COLOURS[vehicle.type] ?? COLOURS.text;
   if (vehicle.speed < STOPPED_BELOW_MPS) return COLOURS.bad;
   return vehicle.speed < SLOW_BELOW_MPS ? COLOURS.amber : COLOURS.good;
@@ -78,4 +83,6 @@ export const VEHICLE_SIZE: Readonly<Record<string, readonly [number, number]>> =
   bus: [11, 2.5],
   truck: [8.5, 2.4],
   ambulance: [6, 2.2],
+  breakdown: [4.5, 1.8],
+  wreck: [4.5, 1.8],
 };

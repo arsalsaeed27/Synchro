@@ -122,6 +122,47 @@ class EmergencyVehicle(IncidentSpec):
         return f"ambulance via {self.target_edge_id}"
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Breakdown(IncidentSpec):
+    """A vehicle stands broken down in one lane until the incident ends."""
+
+    kind: ClassVar[IncidentType] = IncidentType.BREAKDOWN
+    lane_index: int = 0
+
+    def describe(self) -> str:
+        """E.g. 'breakdown in lane 0 of eb_j3_e'."""
+        return f"breakdown in lane {self.lane_index} of {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Accident(IncidentSpec):
+    """Two or three crashed vehicles stand nose to tail in one lane."""
+
+    kind: ClassVar[IncidentType] = IncidentType.ACCIDENT
+    lane_index: int = 0
+    vehicles: int = 2
+
+    def __post_init__(self) -> None:
+        IncidentSpec.__post_init__(self)
+        if self.vehicles not in (2, 3):
+            raise DomainValidationError(f"an accident has 2 or 3 vehicles, got {self.vehicles}")
+
+    def describe(self) -> str:
+        """E.g. '3-car accident in lane 1 of eb_j3_e'."""
+        return f"{self.vehicles}-car accident in lane {self.lane_index} of {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RainShower(IncidentSpec):
+    """Rain over the whole network: lower top speed and longer gaps."""
+
+    kind: ClassVar[IncidentType] = IncidentType.RAIN
+
+    def describe(self) -> str:
+        """'rain'."""
+        return "rain"
+
+
 @dataclass(frozen=True, slots=True)
 class ClearIncident:
     """A request to end an incident early (``DELETE /incidents/{id}`` in M3)."""

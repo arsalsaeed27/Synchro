@@ -15,7 +15,7 @@ import multiprocessing
 import queue
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from multiprocessing.queues import Queue
 from typing import Any, Final
 
@@ -27,6 +27,7 @@ from synchro.domain.value_objects import MetricSnapshot, PhaseDecisionLog, RunSu
 from synchro.errors import SynchroError, UnknownMessageError
 from synchro.logging_context import LOG_FORMAT, RunIdFilter
 from synchro.runtime.events import RunEventListener, StepSnapshot
+from synchro.runtime.incident_impact import IncidentImpact
 from synchro.runtime.messages import (
     ChangeSpeed,
     Command,
@@ -34,6 +35,7 @@ from synchro.runtime.messages import (
     EndIncident,
     Event,
     FrameProduced,
+    ImpactsMeasured,
     IncidentChanged,
     IncidentRejected,
     InjectIncident,
@@ -129,6 +131,11 @@ class WorkerBridge(RunEventListener):
     def on_incident_rejected(self, incident: IncidentSpec, reason: str) -> None:
         """Tell the parent why an incident did not happen."""
         self._emit(IncidentRejected(self._job.run_id, incident.incident_id, reason))
+
+    def on_incident_impacts(self, impacts: Sequence[IncidentImpact]) -> None:
+        """Forward what each incident did."""
+        if impacts:
+            self._emit(ImpactsMeasured(self._job.run_id, tuple(impacts)))
 
     def on_run_end(self, summary: RunSummary) -> None:
         """Send the remaining metrics and the summary."""

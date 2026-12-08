@@ -11,6 +11,8 @@ import { useDisposable } from '../resources';
 import { FleetMeshes } from '../vehicles/FleetMeshes';
 import { VEHICLES, VEHICLE_KINDS, kindOf, type VehicleKind } from '../vehicles/registry';
 
+import { Smoke, type SmokeHandle } from './Smoke';
+
 const STOPPED_MPS = 0.5;
 const FLASH_MS = 180;
 
@@ -21,11 +23,16 @@ interface Props {
   readonly ambulance: Beacon;
 }
 
+/** +-25 degrees, decided by the vehicle id so it does not change from frame to frame. */
+const crookedness = (id: string): number =>
+  Number(id.slice(id.lastIndexOf('.') + 1)) % 2 ? 25 : -25;
+
 export function Vehicles({ detail, shadows, ambulance }: Props) {
   const fleets = useDisposable(
     () => VEHICLE_KINDS.map((kind) => new FleetMeshes(VEHICLES[kind], detail, shadows)),
     [detail, shadows],
   );
+  const smoke = useRef<SmokeHandle>(null);
   const siren = useRef<Group>(null);
   const light = useRef<PointLight>(null);
   const ring = useRef<Mesh>(null);
@@ -37,12 +44,16 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
     const now = performance.now();
     for (const item of fleets) item.fleet.begin();
     ambulance.present = false;
+    smoke.current?.begin();
     if (current) {
       const blend = blendAt(previous, current, now);
       const out = pose.current;
       for (const vehicle of current.snapshot.vehicles) {
         const kind: VehicleKind = kindOf(vehicle.type);
         poseInto(out, vehicle, blend);
+        // crashed vehicles sit askew, each one the other way (SUMO keeps them in line)
+        if (kind === 'wreck') out.angle += crookedness(vehicle.id);
+        if (kind === 'breakdown' || kind === 'wreck') smoke.current?.add(out.x, -out.y);
         const meshes = fleets[VEHICLE_KINDS.indexOf(kind)];
         // scene z is minus SUMO y (coords.toScene)
         meshes?.fleet.place(
@@ -61,6 +72,7 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
         }
       }
     }
+    smoke.current?.end(now);
     const red = Math.floor(now / FLASH_MS) % 2 === 0;
     for (const item of fleets) {
       item.fleet.end(dt);
@@ -82,6 +94,7 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
 
   return (
     <group>
+      <Smoke ref={smoke} />
       {fleets.flatMap((item, i) =>
         item.meshes.map((mesh, j) => <primitive key={`${i}-${j}-${mesh.uuid}`} object={mesh} />),
       )}

@@ -46,6 +46,16 @@ class IncidentType(StrEnum):
     DEMAND_SURGE = "DEMAND_SURGE"
     EMERGENCY_VEHICLE = "EMERGENCY_VEHICLE"
     SPEED_RESTRICTION = "SPEED_RESTRICTION"  # added in M2 (docs/design-changes.md)
+    BREAKDOWN = "BREAKDOWN"
+    ACCIDENT = "ACCIDENT"
+    RAIN = "RAIN"
+
+
+class Weather(StrEnum):
+    """Weather of a whole run; rain can also arrive as a temporary incident."""
+
+    CLEAR = "CLEAR"
+    RAIN = "RAIN"
 
 
 class DetectorType(StrEnum):
