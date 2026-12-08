@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from synchro.control.live_accidents import CrashCandidate
 from synchro.domain.network_spec import NetworkSpec
 from synchro.domain.value_objects import (
     CompletedTrip,
@@ -43,6 +44,7 @@ class StepReport:
     completed: tuple[CompletedTrip, ...]
     departed: int
     running: int
+    towed: int = 0  # wrecks removed from the road in this step
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +146,18 @@ class TrafficSimulator(Protocol):
 
     def set_rain(self, raining: bool) -> None:
         """Lower top speeds and lengthen gaps for every vehicle type, or restore them."""
+        ...
+
+    def crash_candidates(self) -> tuple[CrashCandidate, ...]:
+        """Pairs of cars close behind one another in a lane."""
+        ...
+
+    def crash(self, follower: VehicleId, leader: VehicleId, leader_stalled: bool) -> None:
+        """Bring the two together and make them a wreck that stands where it is."""
+        ...
+
+    def tow(self, vehicle_id: VehicleId) -> None:
+        """Remove a crashed vehicle; it is counted as towed, not as having left the map."""
         ...
 
     def set_slow_zone(self, key: str, edge_id: EdgeId, radius_m: float, factor: float) -> None:

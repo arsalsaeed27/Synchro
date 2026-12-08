@@ -20,6 +20,7 @@ from typing import Final
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from synchro.control.live_accidents import LiveCrash
 from synchro.domain import entities
 from synchro.domain import value_objects as vo
 from synchro.domain.enums import ControlMode, RunSpeed, RunStatus
@@ -136,6 +137,7 @@ class RunPersister(ProcessRunListener):
                 duration_sec=summary.duration_sec,
                 vehicles_entered=summary.vehicles_entered,
                 vehicles_on_map=summary.vehicles_on_map,
+                vehicles_towed=summary.vehicles_towed,
             )
             run.status = RunStatus.COMPLETED
             run.paused = False
@@ -226,6 +228,9 @@ class RunPersister(ProcessRunListener):
 
     def on_incident_started(self, event: IncidentEvent) -> None:
         """Record when it took effect (a live incident may start later than first requested)."""
+        if isinstance(event.incident, LiveCrash):
+            self._crash_event(event.incident, int(event.time_sec), None)
+            return
         self._incident(
             event.incident.incident_id,
             start_at_sec=event.incident.start_at_sec,
@@ -236,9 +241,35 @@ class RunPersister(ProcessRunListener):
 
     def on_incident_ended(self, event: IncidentEvent) -> None:
         """Record when it was cleared."""
+        if isinstance(event.incident, LiveCrash):
+            self._crash_event(event.incident, None, int(event.time_sec))
+            return
         self._incident(event.incident.incident_id, cleared_at=int(event.time_sec))
         if isinstance(event.incident, RoadWorks):
             self._works_event(event.incident, None, int(event.time_sec))
+
+    def _crash_event(self, crash: LiveCrash, start: int | None, end: int | None) -> None:
+        """A live accident lives in the run's events: time, road, lane and whether it was seen."""
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            others = [e for e in run.events if e.get("incident_id") != crash.incident_id]
+            mine = [e for e in run.events if e.get("incident_id") == crash.incident_id]
+            entry = (
+                mine[0]
+                if mine
+                else {
+                    "type": "ACCIDENT",
+                    "incident_id": int(crash.incident_id),
+                    "time_sec": start or 0,
+                    "edge": crash.target_edge_id,
+                    "lane": crash.lane_index,
+                    "in_view": crash.in_view,
+                }
+            )
+            run.events = [*others, {**entry, "end_sec": end}]
+
+        self._jobs.put(job)
 
     def _works_event(self, works: RoadWorks, start: int | None, end: int | None) -> None:
         """One ROAD_WORKS entry in the run's events: added at the start, closed at the end."""

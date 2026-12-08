@@ -21,6 +21,8 @@ import traci.constants as tc
 from traci.exceptions import FatalTraCIError, TraCIException
 
 from synchro.config import Settings
+from synchro.control.live_accidents import CrashCandidate
+from synchro.demand_profile import PARKED_PREFIX
 from synchro.domain.network_spec import ApproachSpec, JunctionSpec
 from synchro.domain.value_objects import (
     CompletedTrip,
@@ -42,6 +44,8 @@ __all__ = ["SumoSession", "SumoTraciAdapter"]
 
 HOLD_PHASE_SEC: Final = 1_000_000.0  # "forever": the runner decides when a phase ends
 STALLED_TYPES = ("breakdown", "wreck", "works")
+CRASHABLE = ("car", "wagon")
+CRASH_REACH_M = 12.0
 RAIN_SPEED_FACTOR = 0.65  # share of the dry top speed
 RAIN_HEADWAY_FACTOR = 1.6  # time gap kept to the vehicle ahead
 CONNECT_RETRIES: Final = 10
@@ -90,6 +94,8 @@ class SumoTraciAdapter:
         self._added = count()  # unique ids for vehicles inserted over TraCI
         self._removed: set[str] = set()
         self._stalled: set[str] = set()
+        self._crashed: set[str] = set()
+        self._towed_now = 0  # wrecks removed since the last step report
         self._zones: dict[str, tuple[float, float, float, float]] = {}  # x, y, radius, factor
         self._slowed: dict[str, float] = {}  # vehicle -> factor applied to it
         self._dry: dict[str, tuple[float, float]] = {}  # vType values before rain
@@ -225,6 +231,8 @@ class SumoTraciAdapter:
         self._now = t = float(c.simulation.getTime())
         sim = c.simulation.getSubscriptionResults()
         for vid in sim[tc.VAR_DEPARTED_VEHICLES_IDS]:
+            if vid.startswith(PARKED_PREFIX):
+                self._stalled.add(vid)  # standing in a car park: not traffic
             self._depart[vid] = t
             c.vehicle.subscribe(
                 vid,
@@ -241,7 +249,8 @@ class SumoTraciAdapter:
             )
         completed = []
         for vid in sim[tc.VAR_ARRIVED_VEHICLES_IDS]:
-            if vid in self._removed:  # a cleared wreck is not a finished journey
+            # a cleared wreck or a car leaving its car park is not a counted journey
+            if vid in self._removed or vid.startswith(PARKED_PREFIX):
                 self._depart.pop(vid, None)
                 self._acc_wait.pop(vid, None)
                 self._wait.pop(vid, None)
@@ -272,11 +281,13 @@ class SumoTraciAdapter:
                 self._arrivals[key] = self._arrivals.get(key, 0) + new
         self._e2 = dict(c.lanearea.getAllSubscriptionResults())
         self._apply_zones()
+        towed, self._towed_now = self._towed_now, 0
         return StepReport(
             time_sec=t,
             completed=tuple(completed),
             departed=len(set(sim[tc.VAR_DEPARTED_VEHICLES_IDS]) - self._stalled),
             running=len(set(vehicles) - self._stalled),
+            towed=towed,
         )
 
     def read_network_state(self) -> NetworkState:
@@ -525,6 +536,70 @@ class SumoTraciAdapter:
                 types.setTau(name, tau * (RAIN_HEADWAY_FACTOR if raining else 1.0))
 
         self._guarded(apply)
+
+    def crash_candidates(self) -> tuple[CrashCandidate, ...]:
+        """Cars less than 10 m behind another car, or behind a stalled one, on a road lane."""
+
+        def find() -> tuple[CrashCandidate, ...]:
+            v = self._conn.vehicle
+            lanes: dict[str, list[tuple[float, str, str]]] = {}
+            for vid in v.getIDList():
+                lane = str(v.getLaneID(vid))
+                if lane and not lane.startswith(":") and not v.isStoppedParking(vid):
+                    lanes.setdefault(lane, []).append(
+                        (float(v.getLanePosition(vid)), vid, str(v.getTypeID(vid)))
+                    )
+            found = []
+            for lane, queue in lanes.items():
+                queue.sort()
+                for (behind, a, kind), (ahead, b, other) in zip(queue, queue[1:], strict=False):
+                    stalled = other in STALLED_TYPES
+                    if kind not in CRASHABLE or not (stalled or other in CRASHABLE):
+                        continue
+                    if other == "works" or ahead - behind > CRASH_REACH_M:
+                        continue
+                    edge, _, index = lane.rpartition("_")
+                    x, y = v.getPosition(a)
+                    found.append(
+                        CrashCandidate(
+                            VehicleId(a), VehicleId(b), EdgeId(edge), int(index),
+                            float(x), float(y), stalled,
+                        )  # fmt: skip
+                    )
+            return tuple(found)
+
+        return self._guarded(find)
+
+    def crash(self, follower: VehicleId, leader: VehicleId, leader_stalled: bool) -> None:
+        """Close the gap to a few centimetres and stop both where they are."""
+
+        def apply() -> None:
+            v = self._conn.vehicle
+            lane = str(v.getLaneID(leader))
+            rear = float(v.getLanePosition(leader)) - float(v.getLength(leader))
+            wrecked = [follower] if leader_stalled else [leader, follower]
+            for vid in wrecked:
+                v.setSpeedMode(vid, 0)  # an accident ignores braking distances
+                v.setLaneChangeMode(vid, 0)
+                v.setSpeed(vid, 0)
+            # never backwards and never into the vehicle ahead: just touching it
+            if v.getLaneID(follower) == lane and rear - 0.1 > float(v.getLanePosition(follower)):
+                v.moveTo(follower, lane, rear - 0.1)
+            for vid in wrecked:
+                v.setType(vid, "wreck")
+                self._crashed.add(vid)
+
+        self._guarded(apply)
+
+    def tow(self, vehicle_id: VehicleId) -> None:
+        """Remove a wrecked vehicle and count it."""
+
+        def remove() -> None:
+            if vehicle_id in self._conn.vehicle.getIDList():
+                self._towed_now += 1
+                self.remove_vehicle(vehicle_id)
+
+        self._guarded(remove)
 
     def set_slow_zone(self, key: str, edge_id: EdgeId, radius_m: float, factor: float) -> None:
         """Register a circle around the edge's middle; applied after every step."""

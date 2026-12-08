@@ -69,7 +69,7 @@ describe('incident props', () => {
     expect(speed.speedSigns.map((s) => s.kmh)).toEqual([20, 20]);
     expect(onRoad(model, speed.speedSigns[0]?.at ?? [0, 0])).toBe(false);
     const surge = incidentProps(town, [incident('DEMAND_SURGE', { severity: 3 })]);
-    expect(surge.surges[0]?.label).toBe('DEMAND SURGE ×3');
+    expect(surge.surges.length).toBeGreaterThan(0); // the road's lanes, to be tinted
   });
 
   it('shows nothing for pending or unknown incidents', () => {

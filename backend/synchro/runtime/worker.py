@@ -21,6 +21,7 @@ from typing import Any, Final
 
 from synchro.config import Settings
 from synchro.control.controller_factory import ControllerFactory
+from synchro.control.live_accidents import View
 from synchro.domain.enums import ControlMode
 from synchro.domain.incidents import IncidentEvent, IncidentSpec
 from synchro.domain.network_spec import PEDESTRIAN_APPROACH, load_network
@@ -40,6 +41,7 @@ from synchro.runtime.messages import (
     IncidentChanged,
     IncidentRejected,
     InjectIncident,
+    LookAt,
     MetricsSampled,
     ModeSwitched,
     PauseRun,
@@ -212,6 +214,10 @@ class WorkerBridge(RunEventListener):
         elif isinstance(command, InjectIncident):
             self.runner.enqueue_incident(command.incident)
             return
+        elif isinstance(command, LookAt):
+            if self.runner.accidents is not None:
+                self.runner.accidents.view = View(command.x, command.y, command.radius)
+            return
         elif isinstance(command, EndIncident):
             self.runner.enqueue_clear(command.incident_id)
             return
@@ -271,6 +277,7 @@ def execute_job(
                 worker_index=job.worker_index,
                 incidents=job.incidents,
                 weather=job.weather,
+                live_accidents=job.live_accidents,
             ),
             network,
             [routes],

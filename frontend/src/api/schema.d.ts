@@ -299,6 +299,26 @@ export interface paths {
         patch: operations["control_run_api_runs__run_id__patch"];
         trace?: never;
     };
+    "/api/runs/{run_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Where the camera is looking
+         * @description Live accidents are likelier in view.
+         */
+        put: operations["look_at_api_runs__run_id__view_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/decisions": {
         parameters: {
             query?: never;
@@ -491,6 +511,18 @@ export interface components {
             end: number;
             /** Name */
             name: string | null;
+        };
+        /**
+         * CameraView
+         * @description The circle of road a viewer's camera shows (SUMO metres).
+         */
+        CameraView: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Radius */
+            radius: number;
         };
         /**
          * ChangePct
@@ -1098,6 +1130,8 @@ export interface components {
             lane?: number | null;
             /** End Sec */
             end_sec?: number | null;
+            /** In View */
+            in_view?: boolean | null;
         };
         /**
          * RunOptionsOut
@@ -1400,6 +1434,11 @@ export interface components {
              * @default 0
              */
             vehicles_on_map: number;
+            /**
+             * Vehicles Towed
+             * @default 0
+             */
+            vehicles_towed: number;
         };
         /**
          * TokenResponse
@@ -2608,6 +2647,75 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunOut"];
                 };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    look_at_api_runs__run_id__view_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CameraView"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Missing or invalid token */
             401: {

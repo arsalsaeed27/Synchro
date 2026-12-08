@@ -19,6 +19,7 @@ from synchro.control.incident_effects import (
     apply_incident,
 )
 from synchro.control.network_changes import Claims, NetworkChanges
+from synchro.domain.enums import IncidentType
 from synchro.domain.incidents import ClearIncident, IncidentSpec
 from synchro.domain.network_spec import NetworkSpec
 from synchro.domain.value_objects import EmergencyAlert, PlannedTrip
@@ -27,6 +28,13 @@ from synchro.ids import IncidentId, TlsId, VehicleId
 from synchro.sim.traffic_simulator import TrafficSimulator
 
 log = logging.getLogger(__name__)
+
+BLOCKING = (
+    IncidentType.ROAD_WORKS,
+    IncidentType.ACCIDENT,
+    IncidentType.BREAKDOWN,
+    IncidentType.LANE_CLOSURE,
+)
 
 REROUTE_INTERVAL_SEC = 10
 PREEMPT_DISTANCE_M = 150.0  # SIMULATION.md §7
@@ -70,6 +78,11 @@ class IncidentManager:
         """Incidents in effect right now."""
         # SC: defensive copy — a new tuple, so callers cannot change the manager's own state.
         return tuple(incident for incident, _ in self._active.values())
+
+    def blocking(self, t: float, within_sec: int) -> tuple[IncidentSpec, ...]:
+        """Traffic-blocking incidents running now, or due to start within ``within_sec``."""
+        due = [i for i in self._scheduled if i.start_at_sec < t + within_sec]
+        return tuple(i for i in (*self.active, *due) if i.kind in BLOCKING)
 
     def apply_pending(
         self, incident_queue: queue.Queue[IncidentMessage], sim: TrafficSimulator, t: float

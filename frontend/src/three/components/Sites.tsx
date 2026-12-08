@@ -1,6 +1,11 @@
 /** Offices as glass towers, schools as long yellow blocks with a flag. No text. */
+import type { ThreeEvent } from '@react-three/fiber';
+import { useRef } from 'react';
+
+import { useNavigation } from '@/navigation/store';
+
 import { toScene } from '../coords';
-import type { Site } from '../scene/sites';
+import { siteClick, type Site } from '../scene/sites';
 
 function Office() {
   return (
@@ -43,6 +48,15 @@ function School() {
 }
 
 export function Sites({ sites }: { sites: readonly Site[] }) {
+  const open = useRef<string | null>(null);
+  const go = useNavigation((s) => s.go);
+  const pick = (event: ThreeEvent<MouseEvent>, site: Site) => {
+    event.stopPropagation();
+    if (event.delta > 6) return; // that was a drag to turn the view, not a click
+    const next = siteClick(site, open.current);
+    open.current = next.open;
+    go(next.target);
+  };
   return (
     <group>
       {sites.map((site, i) => (
@@ -51,6 +65,15 @@ export function Sites({ sites }: { sites: readonly Site[] }) {
           position={toScene(...site.centre)}
           // local x runs along the road
           rotation={[0, Math.atan2(site.direction[1], site.direction[0]), 0]}
+          onClick={(event) => {
+            pick(event, site);
+          }}
+          onPointerOver={() => {
+            document.body.style.cursor = 'pointer';
+          }}
+          onPointerOut={() => {
+            document.body.style.cursor = '';
+          }}
         >
           {site.type === 'office' ? <Office /> : <School />}
         </group>

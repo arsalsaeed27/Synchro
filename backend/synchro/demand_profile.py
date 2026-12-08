@@ -47,6 +47,11 @@ PLACE_WINDOWS: Final = {
 PLACE_SHARE: Final = 0.74
 
 
+# when staff cars stand in the car park of each kind of place
+PLACE_DAY: Final = {"school": ("08:00", "14:00"), "office": ("08:00", "18:00")}
+PARKED_PREFIX: Final = "parked_"  # ids of standing cars: scenery, never part of the statistics
+
+
 def minutes(clock: str) -> int:
     """'HH:MM' as minutes after midnight (ValueError if it is not a clock time)."""
     hours, _, mins = clock.partition(":")

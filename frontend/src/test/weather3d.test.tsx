@@ -38,7 +38,7 @@ const incident = (type: string, edge = 'wb_e_j3', severity = 2.5): CurrentIncide
 });
 
 describe('3D incident labels', () => {
-  it('labels a demand surge exactly once', () => {
+  it('puts no marker or text on a demand surge', () => {
     drawn.length = 0;
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const surge = [incident('DEMAND_SURGE')];
@@ -49,7 +49,7 @@ describe('3D incident labels', () => {
         <Beacons geometry={town} incidents={surge} ambulance={ambulance} />
       </>,
     );
-    expect(drawn).toEqual(['DEMAND SURGE ×2.5']);
+    expect(drawn).toEqual([]);
     quiet.mockRestore();
   });
 });

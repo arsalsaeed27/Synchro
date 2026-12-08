@@ -23,6 +23,7 @@ import { Signals } from './components/Signals';
 import { Headlights, StreetLamps } from './components/NightLights';
 import { Vehicles } from './components/Vehicles';
 import { Sites } from './components/Sites';
+import { ViewReport, type OnView } from './components/ViewReport';
 import { daylight, lighting } from './scene/daylight';
 import { nearASite, placeSites } from './scene/sites';
 import { weatherAreas } from './scene/weather';
@@ -53,6 +54,7 @@ interface Props {
   readonly onHover: (edge: string | null) => void;
   readonly startTime: string;
   readonly weather: Run['weather_periods'];
+  readonly onView?: OnView | undefined;
 }
 
 export function Scene({
@@ -64,6 +66,7 @@ export function Scene({
   onHover,
   startTime,
   weather,
+  onView,
 }: Props) {
   // SC: immutability — scene data is computed once per network and never changed
   const layout = useMemo(() => roadLayout(geometry), [geometry]);
@@ -119,6 +122,7 @@ export function Scene({
       <Vehicles detail={settings.detail} shadows={settings.shadows} ambulance={ambulance} />
       <Pedestrians geometry={geometry} />
       <Sites sites={sites} />
+      {onView && <ViewReport onView={onView} />}
       <Signals geometry={geometry} />
       <Incidents geometry={geometry} incidents={incidents} ambulance={ambulance} />
       <Beacons geometry={geometry} incidents={incidents} ambulance={ambulance} />

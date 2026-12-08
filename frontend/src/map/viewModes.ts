@@ -21,6 +21,8 @@ export interface ViewProps {
   /** Clock time the run began, "HH:MM". */
   readonly startTime: string;
   readonly weather: Run['weather_periods'];
+  /** Given to someone who may steer the run: reports what the camera shows. */
+  readonly onView?: ((view: { x: number; y: number; radius: number }) => void) | undefined;
   /** A view that stops working says why; the page then falls back to the first view. */
   readonly onUnavailable: (reason: string) => void;
 }

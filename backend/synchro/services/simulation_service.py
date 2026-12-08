@@ -38,6 +38,7 @@ from synchro.runtime.messages import (
     Command,
     EndIncident,
     InjectIncident,
+    LookAt,
     PauseRun,
     ResumeRun,
     RunJob,
@@ -142,7 +143,11 @@ class SimulationService:
                 weather is Weather.RAIN,
             )
             run.weather_periods = [p.to_dict() for p in periods]
-            job = replace(self._job(run.id, scenario, mode, speed, specs), weather=periods)
+            job = replace(
+                self._job(run.id, scenario, mode, speed, specs),
+                weather=periods,
+                live_accidents=auto_incidents,
+            )
             # commit before the worker starts: its first events update this row from another thread
             self._runs.session.commit()
         except BaseException:
@@ -226,6 +231,11 @@ class SimulationService:
         if not self._launcher.is_active(RunId(run_id)):
             raise RunNotActiveError(f"Run {run_id} is not running", run_id=RunId(run_id))
         return run
+
+    def look_at(self, run_id: int, x: float, y: float, radius: float) -> None:
+        """Tell the worker what a viewer is looking at (404 / 409)."""
+        self._active_run(run_id)
+        self._launcher.send(RunId(run_id), LookAt(x, y, radius))
 
     def stop_run(self, run_id: int) -> SimulationRun:
         """Ask the worker to stop (404 / 409)."""

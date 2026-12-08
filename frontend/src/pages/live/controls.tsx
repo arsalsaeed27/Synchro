@@ -121,6 +121,9 @@ export function InjectPanel({ runId, geometry }: { runId: number; geometry: Geom
   );
 }
 
+/** Accidents between driving vehicles clear themselves: there is nothing to clear by hand. */
+const LIVE_ACCIDENT_IDS = 900_000;
+
 export function IncidentList({
   runId,
   incidents,
@@ -177,7 +180,7 @@ export function IncidentList({
                 >
                   Locate
                 </button>
-                {canClear && (
+                {canClear && incident.id < LIVE_ACCIDENT_IDS && (
                   <button
                     type="button"
                     className="btn-secondary"

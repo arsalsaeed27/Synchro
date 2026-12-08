@@ -46,6 +46,7 @@ class RunJob:
     preempt_distance_m: float
     worker_index: int = 0
     weather: tuple[WeatherPeriod, ...] = ()
+    live_accidents: bool = False
 
 
 # ------------------------------------------------------------------------ commands (parent→child)
@@ -91,6 +92,15 @@ class EndIncident(Command):
 
 
 # -------------------------------------------------------------------------- events (child→parent)
+@dataclass(frozen=True, slots=True)
+class LookAt(Command):
+    """Where a viewer's camera is pointed."""
+
+    x: float
+    y: float
+    radius: float
+
+
 @dataclass(frozen=True, slots=True)
 class Event:
     """Base class of every event."""

@@ -329,6 +329,7 @@ class RunSummary:
     # every vehicle that entered has either left through an exit or is still on the map
     vehicles_entered: int = 0
     vehicles_on_map: int = 0
+    vehicles_towed: int = 0  # wrecks of live accidents
 
 
 @dataclass(frozen=True, slots=True)

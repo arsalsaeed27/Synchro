@@ -12,6 +12,7 @@ import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from synchro.control.live_accidents import CrashCandidate
 from synchro.domain.network_spec import (
     ApproachSpec,
     DemandRole,
@@ -243,6 +244,15 @@ class FakeSimulator:
 
     def set_rain(self, raining: bool) -> None:
         self.raining = raining
+
+    def crash_candidates(self) -> tuple[CrashCandidate, ...]:
+        return ()
+
+    def crash(self, follower: VehicleId, leader: VehicleId, leader_stalled: bool) -> None:
+        pass
+
+    def tow(self, vehicle_id: VehicleId) -> None:
+        pass
 
     def set_slow_zone(self, key: str, edge_id: EdgeId, radius_m: float, factor: float) -> None:
         self.zones[key] = (edge_id, radius_m, factor)

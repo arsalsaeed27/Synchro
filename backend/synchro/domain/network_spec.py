@@ -148,6 +148,8 @@ class PlaceSpec:
     depart_edge: EdgeId
     start: float
     end: float
+    permanent: int = 0  # cars that stay parked throughout
+    day: int = 0  # cars parked during the school or office day
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,6 +212,7 @@ class NetworkSpec:
     one_way: tuple[EdgeId, ...] = ()  # one-way streets
     turns: TurnPlan | None = None  # None: vehicles drive to a chosen destination
     places: tuple[PlaceSpec, ...] = ()  # offices and schools
+    demand_scale: float = 1.0  # multiplies every arrival rate
 
     def junction(self, tls_id: TlsId) -> JunctionSpec:
         """Look up a junction by its traffic-light id."""
@@ -317,6 +320,7 @@ def _parse(folder: Path, meta: dict[str, Any]) -> NetworkSpec:
         ),
         turns=_turn_plan(demand.get("turns")),
         places=tuple(PlaceSpec(**p) for p in demand.get("places", ())),
+        demand_scale=float(demand.get("scale", 1.0)),
         school_walk=(
             SchoolWalk(
                 EdgeId(walk["from"]),

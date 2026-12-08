@@ -9,6 +9,7 @@ import type { ViewProps } from '@/map/viewModes';
 
 import { Controls } from './Controls';
 import { FullscreenButton } from './Fullscreen';
+import { SurgeNotice } from './SurgeNotice';
 import { useFullscreen } from './useFullscreen';
 import { QUALITY, loadQuality, saveQuality, type Quality } from './quality';
 import { Scene } from './Scene';
@@ -58,8 +59,10 @@ export default function View3D(props: ViewProps) {
           onHover={setHovered}
           startTime={startTime}
           weather={weather}
+          onView={props.onView}
         />
         <FullscreenButton {...fullscreen} />
+        <SurgeNotice incidents={incidents} names={names} />
         <RoadCard text={hovered ? (names.get(hovered) ?? null) : null} />
       </div>
     </div>

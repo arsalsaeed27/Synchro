@@ -24,6 +24,7 @@ from typing import Protocol
 from synchro.control.controller_factory import ControllerFactory
 from synchro.control.coordination_module import CoordinationModule
 from synchro.control.incident_manager import PREEMPT_DISTANCE_M, IncidentManager, IncidentMessage
+from synchro.control.live_accidents import CHECK_SEC, LASTS_SEC, AccidentGenerator
 from synchro.control.signal_controller import IncidentView, SignalController
 from synchro.control.weather_driver import WeatherDriver
 from synchro.demand_profile import low_demand_switches
@@ -64,6 +65,7 @@ class RunRequest:
     worker_index: int = 0
     incidents: tuple[IncidentSpec, ...] = ()  # the scenario's scheduled incidents
     weather: tuple[WeatherPeriod, ...] = ()
+    live_accidents: bool = False  # accidents between real vehicles, likelier where watched
 
 
 class IncidentSource(IncidentView, Protocol):
@@ -176,6 +178,9 @@ class SimulationRunner:
         self._pace_sim = 0.0  # ... and the simulation time it corresponds to
         self._rejected_seen = 0
         self._weather = WeatherDriver(request.weather)
+        self.accidents = (
+            AccidentGenerator(request.scenario.random_seed) if request.live_accidents else None
+        )
         # adaptive runs only: (second, low demand) changes and the two controllers per junction
         self._switches = (
             list(low_demand_switches(request.scenario.start_min, request.scenario.duration_sec))
@@ -297,6 +302,7 @@ class SimulationRunner:
                     t = self._now = report.time_sec
                     self._follow_demand(t)
                     self._weather.update(sim, t)
+                    self._maybe_crash(sim, int(t))
                     self._update_incidents(sim, t, [c.vehicle_id for c in report.completed])
                     self._share_network_state(sim, t)
                     states: dict[TlsId, JunctionState] = {}
@@ -306,7 +312,7 @@ class SimulationRunner:
                         states[tls] = state
                         self._advance(sim, signal, state, t)
                     snapshot = StepSnapshot(
-                        t, states, report.completed, report.running, report.departed
+                        t, states, report.completed, report.running, report.departed, report.towed
                     )
                     for listener in self._listeners:
                         listener.on_step(snapshot)
@@ -326,6 +332,20 @@ class SimulationRunner:
             summary.avg_waiting_time_sec,
         )  # fmt: skip
         return summary
+
+    # ---------------------------------------------------------------------------- accidents
+    def _maybe_crash(self, sim: TrafficSimulator, t: int) -> None:
+        if (
+            self.accidents is None
+            or t % CHECK_SEC
+            or not isinstance(self._incidents, IncidentManager)
+        ):
+            return
+        crash = self.accidents.decide(
+            t, sim.crash_candidates(), self._incidents.blocking(t, LASTS_SEC[1])
+        )
+        if crash is not None:
+            self.incident_queue.put(crash)
 
     # ------------------------------------------------------------------------- time of day
     def _follow_demand(self, t: float) -> None:

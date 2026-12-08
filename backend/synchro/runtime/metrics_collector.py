@@ -38,6 +38,7 @@ class MetricsCollector(RunEventListener):
         self._trip_log: list[TripSample] = []
         self._entered = 0
         self._on_map = 0
+        self._towed = 0
         self.final: RunSummary | None = None
 
     @property
@@ -54,6 +55,7 @@ class MetricsCollector(RunEventListener):
         """Accumulate completed trips and E1 counts; sample queues on the interval."""
         self._entered += snapshot.departed
         self._on_map = snapshot.running
+        self._towed += snapshot.towed
         for trip in snapshot.completed:
             self._trips += 1
             self._wait_sum += trip.waiting_sec
@@ -138,4 +140,5 @@ class MetricsCollector(RunEventListener):
             duration_sec=duration_sec,
             vehicles_entered=self._entered,
             vehicles_on_map=self._on_map,
+            vehicles_towed=self._towed,
         )

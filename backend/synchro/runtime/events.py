@@ -28,6 +28,7 @@ class StepSnapshot:
     completed: tuple[CompletedTrip, ...]
     running: int
     departed: int
+    towed: int = 0
 
 
 # SC: abstract functions — Observer interface as an ABC: listeners MUST implement on_step and

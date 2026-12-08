@@ -19,7 +19,8 @@ export interface IncidentProps {
   readonly rubble: readonly Placed[];
   readonly barriers: readonly Placed[];
   readonly speedSigns: readonly (Placed & { readonly kmh: number })[];
-  readonly surges: readonly (Placed & { readonly label: string })[];
+  /** Lanes of roads with a demand surge: tinted, no marker. */
+  readonly surges: readonly RoadLane[];
 }
 
 const CONE_SPACING = 6;
@@ -48,7 +49,7 @@ export function incidentProps(
   const rubble: Placed[] = [];
   const barriers: Placed[] = [];
   const speedSigns: (Placed & { kmh: number })[] = [];
-  const surges: (Placed & { label: string })[] = [];
+  const surges: RoadLane[] = [];
   for (const incident of incidents) {
     const lanes = edges.get(incident.edge);
     const kerb = lanes?.[0];
@@ -75,10 +76,7 @@ export function incidentProps(
         }
         break;
       case 'DEMAND_SURGE':
-        surges.push({
-          ...spot(kerb, Math.min(25, kerb.length / 3)),
-          label: `DEMAND SURGE ×${incident.severity ?? 2.5}`,
-        });
+        surges.push(...lanes);
         break;
       case 'ROAD_WORKS': {
         // the same stretch the backend blocks: centred on the road

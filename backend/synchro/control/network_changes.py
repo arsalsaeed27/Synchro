@@ -12,7 +12,7 @@ from functools import partial
 from types import TracebackType
 
 from synchro.errors import ConflictError, SimulationError, SynchroError
-from synchro.ids import EdgeId, IncidentId, LaneId
+from synchro.ids import EdgeId, IncidentId, LaneId, VehicleId
 from synchro.sim.traffic_simulator import TrafficSimulator
 
 log = logging.getLogger(__name__)
@@ -59,6 +59,12 @@ class NetworkChanges:
         key = f"incident-{self._owner}"
         self._undo.append(partial(self._sim.clear_slow_zone, key))
         self._sim.set_slow_zone(key, edge_id, radius_m, factor)
+
+    def wreck(self, follower: VehicleId, leader: VehicleId, leader_stalled: bool) -> None:
+        """Crash two vehicles; undoing tows the wreck away."""
+        for vehicle in [follower] if leader_stalled else [follower, leader]:
+            self._undo.append(partial(self._sim.tow, vehicle))
+        self._sim.crash(follower, leader, leader_stalled)
 
     def claim_lane(self, lane: LaneId) -> None:
         """Reserve a lane's access without closing it (a wreck stands in it)."""

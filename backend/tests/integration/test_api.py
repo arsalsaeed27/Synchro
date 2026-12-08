@@ -609,6 +609,7 @@ MATRIX: list[tuple[str, str, str, Any, set[Role]]] = [
     ("GET", "/api/runs/{run_id}", "/api/runs/99", None, EVERYONE),
     ("PATCH", "/api/runs/{run_id}", "/api/runs/99", {"paused": True}, OPERATORS),
     ("DELETE", "/api/runs/{run_id}", "/api/runs/99", None, OPERATORS),
+    ("PUT", "/api/runs/{run_id}/view", "/api/runs/99/view", {"x": 0, "y": 0, "radius": 50}, OPERATORS),
     ("GET", "/api/runs/{run_id}/decisions", "/api/runs/99/decisions", None, EVERYONE),
     ("GET", "/api/runs/{run_id}/metrics", "/api/runs/99/metrics", None, EVERYONE),
     ("GET", "/api/runs/{run_id}/incidents", "/api/runs/99/incidents", None, EVERYONE),

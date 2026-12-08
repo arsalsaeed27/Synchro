@@ -133,6 +133,8 @@ class Place:
     start: float
     end: float
     side: str
+    permanent: int = 2  # cars that never leave
+    day: int = 4  # cars parked for the working or school day
 
 
 @dataclass(frozen=True)
@@ -164,6 +166,7 @@ class NetworkDesign:
     school_walk: tuple[str, str] | None = None  # (edge, edge) pedestrians walk between
     side_demand_scale: float = 1.0  # multiplies the preset's side-road rate for this network
     one_way: tuple[str, ...] = ()  # one-way streets (for the 3D view)
+    demand_scale: float = 1.0  # multiplies every preset arrival rate for this network
     never_teleport: bool = False  # stuck vehicles wait instead of being moved by SUMO
     free_left: bool = False  # kerb-lane left turns ignore the signal and only yield
     turn_shares: tuple[float, float, float, float] | None = None  # straight, left, right, U
@@ -749,6 +752,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
             ],
             "school_walk": _school_walk(net, design.school_walk),
             "side_scale": design.side_demand_scale,
+            **({"scale": design.demand_scale} if design.demand_scale != 1.0 else {}),
             **_places_meta(design),
             **_turn_plan(net, design),
         },
@@ -832,6 +836,8 @@ def _places_meta(design: NetworkDesign) -> dict[str, object]:
                 "depart_edge": p.depart_edge,
                 "start": p.start,
                 "end": p.end,
+                "permanent": p.permanent,
+                "day": p.day,
             }
             for p in design.places
         ]
@@ -876,8 +882,9 @@ def _write_sumocfg(design: NetworkDesign, out_dir: Path, additional: Iterable[st
     proc = ET.SubElement(root, "processing")
     ET.SubElement(proc, "time-to-teleport", value="-1" if design.never_teleport else "300")
     if design.never_teleport:
-        # a driver stuck behind a blocker inside a junction eventually squeezes past it
+        # after 15 s a driver edges past a vehicle stuck inside a junction, or the town locks up
         ET.SubElement(proc, "ignore-junction-blocker", value="15")
+        ET.SubElement(proc, "collision.check-junctions", value="true")
         ET.SubElement(proc, "collision.action", value="warn")
     ET.SubElement(proc, "waiting-time-memory", value="10000")
     report = ET.SubElement(root, "report")

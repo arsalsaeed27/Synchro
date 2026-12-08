@@ -1,10 +1,10 @@
 /**
- * The town behind the login card: the 3D view's own scenery from a fixed camera, with decorative
+ * The town behind the login card: the 3D view's own scenery from a slowly panning camera, with decorative
  * traffic at road speed. No login exists yet, so nothing here is a simulation or comes from the
  * server; there are no figures on screen.
  */
-import { Canvas, useFrame } from '@react-three/fiber';
-import { useMemo } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
 
 import type { Geometry } from '@/api/types';
 import town from '@/data/login-town.json';
@@ -16,6 +16,7 @@ import { Furniture } from './components/Furniture';
 import { Ground, Lighting } from './components/Lighting';
 import { Roads } from './components/Roads';
 import { Signals } from './components/Signals';
+import { cameraAt, prefersReducedMotion } from './loginCamera';
 import { QUALITY } from './quality';
 import { useDisposable } from './resources';
 import { placeEnvironment } from './scene/placement';
@@ -38,7 +39,41 @@ const ASIDE = 13;
 const clock = { seconds: 0 };
 const readSignals = () => signalsAt(GEOMETRY, clock.seconds);
 
-function Traffic() {
+/** Slides the camera along its pan; its direction was set once and is left alone. */
+function Pan({
+  home,
+  right,
+}: {
+  home: [number, number, number];
+  right: readonly [number, number];
+}) {
+  const elapsed = useRef(0);
+  useFrame(({ camera }, delta) => {
+    elapsed.current += Math.min(0.1, delta);
+    camera.position.set(...cameraAt(home, right, elapsed.current, false));
+  });
+  return null;
+}
+
+/** The still picture is drawn again once the sun is in place; the first frame is too early. */
+function Settle() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const timers = [100, 500].map((ms) =>
+      window.setTimeout(() => {
+        invalidate();
+      }, ms),
+    );
+    return () => {
+      timers.forEach((timer) => {
+        window.clearTimeout(timer);
+      });
+    };
+  }, [invalidate]);
+  return null;
+}
+
+function Traffic({ still }: { still: boolean }) {
   const routes = useMemo(() => drivingRoutes(GEOMETRY), []);
   const cars = useMemo(() => routes.map((r, i) => initialCars(r, i * 100)), [routes]);
   const fleets = useDisposable(
@@ -55,7 +90,14 @@ function Traffic() {
         const pose = poseOnRoute(route, car.distance);
         const kind = FLEETS.indexOf(KINDS[car.key % KINDS.length] ?? 'car');
         // scene z is minus SUMO y; a new id each lap, so a car does not slide back to the start
-        fleets[kind]?.fleet.place(`${car.key}.${car.lap}`, pose.x, -pose.y, pose.angle, false, dt);
+        fleets[kind]?.fleet.place(
+          `${car.key}.${car.lap}`,
+          pose.x,
+          -pose.y,
+          pose.angle,
+          false,
+          still ? 1 : dt,
+        ); // 1 s: full size
       });
     });
     for (const item of fleets) {
@@ -73,6 +115,7 @@ function Traffic() {
 }
 
 export default function LoginBackdrop() {
+  const still = useMemo(prefersReducedMotion, []);
   const layout = useMemo(() => roadLayout(GEOMETRY), []);
   const junctions = useMemo(() => signalisedJunctions(GEOMETRY), []);
   const city = useMemo(() => placeEnvironment(GEOMETRY, { density: SETTINGS.density }), []);
@@ -85,11 +128,13 @@ export default function LoginBackdrop() {
     const right = [south / flat, -east / flat] as const;
     const target: [number, number, number] = [x + right[0] * ASIDE, 0, z + right[1] * ASIDE];
     const position: [number, number, number] = [target[0] + east, up, target[2] + south];
-    return { position, target };
+    return { position, target, right };
   }, [junctions]);
   return (
     <Canvas
       aria-hidden="true"
+      // reduced motion: draw the scene once and leave it
+      frameloop={still ? 'demand' : 'always'}
       shadows="soft"
       dpr={[1, 1.5]}
       camera={{ fov: 42, near: 1, far: 12000, position: camera.position }}
@@ -103,7 +148,9 @@ export default function LoginBackdrop() {
       <Furniture layout={layout} junctions={junctions} labels={false} />
       <Environment city={city} detail={SETTINGS.detail} shadows={SETTINGS.shadows} labels={false} />
       <Signals geometry={GEOMETRY} read={readSignals} />
-      <Traffic />
+      <Traffic still={still} />
+      {still && <Settle />}
+      {!still && <Pan home={camera.position} right={camera.right} />}
     </Canvas>
   );
 }

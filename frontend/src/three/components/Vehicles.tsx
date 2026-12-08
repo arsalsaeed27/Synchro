@@ -23,9 +23,11 @@ interface Props {
   readonly ambulance: Beacon;
 }
 
-/** +-25 degrees, decided by the vehicle id so it does not change from frame to frame. */
+/** A few degrees (more would swing into the next lane), decided by the vehicle id so it does not change from frame to frame. */
+const CRASH_SKEW = 6;
+
 const crookedness = (id: string): number =>
-  Number(id.slice(id.lastIndexOf('.') + 1)) % 2 ? 25 : -25;
+  Number(id.slice(id.lastIndexOf('.') + 1)) % 2 ? CRASH_SKEW : -CRASH_SKEW;
 
 export function Vehicles({ detail, shadows, ambulance }: Props) {
   const fleets = useDisposable(

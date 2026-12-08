@@ -74,6 +74,7 @@ export const summary: Summary = {
   throughput_veh: 2000,
   vehicles_entered: 0,
   vehicles_on_map: 0,
+  vehicles_towed: 0,
   vehicles_completed: 500,
   duration_sec: 900,
 };

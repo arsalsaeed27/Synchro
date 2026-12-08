@@ -31,6 +31,8 @@ from typing import Final
 from synchro.config import Settings
 from synchro.demand_profile import (
     DEFAULT_START,
+    PARKED_PREFIX,
+    PLACE_DAY,
     PLACE_SHARE,
     PLACE_WINDOWS,
     minutes,
@@ -38,7 +40,7 @@ from synchro.demand_profile import (
     within,
 )
 from synchro.domain.enums import DemandType
-from synchro.domain.network_spec import DemandRole, NetworkSpec, TurnPlan, load_network
+from synchro.domain.network_spec import DemandRole, NetworkSpec, PlaceSpec, TurnPlan, load_network
 from synchro.domain.value_objects import DEFAULT_VEHICLE_MIX, ScenarioSpec
 from synchro.errors import SimulationError, SumoStartError
 
@@ -68,6 +70,7 @@ SCHOOL_WINDOW_SEC: Final = 900
 SCHOOL_WINDOW_START: Final = 0.25  # fraction of the duration
 MAIN_THROUGH_SHARE: Final = 0.7  # main-road vehicles that stay on the main road to its far end
 WAGON_DWELL_SEC: Final = (20, 40)
+PARKABLE: Final = ("car", "motorcycle", "rickshaw", "wagon")
 HARD_TURN_WEIGHT: Final = 0.08  # places or exits that need a right turn or U-turn
 KERB_MARGIN_MIN: Final = 5  # "just before" and "just after" a window
 KERB_BATCHES: Final = 2  # per five minutes
@@ -86,6 +89,7 @@ class _Trip:
     stop: tuple[str, int] | None = None
     route: tuple[str, ...] = ()  # fixed by turn choice; empty: duarouter finds the way
     depart_pos: float | None = None  # leaving a place
+    vid: str = ""  # a fixed id, for parked cars
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,7 +170,7 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
     for origin in sorted(network.origins, key=lambda o: o.edge):
         rng = random.Random(f"{scenario.random_seed}/trips/{origin.edge}")
         sinks, weights = _destinations(origin, network.sinks)
-        rate = _rate(origin, rates, network.side_demand_scale)
+        rate = _rate(origin, rates, network.side_demand_scale) * network.demand_scale
         departs = list(_poisson(rng, rate, 0.0, duration))
         # its own stream, so turn choice never disturbs departure times or the vehicle mix
         turn_rng = random.Random(f"{scenario.random_seed}/turns/{origin.edge}")
@@ -197,7 +201,8 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
                 )
                 continue
             visit = place_trip(place_rng, scenario.start_min + depart / 60, origin, network)
-            if visit is not None:
+            # buses and trucks are longer than a parking space: they never turn in
+            if visit is not None and vtype in PARKABLE:
                 trips.append(replace(visit, depart=depart, vtype=vtype))
                 continue
             if network.turns is not None:
@@ -207,6 +212,7 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
             trips.append(_Trip(depart, origin.edge, sink.edge, vtype, stop))
 
     trips += kerbside_stops(scenario, network)
+    trips += parked_cars(scenario, network)
 
     walks: list[_Walk] = []
     walk = network.school_walk
@@ -229,18 +235,21 @@ def build_trips_xml(scenario: ScenarioSpec, network: NetworkSpec) -> str:
     n_veh = n_ped = 0
     for depart, _, item in items:
         if isinstance(item, _Trip):
-            n_veh += 1
+            n_veh += 0 if item.vid else 1
             ends = {} if item.route else {"from": item.origin, "to": item.sink}
             el = ET.SubElement(
                 root,
                 "vehicle" if item.route else "trip",
-                id=f"veh{n_veh:05d}",
+                id=item.vid or f"veh{n_veh:05d}",
                 type=item.vtype,
                 depart=f"{depart:.2f}",
                 departLane="best",
                 departSpeed="max",
                 attrib=ends,
             )
+            if item.vid:
+                el.set("departPos", "stop")  # appears already parked
+                el.set("departSpeed", "0")
             if item.depart_pos is not None:
                 el.set("departPos", f"{item.depart_pos:.2f}")
 
@@ -332,6 +341,36 @@ def easy_destinations(network: NetworkSpec, origin: str) -> frozenset[str]:
                 seen.add(following)
                 stack.append(following)
     return frozenset(seen)
+
+
+def _parked(place: PlaceSpec, name: str, depart: int, until: int) -> _Trip:
+    return _Trip(
+        depart,
+        place.edge,
+        place.edge,
+        "car",
+        stop=(place.id, until - depart),
+        route=(place.edge,),
+        vid=f"{PARKED_PREFIX}{place.id}_{name}",
+    )
+
+
+def parked_cars(scenario: ScenarioSpec, network: NetworkSpec) -> list[_Trip]:
+    """Cars standing in each car park: some for good, some for the school or office day.
+
+    They start in their space (SUMO gives each its own, so none overlaps) and day cars drive off
+    when the day ends.
+    """
+    trips: list[_Trip] = []
+    length = scenario.duration_sec
+    for place in network.places:
+        trips += [_parked(place, f"p{i}", 0, 100_000) for i in range(place.permanent)]
+        first, last = (minutes(clock) for clock in PLACE_DAY[place.type])
+        arrive = (first - scenario.start_min) * 60
+        leave = (last - scenario.start_min) * 60
+        if leave > 0 and arrive < length:
+            trips += [_parked(place, f"d{i}", max(0, arrive), leave) for i in range(place.day)]
+    return trips
 
 
 def kerbside_stops(scenario: ScenarioSpec, network: NetworkSpec) -> list[_Trip]:

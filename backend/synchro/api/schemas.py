@@ -504,6 +504,14 @@ class RunOptionsOut(Dto):
     incidents_per_hour: int = Field(description="automatic incidents per simulated hour")
 
 
+class CameraView(Input):
+    """The circle of road a viewer's camera shows (SUMO metres)."""
+
+    x: float
+    y: float
+    radius: float = Field(gt=0, le=2000)
+
+
 class RunAccepted(Dto):
     """202: the run was queued."""
 
@@ -538,6 +546,7 @@ class SummaryOut(Dto):
     duration_sec: int
     vehicles_entered: int = 0
     vehicles_on_map: int = Field(default=0, description="still driving or parked at the end")
+    vehicles_towed: int = 0
 
 
 class WeatherPeriodOut(Dto):
@@ -568,6 +577,7 @@ class RunEventOut(Dto):
     edge: str | None = None
     lane: int | None = None
     end_sec: int | None = None
+    in_view: bool | None = None
 
 
 class RunOut(Dto):

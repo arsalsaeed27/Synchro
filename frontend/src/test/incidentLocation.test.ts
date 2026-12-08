@@ -28,9 +28,12 @@ describe('locating an incident', () => {
         0.1,
       );
       const props = incidentProps(town, [incident(type, { lane: 1 })]);
-      const drawn = [...props.cones, ...props.barriers, ...props.speedSigns, ...props.surges].map(
-        (p) => Math.hypot(p.at[0] - where.centre[0], p.at[1] - where.centre[1]),
-      );
+      const spots = [...props.cones, ...props.barriers, ...props.speedSigns].map((p) => p.at);
+      // a surge tints whole lanes, so measure to the nearest point of each
+      const drawn = [
+        ...spots.map((at) => Math.hypot(at[0] - where.centre[0], at[1] - where.centre[1])),
+        ...props.surges.map((lane) => pointLineDistance(where.centre, lane.line)),
+      ];
       expect(Math.min(...drawn)).toBeLessThan(where.radius);
       expect(where.follows).toBe(false);
     },

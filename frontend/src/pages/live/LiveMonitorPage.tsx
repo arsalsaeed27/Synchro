@@ -2,6 +2,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import { request } from '@/api/client';
 import { useGeometry, useIncidents, useRun, useScenario } from '@/api/hooks';
 import { useSession } from '@/api/session';
 import type { Geometry, Incident, Run } from '@/api/types';
@@ -154,6 +155,13 @@ function Monitor({
   const active = status === 'QUEUED' || status === 'RUNNING';
   const incidents = currentIncidents(stored, liveIncidents);
   const places = useMemo(() => buildPlaces(geometry), [geometry]);
+  const reportView = useCallback(
+    (view: { x: number; y: number; radius: number }) => {
+      // best effort: a missed report only means no extra chance for a moment
+      void request(`/runs/${run.id}/view`, { method: 'PUT', body: view }).catch(() => undefined);
+    },
+    [run.id],
+  );
   const selected = useNavigation((s) => s.selected);
   const go = useNavigation((s) => s.go);
   const hasAmbulance = useSampled(ambulanceNow);
@@ -235,6 +243,7 @@ function Monitor({
                   onUnavailable={fallBack}
                   startTime={run.start_time}
                   weather={run.weather_periods}
+                  onView={operator && status === 'RUNNING' && !ended ? reportView : undefined}
                 />
               </Suspense>
             </ViewBoundary>

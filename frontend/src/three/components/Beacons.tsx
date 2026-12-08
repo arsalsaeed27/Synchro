@@ -80,7 +80,11 @@ export function Beacons({
   incidents: readonly CurrentIncident[];
   ambulance: Ambulance;
 }) {
-  const markers = useIncidentMarkers(geometry, incidents);
+  // a demand surge is shown by the road's tint alone
+  const markers = useIncidentMarkers(
+    geometry,
+    incidents.filter((i) => i.type !== 'DEMAND_SURGE'),
+  );
   const selected = useNavigation((s) => s.selected);
   return (
     <group>

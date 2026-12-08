@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from functools import singledispatch
 from typing import Final
 
+from synchro.control.live_accidents import LiveCrash
 from synchro.control.network_changes import NetworkChanges
 from synchro.domain.incidents import (
     Accident,
@@ -213,6 +214,14 @@ def _rain(incident: RainShower, ctx: IncidentContext) -> Effect:
 def _local_weather(incident: LocalWeather, ctx: IncidentContext) -> Effect:
     ctx.changes.slow_zone(incident.target_edge_id, incident.radius_m, incident.speed_factor)
     return Effect(ctx.changes, capacity_factor=incident.speed_factor)
+
+
+@apply_incident.register
+def _live_crash(incident: LiveCrash, ctx: IncidentContext) -> Effect:
+    require_type(ctx.sim, WRECK)
+    total = len(car_lanes(ctx.sim, incident.target_edge_id))
+    ctx.changes.wreck(incident.follower, incident.leader, incident.into_stalled)
+    return Effect(ctx.changes, closed_lanes=1, total_lanes=max(1, total))
 
 
 @apply_incident.register

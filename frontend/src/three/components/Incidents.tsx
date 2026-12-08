@@ -6,7 +6,6 @@ import {
   ConeGeometry,
   Matrix4,
   MeshLambertMaterial,
-  type Group,
   type InstancedMesh,
   type MeshBasicMaterial,
 } from 'three';
@@ -21,7 +20,8 @@ import { toScene } from '../coords';
 import type { Beacon } from '../frameState';
 import { useDisposable } from '../resources';
 import { incidentProps, type Placed } from '../scene/incidents';
-import { speedSignTexture, textTexture } from '../textures';
+import type { RoadLane } from '../scene/roadModel';
+import { speedSignTexture } from '../textures';
 
 const turn = (p: Placed): number => Math.atan2(p.direction[1], p.direction[0]);
 
@@ -74,23 +74,24 @@ function Sign({ at, kmh }: { at: readonly [number, number]; kmh: number }) {
   );
 }
 
-function Surge({ at, label }: { at: readonly [number, number]; label: string }) {
-  const texture = useDisposable(() => textTexture(label, '#ffffff', '#7b3fe4e0'), [label]);
-  const arrow = useRef<Group>(null);
-  useFrame(() => {
-    if (arrow.current) arrow.current.position.y = 6 + Math.sin(performance.now() / 250) * 0.6;
-  });
+/** A warm orange wash over the road surface of one lane. */
+function Tint({ lane }: { lane: RoadLane }) {
   return (
-    <group position={toScene(...at)}>
-      <group ref={arrow}>
-        <mesh rotation={[Math.PI, 0, 0]}>
-          <coneGeometry args={[1.4, 2.6, 4]} />
-          <meshBasicMaterial color="#9b5cff" />
-        </mesh>
-      </group>
-      <sprite position={[0, 10, 0]} scale={[16, 3, 1]}>
-        <spriteMaterial map={texture} depthTest={false} />
-      </sprite>
+    <group>
+      {lane.line.slice(1).map((b, i) => {
+        const a = lane.line[i] ?? b;
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        return (
+          <mesh
+            key={i}
+            position={toScene((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.14)}
+            rotation={[0, Math.atan2(b[1] - a[1], b[0] - a[0]), 0]}
+          >
+            <boxGeometry args={[length, 0.04, lane.width]} />
+            <meshBasicMaterial color="#ff8c1a" transparent opacity={0.42} depthWrite={false} />
+          </mesh>
+        );
+      })}
     </group>
   );
 }
@@ -161,8 +162,8 @@ export function Incidents({ geometry, incidents, ambulance }: Props) {
       {props.speedSigns.map((sign, i) => (
         <Sign key={i} at={sign.at} kmh={sign.kmh} />
       ))}
-      {props.surges.map((surge, i) => (
-        <Surge key={i} at={surge.at} label={surge.label} />
+      {props.surges.map((lane) => (
+        <Tint key={lane.id} lane={lane} />
       ))}
       {junctions
         .filter((j) => held.split(' ').includes(j.id))

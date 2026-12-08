@@ -10,6 +10,7 @@
     <processing>
         <time-to-teleport value="-1" />
         <ignore-junction-blocker value="15" />
+        <collision.check-junctions value="true" />
         <collision.action value="warn" />
         <waiting-time-memory value="10000" />
     </processing>

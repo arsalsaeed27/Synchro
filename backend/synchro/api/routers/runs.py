@@ -83,6 +83,17 @@ def stop_run(run_id: int, _: Operator, simulations: Simulations) -> schemas.RunA
     return schemas.RunAccepted(run_id=run.id, status=run.status)
 
 
+@router.put(
+    "/{run_id}/view",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=errors(401, 403, 404, 409, 422),
+    summary="Where the camera is looking",
+)
+def look_at(run_id: int, body: schemas.CameraView, _: Operator, simulations: Simulations) -> None:
+    """Live accidents are likelier in view."""
+    simulations.look_at(run_id, body.x, body.y, body.radius)
+
+
 @router.get("/{run_id}/decisions", responses=errors(401, 404, 422), summary="Decision log")
 def list_decisions(
     run_id: int, _: AnyRole, simulations: Simulations, limit: Limit = 100, offset: Offset = 0

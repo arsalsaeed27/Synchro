@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from pathlib import Path
 
+from synchro.demand_profile import PARKED_PREFIX
 from synchro.domain.value_objects import PlannedTrip
 from synchro.errors import SimulationError
 from synchro.ids import EdgeId
@@ -21,7 +22,8 @@ def read_planned_trips(route_files: Iterable[Path]) -> tuple[PlannedTrip, ...]:
             raise SimulationError(f"Cannot read route file {path}: {e}") from e
         for vehicle in root.iter("vehicle"):
             route = vehicle.find("route")
-            if route is None:
+            # parked cars are scenery: a surge must not copy them
+            if route is None or vehicle.get("id", "").startswith(PARKED_PREFIX):
                 continue
             edges = tuple(EdgeId(x) for x in route.get("edges", "").split())
             trips.append(PlannedTrip(edges, vehicle.get("type", "car")))
