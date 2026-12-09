@@ -37,14 +37,16 @@ def test_three_offices_and_three_schools_each_on_its_own_road(town: NetworkSpec)
 def place_share(town: NetworkSpec, clock: str, kind: str, arriving: bool) -> float:
     """Share of all vehicles that park at (or start from) a place of ``kind``."""
     mine = [p for p in town.places if p.type == kind]
-    cars = [e for e in ET.fromstring(build_trips_xml(scenario(clock), town)) if e.tag != "person"]
+    root = ET.fromstring(build_trips_xml(scenario(clock), town))
+    # parked cars are scenery that stand in the car parks, not trips
+    cars = [e for e in root if e.tag != "person" and not e.attrib["id"].startswith("parked_")]
     if arriving:
         spots = {p.id for p in mine}
         return sum(any(s.get("parkingArea") in spots for s in e.iter("stop")) for e in cars) / len(
             cars
         )
     ends = {p.depart_edge for p in mine}
-    return sum("departPos" in e.attrib and e.attrib["from"] in ends for e in cars) / len(cars)
+    return sum("departPos" in e.attrib and e.attrib.get("from") in ends for e in cars) / len(cars)
 
 
 @pytest.mark.parametrize(

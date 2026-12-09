@@ -60,3 +60,27 @@ hand if you prefer a different angle. On a run of `synchro_town` press **3D**:
 | 40 | Located incident in 3D | press Locate on a lane closure |
 | 41 | Located incident in 2D | switch to 2D, press Locate |
 | 42 | Back to previous view available | after any jump, show the toolbar |
+
+## December 2026 features
+
+Run `synchro_town` at 3x unless it says otherwise. Save as `docs/screenshots/NN-name.png`.
+
+| # | Screenshot | How to reach it |
+|---|---|---|
+| 43 | Login page with the 3D backdrop | open `/login` signed out (taken: `docs/screenshots/login.png`) |
+| 44 | Login page at night | open `/login` after sunset, or `login-night.png` |
+| 45 | Scenario form with the preset picker | Scenarios, New scenario, open Preset |
+| 46 | Run page: scenario line, weather, mode | start any run; the lines above the map |
+| 47 | 3D view with the clock pill | open 3D, look bottom left |
+| 48 | Full-screen button, both icons | 3D, press Full screen (inward icon), then Esc |
+| 49 | Night with lamps, windows, headlights | scenario starting 21:00 (taken: `3d/night-new-*.png`) |
+| 50 | Rain over a patch of road | weather Rain, or a Random scenario (taken: `3d/weather-rain.png`) |
+| 51 | Smog | scenario 08:00, weather Smog (taken: `3d/weather-smog.png`) |
+| 52 | Road works with cones and barrier | inject Road works on `wb_e_j3` (taken: `3d/road-works.png`) |
+| 53 | Demand surge tint and the short message | inject a Demand surge, capture within 5 seconds |
+| 54 | Offices and schools | Places, whole network (taken: `3d/places-overview.png`) |
+| 55 | Cars parked and turning in at a school | start 06:55, click a school |
+| 56 | Click a school: camera moved there | click a school or office, then click it again |
+| 57 | Accident with an ambulance beside it | inject an Accident, wait 90 s simulated |
+| 58 | Compare page: three feature sections | Compare |
+| 59 | Results page: incidents before, during, after | open Results of a run with incidents |

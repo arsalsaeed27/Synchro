@@ -39,8 +39,10 @@ VTYPES: tuple[dict[str, str], ...] = (
      "color": "0.95,0.6,0.1"},
     {"id": "truck", "vClass": "truck", "length": "8", "maxSpeed": "11", "guiShape": "truck",
      "color": "0.55,0.35,0.2"},
+    # blue-light device: cars near it pull aside to let it through the open lane
     {"id": "ambulance", "vClass": "emergency", "length": "5", "maxSpeed": "20",
-     "guiShape": "emergency", "color": "1,0.2,0.2"},
+     "guiShape": "emergency", "color": "1,0.2,0.2", "speedFactor": "1.15", "impatience": "1",
+     "params": "has.bluelight.device=true;device.bluelight.reactiondist=40"},
     # stalled vehicles of the breakdown and accident incidents (wrecks stand bumper to bumper)
     {"id": "breakdown", "vClass": "passenger", "length": "4.3", "maxSpeed": "15",
      "guiShape": "passenger", "color": "1,0.75,0.1"},
@@ -56,7 +58,11 @@ def write_vtypes(common_dir: Path) -> Path:
     common_dir.mkdir(parents=True, exist_ok=True)
     root = ET.Element("additional")
     for attrs in VTYPES:
-        ET.SubElement(root, "vType", attrs)
+        params = attrs.get("params")
+        vtype = ET.SubElement(root, "vType", {k: v for k, v in attrs.items() if k != "params"})
+        for pair in params.split(";") if params else ():
+            key, _, value = pair.partition("=")
+            ET.SubElement(vtype, "param", key=key, value=value)
     ET.indent(root, space="    ")
     path = common_dir / "vtypes.add.xml"
     path.write_text(

@@ -20,7 +20,7 @@ from typing import Final
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from synchro.control.live_accidents import LiveCrash
+from synchro.control.live_accidents import LIVE_ID_BASE, LiveCrash
 from synchro.domain import entities
 from synchro.domain import value_objects as vo
 from synchro.domain.enums import ControlMode, RunSpeed, RunStatus
@@ -319,7 +319,8 @@ class RunPersister(ProcessRunListener):
 
     def on_rejected(self, incident_id: IncidentId, reason: str) -> None:
         """Record why it never happened, on the incident and in the run's events."""
-        self._incident(incident_id, rejected_reason=reason)
+        if incident_id < LIVE_ID_BASE:  # live accidents have no row of their own
+            self._incident(incident_id, rejected_reason=reason)
         event = {"type": "INCIDENT_FAILED", "incident_id": int(incident_id), "reason": reason}
 
         def job(session: Session) -> None:

@@ -48,7 +48,7 @@ SERVICE_SPEED = 8.33
 
 
 # the short roads between junctions cannot hold the full preset rates with school and office traffic
-DEMAND_SCALE = 0.65
+DEMAND_SCALE = 0.55
 
 # 3 offices and 3 schools, each on its own road, on the kerb (left-hand) side
 PLACES = (
@@ -318,6 +318,7 @@ def design() -> NetworkDesign:
         one_way=("j3n_in", "svc"),
         free_left=True,
         never_teleport=True,
+        wait_at_stop_line=True,
         demand_scale=DEMAND_SCALE,
         places=PLACES,
         turn_shares=TURN_SHARES,

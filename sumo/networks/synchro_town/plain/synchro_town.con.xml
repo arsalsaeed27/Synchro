@@ -1,90 +1,90 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <connections>
-    <connection from="eb_w_p1" to="eb_p1_j1" fromLane="0" toLane="0" />
-    <connection from="eb_w_p1" to="eb_p1_j1" fromLane="1" toLane="1" />
-    <connection from="eb_w_p1" to="eb_p1_j1" fromLane="1" toLane="2" />
-    <connection from="eb_sb_p2" to="eb_p2_j2" fromLane="0" toLane="0" />
-    <connection from="eb_sb_p2" to="eb_p2_j2" fromLane="1" toLane="1" />
-    <connection from="eb_sb_p2" to="eb_p2_j2" fromLane="1" toLane="2" />
-    <connection from="eb_u_p3" to="eb_p3_j3" fromLane="0" toLane="0" />
-    <connection from="eb_u_p3" to="eb_p3_j3" fromLane="1" toLane="1" />
-    <connection from="eb_u_p3" to="eb_p3_j3" fromLane="1" toLane="2" />
-    <connection from="wb_u_p2" to="wb_p2_j2" fromLane="0" toLane="0" />
-    <connection from="wb_u_p2" to="wb_p2_j2" fromLane="1" toLane="1" />
-    <connection from="wb_u_p2" to="wb_p2_j2" fromLane="1" toLane="2" />
-    <connection from="wb_j2_p1" to="wb_p1_j1" fromLane="0" toLane="0" />
-    <connection from="wb_j2_p1" to="wb_p1_j1" fromLane="1" toLane="1" />
-    <connection from="wb_j2_p1" to="wb_p1_j1" fromLane="1" toLane="2" />
-    <connection from="eb_j1_sa" to="eb_sa_sb" fromLane="0" toLane="0" />
-    <connection from="eb_j1_sa" to="eb_sa_sb" fromLane="1" toLane="1" />
-    <connection from="eb_j1_sa" to="svc" fromLane="0" toLane="0" />
-    <connection from="eb_sa_sb" to="eb_sb_p2" fromLane="0" toLane="0" />
-    <connection from="eb_sa_sb" to="eb_sb_p2" fromLane="1" toLane="1" />
-    <connection from="svc" to="eb_sb_p2" fromLane="0" toLane="0" />
-    <connection from="eb_j2_u" to="eb_u_p3" fromLane="0" toLane="0" />
-    <connection from="eb_j2_u" to="eb_u_p3" fromLane="1" toLane="1" />
-    <connection from="eb_j2_u" to="wb_u_p2" fromLane="1" toLane="1" />
-    <connection from="wb_j3_u" to="wb_u_p2" fromLane="0" toLane="0" />
-    <connection from="wb_j3_u" to="wb_u_p2" fromLane="1" toLane="1" />
-    <connection from="eb_p1_j1" to="wb_j1_w" fromLane="2" toLane="1" />
-    <connection from="wb_p1_j1" to="eb_j1_sa" fromLane="2" toLane="1" />
-    <connection from="eb_p1_j1" to="j1n_out" fromLane="0" toLane="0" />
-    <connection from="eb_p1_j1" to="eb_j1_sa" fromLane="0" toLane="0" />
-    <connection from="eb_p1_j1" to="eb_j1_sa" fromLane="1" toLane="1" />
-    <connection from="eb_p1_j1" to="j1s_out" fromLane="2" toLane="0" />
-    <connection from="wb_p1_j1" to="j1s_out" fromLane="0" toLane="0" />
-    <connection from="wb_p1_j1" to="wb_j1_w" fromLane="0" toLane="0" />
-    <connection from="wb_p1_j1" to="wb_j1_w" fromLane="1" toLane="1" />
-    <connection from="wb_p1_j1" to="j1n_out" fromLane="2" toLane="0" />
-    <connection from="j1n_in" to="j1n_in_p" fromLane="0" toLane="0" />
-    <connection from="j1n_in" to="j1n_in_p" fromLane="0" toLane="1" />
-    <connection from="j1n_in_p" to="eb_j1_sa" fromLane="0" toLane="0" />
-    <connection from="j1n_in_p" to="j1s_out" fromLane="0" toLane="0" />
-    <connection from="j1n_in_p" to="wb_j1_w" fromLane="1" toLane="1" />
-    <connection from="j1s_in" to="j1s_in_p" fromLane="0" toLane="0" />
-    <connection from="j1s_in" to="j1s_in_p" fromLane="0" toLane="1" />
-    <connection from="j1s_in_p" to="wb_j1_w" fromLane="0" toLane="0" />
-    <connection from="j1s_in_p" to="j1n_out" fromLane="0" toLane="0" />
-    <connection from="j1s_in_p" to="eb_j1_sa" fromLane="1" toLane="1" />
-    <connection from="eb_p2_j2" to="wb_j2_p1" fromLane="2" toLane="1" />
-    <connection from="wb_p2_j2" to="eb_j2_u" fromLane="2" toLane="1" />
-    <connection from="eb_p2_j2" to="j2n_out" fromLane="0" toLane="0" />
-    <connection from="eb_p2_j2" to="eb_j2_u" fromLane="0" toLane="0" />
-    <connection from="eb_p2_j2" to="eb_j2_u" fromLane="1" toLane="1" />
-    <connection from="eb_p2_j2" to="j2s_out" fromLane="2" toLane="1" />
-    <connection from="wb_p2_j2" to="j2s_out" fromLane="0" toLane="1" />
-    <connection from="wb_p2_j2" to="wb_j2_p1" fromLane="0" toLane="0" />
-    <connection from="wb_p2_j2" to="wb_j2_p1" fromLane="1" toLane="1" />
-    <connection from="wb_p2_j2" to="j2n_out" fromLane="2" toLane="0" />
-    <connection from="j2n_in" to="j2n_in_p" fromLane="0" toLane="0" />
-    <connection from="j2n_in" to="j2n_in_p" fromLane="0" toLane="1" />
-    <connection from="j2n_in_p" to="eb_j2_u" fromLane="0" toLane="0" />
-    <connection from="j2n_in_p" to="j2s_out" fromLane="0" toLane="1" />
-    <connection from="j2n_in_p" to="wb_j2_p1" fromLane="1" toLane="1" />
-    <connection from="j2s_in" to="wb_j2_p1" fromLane="1" toLane="0" />
-    <connection from="j2s_in" to="j2n_out" fromLane="1" toLane="0" />
-    <connection from="j2s_in" to="eb_j2_u" fromLane="1" toLane="1" />
-    <connection from="eb_p3_j3" to="wb_j3_u" fromLane="2" toLane="1" />
-    <connection from="wb_e_j3" to="eb_j3_e" fromLane="1" toLane="1" />
-    <connection from="eb_p3_j3" to="eb_j3_e" fromLane="0" toLane="0" />
-    <connection from="eb_p3_j3" to="eb_j3_e" fromLane="1" toLane="1" />
-    <connection from="eb_p3_j3" to="j3s_out" fromLane="2" toLane="0" />
-    <connection from="wb_e_j3" to="j3s_out" fromLane="0" toLane="0" />
-    <connection from="wb_e_j3" to="wb_j3_u" fromLane="0" toLane="0" />
-    <connection from="wb_e_j3" to="wb_j3_u" fromLane="1" toLane="1" />
-    <connection from="j3n_in" to="eb_j3_e" fromLane="0" toLane="0" />
-    <connection from="j3n_in" to="j3s_out" fromLane="0" toLane="0" />
-    <connection from="j3n_in" to="j3s_out" fromLane="1" toLane="0" />
-    <connection from="j3n_in" to="wb_j3_u" fromLane="1" toLane="1" />
-    <connection from="j3s_in" to="j3s_in_p" fromLane="0" toLane="0" />
-    <connection from="j3s_in" to="j3s_in_p" fromLane="0" toLane="1" />
-    <connection from="j3s_in_p" to="wb_j3_u" fromLane="0" toLane="0" />
-    <connection from="j3s_in_p" to="eb_j3_e" fromLane="1" toLane="1" />
-    <connection from="j4w_in" to="j4e_out" fromLane="0" toLane="0" />
-    <connection from="j4w_in" to="j2n_in" fromLane="0" toLane="0" />
-    <connection from="j4e_in" to="j4w_out" fromLane="0" toLane="0" />
-    <connection from="j4e_in" to="j2n_in" fromLane="0" toLane="0" />
-    <connection from="j2n_out" to="j4w_out" fromLane="0" toLane="0" />
-    <connection from="j2n_out" to="j4e_out" fromLane="0" toLane="0" />
+    <connection from="eb_w_p1" to="eb_p1_j1" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_w_p1" to="eb_p1_j1" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_w_p1" to="eb_p1_j1" fromLane="1" toLane="2" contPos="0" />
+    <connection from="eb_sb_p2" to="eb_p2_j2" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_sb_p2" to="eb_p2_j2" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_sb_p2" to="eb_p2_j2" fromLane="1" toLane="2" contPos="0" />
+    <connection from="eb_u_p3" to="eb_p3_j3" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_u_p3" to="eb_p3_j3" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_u_p3" to="eb_p3_j3" fromLane="1" toLane="2" contPos="0" />
+    <connection from="wb_u_p2" to="wb_p2_j2" fromLane="0" toLane="0" contPos="0" />
+    <connection from="wb_u_p2" to="wb_p2_j2" fromLane="1" toLane="1" contPos="0" />
+    <connection from="wb_u_p2" to="wb_p2_j2" fromLane="1" toLane="2" contPos="0" />
+    <connection from="wb_j2_p1" to="wb_p1_j1" fromLane="0" toLane="0" contPos="0" />
+    <connection from="wb_j2_p1" to="wb_p1_j1" fromLane="1" toLane="1" contPos="0" />
+    <connection from="wb_j2_p1" to="wb_p1_j1" fromLane="1" toLane="2" contPos="0" />
+    <connection from="eb_j1_sa" to="eb_sa_sb" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_j1_sa" to="eb_sa_sb" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_j1_sa" to="svc" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_sa_sb" to="eb_sb_p2" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_sa_sb" to="eb_sb_p2" fromLane="1" toLane="1" contPos="0" />
+    <connection from="svc" to="eb_sb_p2" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_j2_u" to="eb_u_p3" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_j2_u" to="eb_u_p3" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_j2_u" to="wb_u_p2" fromLane="1" toLane="1" contPos="0" />
+    <connection from="wb_j3_u" to="wb_u_p2" fromLane="0" toLane="0" contPos="0" />
+    <connection from="wb_j3_u" to="wb_u_p2" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_p1_j1" to="wb_j1_w" fromLane="2" toLane="1" contPos="0" />
+    <connection from="wb_p1_j1" to="eb_j1_sa" fromLane="2" toLane="1" contPos="0" />
+    <connection from="eb_p1_j1" to="j1n_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_p1_j1" to="eb_j1_sa" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_p1_j1" to="eb_j1_sa" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_p1_j1" to="j1s_out" fromLane="2" toLane="0" contPos="0" />
+    <connection from="wb_p1_j1" to="j1s_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="wb_p1_j1" to="wb_j1_w" fromLane="0" toLane="0" contPos="0" />
+    <connection from="wb_p1_j1" to="wb_j1_w" fromLane="1" toLane="1" contPos="0" />
+    <connection from="wb_p1_j1" to="j1n_out" fromLane="2" toLane="0" contPos="0" />
+    <connection from="j1n_in" to="j1n_in_p" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j1n_in" to="j1n_in_p" fromLane="0" toLane="1" contPos="0" />
+    <connection from="j1n_in_p" to="eb_j1_sa" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j1n_in_p" to="j1s_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j1n_in_p" to="wb_j1_w" fromLane="1" toLane="1" contPos="0" />
+    <connection from="j1s_in" to="j1s_in_p" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j1s_in" to="j1s_in_p" fromLane="0" toLane="1" contPos="0" />
+    <connection from="j1s_in_p" to="wb_j1_w" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j1s_in_p" to="j1n_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j1s_in_p" to="eb_j1_sa" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_p2_j2" to="wb_j2_p1" fromLane="2" toLane="1" contPos="0" />
+    <connection from="wb_p2_j2" to="eb_j2_u" fromLane="2" toLane="1" contPos="0" />
+    <connection from="eb_p2_j2" to="j2n_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_p2_j2" to="eb_j2_u" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_p2_j2" to="eb_j2_u" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_p2_j2" to="j2s_out" fromLane="2" toLane="1" contPos="0" />
+    <connection from="wb_p2_j2" to="j2s_out" fromLane="0" toLane="1" contPos="0" />
+    <connection from="wb_p2_j2" to="wb_j2_p1" fromLane="0" toLane="0" contPos="0" />
+    <connection from="wb_p2_j2" to="wb_j2_p1" fromLane="1" toLane="1" contPos="0" />
+    <connection from="wb_p2_j2" to="j2n_out" fromLane="2" toLane="0" contPos="0" />
+    <connection from="j2n_in" to="j2n_in_p" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j2n_in" to="j2n_in_p" fromLane="0" toLane="1" contPos="0" />
+    <connection from="j2n_in_p" to="eb_j2_u" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j2n_in_p" to="j2s_out" fromLane="0" toLane="1" contPos="0" />
+    <connection from="j2n_in_p" to="wb_j2_p1" fromLane="1" toLane="1" contPos="0" />
+    <connection from="j2s_in" to="wb_j2_p1" fromLane="1" toLane="0" contPos="0" />
+    <connection from="j2s_in" to="j2n_out" fromLane="1" toLane="0" contPos="0" />
+    <connection from="j2s_in" to="eb_j2_u" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_p3_j3" to="wb_j3_u" fromLane="2" toLane="1" contPos="0" />
+    <connection from="wb_e_j3" to="eb_j3_e" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_p3_j3" to="eb_j3_e" fromLane="0" toLane="0" contPos="0" />
+    <connection from="eb_p3_j3" to="eb_j3_e" fromLane="1" toLane="1" contPos="0" />
+    <connection from="eb_p3_j3" to="j3s_out" fromLane="2" toLane="0" contPos="0" />
+    <connection from="wb_e_j3" to="j3s_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="wb_e_j3" to="wb_j3_u" fromLane="0" toLane="0" contPos="0" />
+    <connection from="wb_e_j3" to="wb_j3_u" fromLane="1" toLane="1" contPos="0" />
+    <connection from="j3n_in" to="eb_j3_e" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j3n_in" to="j3s_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j3n_in" to="j3s_out" fromLane="1" toLane="0" contPos="0" />
+    <connection from="j3n_in" to="wb_j3_u" fromLane="1" toLane="1" contPos="0" />
+    <connection from="j3s_in" to="j3s_in_p" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j3s_in" to="j3s_in_p" fromLane="0" toLane="1" contPos="0" />
+    <connection from="j3s_in_p" to="wb_j3_u" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j3s_in_p" to="eb_j3_e" fromLane="1" toLane="1" contPos="0" />
+    <connection from="j4w_in" to="j4e_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j4w_in" to="j2n_in" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j4e_in" to="j4w_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j4e_in" to="j2n_in" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j2n_out" to="j4w_out" fromLane="0" toLane="0" contPos="0" />
+    <connection from="j2n_out" to="j4e_out" fromLane="0" toLane="0" contPos="0" />
     <crossing node="J2" edges="j2s_in j2s_out" width="4" />
 </connections>

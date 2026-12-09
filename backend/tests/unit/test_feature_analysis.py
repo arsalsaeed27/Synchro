@@ -36,6 +36,7 @@ def test_one_isolated_incident_per_type_with_full_windows() -> None:
         "SPEED_RESTRICTION",
         "LOCAL_RAIN",
         "SMOG",
+        "ROAD_BLOCKAGE",  # the old closure: only read from old rows
     }
     assert CONTROL in kinds
     for _, incident in cases:

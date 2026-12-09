@@ -7,9 +7,11 @@ It is the runner's incident source (``apply_pending`` / ``clear_expired`` / ``ma
 from __future__ import annotations
 
 import logging
+import math
 import queue
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from synchro.control.incident_effects import (
     AMBULANCE,
@@ -19,18 +21,28 @@ from synchro.control.incident_effects import (
     IncidentContext,
     Surge,
     apply_incident,
+    car_lanes,
 )
 from synchro.control.network_changes import Claims, NetworkChanges
 from synchro.domain.enums import IncidentType
 from synchro.domain.incidents import Accident, ClearIncident, IncidentSpec
 from synchro.domain.network_spec import NetworkSpec
 from synchro.domain.value_objects import EmergencyAlert, PlannedTrip
-from synchro.errors import ConflictError, DomainValidationError, InvalidTargetError, SimulationError
+from synchro.errors import (
+    ConflictError,
+    DomainValidationError,
+    InvalidTargetError,
+    SimulationError,
+    SimulatorCommandError,
+)
 from synchro.ids import EdgeId, IncidentId, TlsId, VehicleId
 from synchro.response_config import CLEARS_SOONER_SHARE, DISPATCH_DELAY_SEC, PARK_BEFORE_WRECK_M
+from synchro.sim.network_facts import network_facts
 from synchro.sim.traffic_simulator import TrafficSimulator
 
 log = logging.getLogger(__name__)
+
+ARRIVE_NEAR_M = 40.0  # an ambulance this close to its stop, standing, has arrived
 
 BLOCKING = (
     IncidentType.ROAD_WORKS,
@@ -44,6 +56,19 @@ PREEMPT_DISTANCE_M = 150.0  # SIMULATION.md §7
 IncidentMessage = IncidentSpec | ClearIncident
 
 
+def _unit(shape: list[tuple[float, float]], end: bool) -> tuple[float, float]:
+    (x0, y0), (x1, y1) = (shape[-2], shape[-1]) if end else (shape[0], shape[1])
+    length = math.hypot(x1 - x0, y1 - y0) or 1.0
+    return (x1 - x0) / length, (y1 - y0) / length
+
+
+def _turns_round(a: Any, b: Any) -> bool:
+    """Whether going from edge ``a`` to edge ``b`` sends a vehicle back the way it came (a U-turn
+    or a loop turn): the new direction is nearly opposite the old one."""
+    (ax, ay), (bx, by) = _unit(a.getShape(), True), _unit(b.getShape(), False)
+    return bool(ax * bx + ay * by < -0.5)
+
+
 @dataclass
 class Responder:
     """The ambulance sent to one accident."""
@@ -54,6 +79,7 @@ class Responder:
     sent_at: float | None = None
     vehicle: VehicleId | None = None
     exit: EdgeId | None = None
+    started_at: float | None = None
     arrived_at: float | None = None
 
 
@@ -113,7 +139,7 @@ class IncidentManager:
             self._scheduled.remove(incident)
             try:
                 self._apply(incident, sim)
-            except (ConflictError, DomainValidationError) as e:
+            except (ConflictError, DomainValidationError, SimulatorCommandError) as e:
                 # a refused incident must not end the run; TraCI/SUMO failures still do
                 log.warning("incident %s rejected: %s", incident.incident_id, e.message)
                 self.rejected.append((incident, e.message))
@@ -168,98 +194,158 @@ class IncidentManager:
         ]
         for incident in due:
             self._clear(incident.incident_id)
-            self._send_home(incident.incident_id, sim)
+            self._send_home(incident.incident_id, sim, t)
         return due
 
     def maintain(self, t: float, sim: TrafficSimulator, arrived: Collection[VehicleId]) -> None:
         """Per-step work: insert surge vehicles, reroute around blockages, spot arrivals."""
-        self._respond(t, sim)
-        for incident_id, (_, effect) in self._active.items():
-            if effect.surge is not None:
-                self._insert_surge(sim, incident_id, effect.surge)
-            if effect.reroute_edge is not None and int(t) % REROUTE_INTERVAL_SEC == 0:
-                sim.reroute_around(effect.reroute_edge, WORKS_REROUTE_SHARE, f"works-{incident_id}")
+        try:
+            self._respond(t, sim)
+        except SimulatorCommandError as e:
+            self._failed(t, None, f"the ambulance response: {e.message}")
+            self._responders.clear()  # no more attempts for these accidents
+        for incident_id, (_, effect) in list(self._active.items()):
+            try:
+                if effect.surge is not None:
+                    self._insert_surge(sim, incident_id, effect.surge)
+                if effect.reroute_edge is not None and int(t) % REROUTE_INTERVAL_SEC == 0:
+                    sim.reroute_around(
+                        effect.reroute_edge, WORKS_REROUTE_SHARE, f"works-{incident_id}"
+                    )
+            except SimulatorCommandError as e:
+                effect.surge = effect.reroute_edge = None  # this part of the incident is dropped
+                self._failed(t, incident_id, e.message)
             if effect.ambulance is not None and effect.ambulance in arrived:
                 self._cancelled.add(incident_id)  # cleared in the next step
         self._watch_ambulances(sim)
 
     # ------------------------------------------------------------------------- ambulances
-    def _depots(self) -> list[tuple[EdgeId, EdgeId]]:
-        """(entrance, exit) at each point where roads leave the map: an ambulance comes in at the
-        first and goes out by the second, which meet at the same spot."""
+    def _depots(self) -> list[tuple[EdgeId, EdgeId | None]]:
+        """(entrance, exit) at each place where roads meet the edge of the map.
+
+        An ambulance comes in at the first and, where the road has a way out at the same spot, goes
+        out by the second. A one-way entrance has none; its ambulance uses the nearest other exit.
+        """
         exits = {s.node: s.edge for s in self._network.sinks}
-        return [(o.edge, exits[o.node]) for o in self._network.origins if o.node in exits]
+        return [(o.edge, exits.get(o.node)) for o in self._network.origins]
+
+    # SC: exception handling — a failing incident is caught where it happens, logged and recorded;
+    # the run itself carries on (Java: catch inside the loop, not around it).
+    def _failed(self, t: float, incident_id: IncidentId | None, reason: str) -> None:
+        """Log the failure and keep it in the run's events; the run goes on."""
+        log.error("incident %s failed: %s", incident_id, reason)
+        note: dict[str, object] = {"type": "INCIDENT_FAILED", "time_sec": int(t), "reason": reason}
+        if incident_id is not None:
+            note["incident_id"] = int(incident_id)
+        self.run_notes.append(note)
+
+    def _clean_route(self, start: EdgeId, end: EdgeId) -> tuple[EdgeId, ...] | None:
+        """The fastest way between two roads that never turns round, or None.
+
+        Planned on the map itself, so impossible pairs cost nothing and print no warnings.
+        """
+        facts = network_facts(self._network.net_file)
+        if start == end:
+            return (start,)
+        route = tuple(EdgeId(e) for e in facts.path(start, end))
+        if not route:
+            return None
+        edges = [facts.net.getEdge(e) for e in route]
+        return (
+            None
+            if any(_turns_round(a, b) for a, b in zip(edges, edges[1:], strict=False))
+            else route
+        )
 
     def _respond(self, t: float, sim: TrafficSimulator) -> None:
-        """Dispatch ambulances after their delay; note arrivals and shorten the accident."""
+        """Dispatch ambulances after their delay; note start, arrival and the accident's end."""
         for incident_id, r in self._responders.items():
             if r.vehicle is None and r.sent_at is None and t >= r.dispatch_at:
                 self._dispatch(incident_id, r, sim, t)
-            elif r.vehicle is not None and r.arrived_at is None and sim.vehicle_stopped(r.vehicle):
+            elif r.vehicle is not None and r.started_at is None and sim.vehicle_present(r.vehicle):
+                r.started_at = t
+                self._note("AMBULANCE_STARTED", t, incident_id)
+            elif r.vehicle is not None and r.arrived_at is None and self._arrived(r, sim):
                 r.arrived_at = t
                 end = self._end_at.get(incident_id, self._active[incident_id][0].end_at_sec)
                 self._end_at[incident_id] = t + max(0.0, end - t) * (1 - CLEARS_SOONER_SHARE)
-                self.run_notes.append(
-                    {
-                        "type": "AMBULANCE_ARRIVED",
-                        "time_sec": int(t),
-                        "incident_id": int(incident_id),
-                    }
-                )
+                self._note("AMBULANCE_ARRIVED", t, incident_id)
+
+    @staticmethod
+    def _arrived(r: Responder, sim: TrafficSimulator) -> bool:
+        """At its stop, or standing on the accident's road within reach of it.
+
+        Where cars are queued at the wreck and the road has no free lane, the ambulance waits in the
+        queue: it never drives through other vehicles.
+        """
+        if r.vehicle is None:
+            return False
+        if sim.vehicle_stopped(r.vehicle):
+            return True
+        where = sim.vehicle_progress(r.vehicle)
+        if where is None:
+            return False
+        road, position, speed = where
+        return road == r.edge and position >= r.stop_pos - ARRIVE_NEAR_M and speed < 0.5
+
+    def _note(self, kind: str, t: float, incident_id: IncidentId, **more: object) -> None:
+        self.run_notes.append(
+            {"type": kind, "time_sec": int(t), "incident_id": int(incident_id), **more}
+        )
 
     def _dispatch(
         self, incident_id: IncidentId, r: Responder, sim: TrafficSimulator, t: float
     ) -> None:
         r.sent_at = t
-        options = [
-            (length, entrance, leave)
-            for entrance, leave in self._depots()
-            if (length := sim.route_length(entrance, r.edge)) is not None
-        ]
+        facts = network_facts(self._network.net_file)
+        options = []
+        for entrance, leave in self._depots():
+            route = self._clean_route(entrance, r.edge)
+            if route is not None:
+                options.append((sum(facts.length(e) for e in route), entrance, leave, route))
         if not options:
-            log.warning("no ambulance can reach %s", r.edge)
+            log.warning("no ambulance can reach %s without turning round", r.edge)
+            self._note("AMBULANCE_NOT_SENT", t, incident_id, reason="no route", edge=r.edge)
             return
-        _, entrance, point_exit = min(options)
-        r.exit = self._reachable_exit(r.edge, point_exit, sim)
-        route = sim.find_route(entrance, r.edge)
+        _, entrance, point_exit, route = min(options)
+        r.exit = self._reachable_exit(r.edge, point_exit)
         route_id = f"ambulance_{incident_id}"
         sim.add_route(route_id, route)
         added = sim.add_vehicles(route_id, 1, AMBULANCE)
         if not added:
+            self._note("AMBULANCE_NOT_SENT", t, incident_id, reason="could not enter", edge=r.edge)
             return
         r.vehicle = added[0]
-        sim.stop_beside(r.vehicle, r.edge, r.stop_pos)
-        self.run_notes.append(
-            {
-                "type": "AMBULANCE_DISPATCHED",
-                "time_sec": int(t),
-                "incident_id": int(incident_id),
-                "from": entrance,
-            }
-        )
+        lanes = car_lanes(sim, r.edge)
+        # the kerb-most lane a car may use (a school road has a pavement lane first)
+        lane_index = sim.edge_lanes(r.edge).index(lanes[0]) if lanes else 0
+        sim.stop_beside(r.vehicle, r.edge, r.stop_pos, lane_index)
+        self._note("AMBULANCE_DISPATCHED", t, incident_id, point=entrance, exit=r.exit)
 
-    def _reachable_exit(
-        self, from_edge: EdgeId, preferred: EdgeId, sim: TrafficSimulator
-    ) -> EdgeId | None:
+    def _reachable_exit(self, from_edge: EdgeId, preferred: EdgeId | None) -> EdgeId | None:
         """The exit at the ambulance's entrance if the way is open, else the nearest open one."""
+        facts = network_facts(self._network.net_file)
         exits = [s.edge for s in self._network.sinks]
-        if preferred in exits and (
-            from_edge == preferred or sim.route_length(from_edge, preferred)
-        ):
-            return preferred
-        open_exits: list[tuple[float, EdgeId]] = []
-        for e in exits:
-            length = 0.0 if e == from_edge else sim.route_length(from_edge, e)
-            if length is not None:
-                open_exits.append((length, e))
-        return min(open_exits)[1] if open_exits else None
+        ordered = [e for e in (preferred, *sorted(exits, key=str)) if e is not None]
+        best: tuple[float, EdgeId] | None = None
+        for e in ordered:
+            route = (from_edge,) if e == from_edge else self._clean_route(from_edge, e)
+            if route is None:
+                continue
+            length = sum(facts.length(x) for x in route)
+            # the entrance's own exit wins whenever it is open
+            if e == preferred:
+                return e
+            best = min(best, (length, e)) if best else (length, e)
+        return best[1] if best else None
 
-    def _send_home(self, incident_id: IncidentId, sim: TrafficSimulator) -> None:
-        """The accident is over: the ambulance leaves the map by the exit at its entrance."""
+    def _send_home(self, incident_id: IncidentId, sim: TrafficSimulator, t: float) -> None:
+        """The accident is over: the ambulance leaves the map by a real exit."""
         r = self._responders.pop(incident_id, None)
         self._end_at.pop(incident_id, None)
         if r is not None and r.vehicle is not None and r.exit is not None:
             sim.send_home(r.vehicle, r.exit)
+            self._note("AMBULANCE_DEPARTED", t, incident_id, exit=r.exit)
 
     def _watch_ambulances(self, sim: TrafficSimulator) -> None:
         """Which junctions have an ambulance within pre-emption distance right now."""

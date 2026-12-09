@@ -74,6 +74,8 @@ def _smog_periods(start_min: int, duration_sec: int, edge: str) -> list[WeatherP
 def _random_periods(
     start_min: int, duration_sec: int, seed: int, roads: Sequence[str]
 ) -> list[WeatherPeriod]:
+    # SC: reproducibility — a generator seeded from a string of seed + purpose: same seed, same
+    # weather, and drawing for weather never disturbs the demand's own random stream.
     rng = random.Random(f"{seed}/weather")
     periods: list[WeatherPeriod] = []
     t = rng.randint(0, duration_sec // 6)

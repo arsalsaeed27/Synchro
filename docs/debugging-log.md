@@ -196,3 +196,56 @@
 - **Root cause:** trips ended at the place (`arrivalPos`); then SUMO's roadside parking put cars on the lane centre of this left-hand network.
 - **Fix:** trips park and continue to an exit; each car park lists explicit spaces beside the kerb (`netbuild._parking_spaces`).
 - **Test:** `test_sumo_parking.py`, `test_live_vehicle_positions_lie_on_the_geometry`.
+
+## BUG-027 · The ambulance tried to stop in a pavement lane (run 53)
+- **Symptom:** the run failed with "Unexpected TraCIException"; SUMO log: `Vehicle 'ambulance_...' is not allowed to stop on lane 'j2s_out_0'`.
+- **How traced:** the failed run's `sumo.log` in `sumo/runs/api/run53/log`; `j2s_out` has a pavement as lane 0.
+- **Root cause:** `stop_beside` always used lane index 0, and nothing caught a refused command.
+- **Fix:** the stop uses the kerb-most lane a car may use; a refused command is a `SimulatorCommandError`.
+- **Test:** `test_an_accident_on_a_school_road_gets_its_ambulance` (real SUMO, no `Error` line in the log).
+
+## BUG-028 · "The subscription to remove was not found" (run 41)
+- **Symptom:** eight SUMO error lines; the run was not harmed.
+- **Root cause:** removing a marker or wreck that never departed tried to unsubscribe a vehicle that was not subscribed.
+- **Fix:** the adapter remembers which vehicles it subscribed. **Test:** `test_breakdown_and_works_start_and_end_without_a_sumo_error`.
+
+## BUG-029 · One refused SUMO command ended the whole run (runs 34 and 53)
+- **Symptom:** `FAILED: Unexpected TraCIException`, from an incident.
+- **Root cause:** `_guarded` only wrapped a lost connection; any other TraCI exception left the adapter unchanged and escaped to the worker.
+- **Fix:** `SimulatorCommandError`; the incident manager catches it per incident, drops that incident (or the ambulance response), logs it and records `INCIDENT_FAILED` in the run's events; the run goes on.
+- **Test:** `test_a_refused_command_drops_the_response_and_the_run_goes_on`.
+
+## BUG-030 · Ambulance routes could turn round, and planning printed dozens of "No connection" warnings
+- **Symptom:** SUMO warnings `No connection between edge 'x' and edge 'y' found` in every incident run; a route could use the U-turn slot.
+- **Root cause:** reachability was asked of SUMO (`findRoute`) for every entrance and exit; and nothing looked at the direction of consecutive edges.
+- **Fix:** routes are planned on the map data (`network_facts`), and a route whose direction reverses (dot product below -0.5 between consecutive edges) is refused.
+- **Test:** `test_the_ambulance_never_turns_round_and_stops_on_a_car_lane`.
+
+## BUG-031 · An accident on a one-way entrance logged an error; live crashes overlapped by 10 cm
+- **Symptom:** `no ambulance can reach j3n_in without turning round` (ERROR); SUMO `collision ... gap=-0.10` at every live crash.
+- **Root cause:** entrances without a matching exit were not depots; `crash` closed the gap to -0.1 m.
+- **Fix:** every entrance is a depot (the exit is then the nearest open one); the gap is 0.4 m. **Test:** the matrix run (20 runs, no error) and `test_a_watched_run_has_live_accidents_that_are_towed_and_counted`.
+
+## BUG-032 · An ambulance waiting behind a queue never "arrived"
+- **Symptom:** on a one-lane school road the ambulance stopped 8 m short of its stop, so the accident never cleared early.
+- **Root cause:** cars queued at the wreck stood on the stop position; arrival meant "stopped at the stop".
+- **Fix:** standing on the accident's road within 40 m of the stop counts as arrived. It still never drives through other vehicles.
+- **Test:** `test_an_ambulance_waiting_in_the_queue_near_its_stop_has_arrived` (fails when the queue clause is removed, passes with it).
+
+## BUG-033 · Cars waited inside junctions and hit crossing traffic (1 junction collision in a rush-hour run at 08:00)
+- **Symptom:** at 08:00 SUMO logged a junction collision (`:J1_9_0`, `:U_4_0`) and drawn cars overlapped in junctions.
+- **How traced:** counted SUMO "collision" lines over 24 runs (4 presets, 6 seeds); the vehicles were give-way turns (right turns, U-turns) waiting at an *internal waiting point inside the junction*, on the path of crossing traffic.
+- **Root cause:** SUMO's default `contPos` lets a turning car stop inside the junction. Fix: every connection is written with `contPos="0"` (`wait_at_stop_line`), so a give-way car waits at the stop line.
+- **Test:** `test_sumo_no_collisions.py` (six real 900 s runs at 08:00: no collision) and `test_every_movement_waits_at_the_stop_line_not_inside_the_junction`. Both fail on the old network and pass on the new one (proof run: old 1, 1, 2 collisions in three cases; new 0 in all six).
+
+## BUG-034 · A free left turn drove over the school crossing while pedestrians walked (2 vehicle-person collisions)
+- **Symptom:** `SCHOOL_DISMISSAL`, seed 13: two collisions between a car and a pedestrian at `:J2_0_0`.
+- **Root cause:** the left turn into `j2s_out` was a free left (always green) but crosses the pedestrian crossing, which has its own WALK phase.
+- **Fix:** `signal_program` leaves a movement out of the free-left set when its source or target edge is crossed.
+- **Test:** `test_a_left_turn_over_the_school_crossing_stops_while_pedestrians_walk` (WALK phase state is red for those links) and the six no-collision runs.
+
+## Test-environment noise (not product bugs)
+- A frontend test called `/runs/12/incidents` with no mock (MSW warning): a default handler was added.
+- jsdom printed "Not implemented: HTMLCanvasElement.getContext" for every WebGL check: `getContext` is stubbed to return null in the test setup.
+- React Router's "Future Flag" notice: the app and the tests now opt in to the v7 behaviour.
+- Under a full parallel run, the lazily loaded 3D view needed more than 1 s to appear in four tests: the wait is now 6 s; nothing was skipped.

@@ -79,11 +79,17 @@ def test_bad_shares_are_rejected(shares: tuple[float, float, float, float]) -> N
 def test_kerb_lane_left_turns_never_face_a_red() -> None:
     root = ET.parse(NETWORKS / "synchro_town" / "synchro_town.net.xml").getroot()
     lefts = [
-        (c.get("tl", ""), int(c.get("linkIndex", "-1")))
+        (c.get("tl", ""), int(c.get("linkIndex", "-1")), c.get("from", ""), c.get("to", ""))
         for c in root.iter("connection")
         if c.get("tl") and c.get("dir") in ("l", "L") and not c.get("from", "").startswith(":")
     ]
     programs = {t.get("id"): [p.get("state", "") for p in t] for t in root.iter("tlLogic")}
     assert lefts
-    for tls, index in lefts:
-        assert {state[index] for state in programs[tls]} == {"g"}
+    # a left turn over the school crossing must stop while pupils walk (BUG-034): it is signalled
+    crossed = {("J2", "j2s_in", "wb_j2_p1"), ("J2", "wb_p2_j2", "j2s_out")}
+    for tls, index, src, dst in lefts:
+        states = {state[index] for state in programs[tls]}
+        if (tls, src, dst) in crossed:
+            assert "r" in states
+        else:
+            assert states == {"g"}

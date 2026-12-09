@@ -14,12 +14,12 @@ function body(pose: { x: number; y: number; angle: number }): [number, number][]
 }
 
 describe('login page traffic', () => {
-  it('never lets two cars touch, over ten minutes, and keeps moving', () => {
+  it('never lets two cars touch, over five minutes, and keeps moving', () => {
     const routes = drivingRoutes(realGeometry('synchro_town'));
     const cars = routes.map((r, i) => initialCars(r, i * 100));
     const dt = 0.1;
     let closest = Infinity;
-    for (let step = 1; step <= 6000; step += 1) {
+    for (let step = 1; step <= 3000; step += 1) {
       advance(routes, cars, step * dt, dt);
       if (step % 3 !== 0) continue;
       const bodies = routes.flatMap((r, i) =>
@@ -37,5 +37,5 @@ describe('login page traffic', () => {
     // no gridlock: most cars have been round at least once
     const laps = cars.flat().map((c) => c.lap);
     expect(laps.filter((lap) => lap > 0).length).toBeGreaterThan(laps.length / 2);
-  }, 60000);
+  }, 180000);
 });

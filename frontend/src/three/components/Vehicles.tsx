@@ -11,6 +11,8 @@ import { useDisposable } from '../resources';
 import { FleetMeshes } from '../vehicles/FleetMeshes';
 import { VEHICLES, VEHICLE_KINDS, kindOf, type VehicleKind } from '../vehicles/registry';
 
+import { VEHICLE_SIZE } from '@/map/palette';
+import { bodyAngle, extend, type Point } from '../vehicles/bodyAngle';
 import { Smoke, type SmokeHandle } from './Smoke';
 
 const STOPPED_MPS = 0.5;
@@ -39,6 +41,14 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
   const light = useRef<PointLight>(null);
   const ring = useRef<Mesh>(null);
   const pose = useRef<MutablePose>({ x: 0, y: 0, angle: 0 });
+  const trails = useRef(new Map<string, Point[]>());
+  /** The heading to draw: along the path the vehicle really took (see bodyAngle). */
+  const along = (id: string, type: string, at: MutablePose): number => {
+    const trail = trails.current.get(id) ?? [];
+    trails.current.set(id, trail);
+    extend(trail, at);
+    return bodyAngle(trail, at, VEHICLE_SIZE[type]?.[0] ?? 4.3, at.angle);
+  };
 
   useFrame((_, delta) => {
     const { previous, current } = useLive.getState();
@@ -46,6 +56,10 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
     const now = performance.now();
     for (const item of fleets) item.fleet.begin();
     ambulance.present = false;
+    if (trails.current.size > 4 * (current?.snapshot.vehicles.length ?? 0) + 64) {
+      const alive = new Set(current?.snapshot.vehicles.map((v) => v.id));
+      for (const id of trails.current.keys()) if (!alive.has(id)) trails.current.delete(id);
+    }
     smoke.current?.begin();
     if (current) {
       const blend = blendAt(previous, current, now);
@@ -54,6 +68,7 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
         if (vehicle.type === 'works') continue; // cones and a barrier stand there instead
         const kind: VehicleKind = kindOf(vehicle.type);
         poseInto(out, vehicle, blend);
+        out.angle = along(vehicle.id, vehicle.type, out);
         // crashed vehicles sit askew, each one the other way (SUMO keeps them in line)
         if (kind === 'wreck') out.angle += crookedness(vehicle.id);
         if (kind === 'breakdown' || kind === 'wreck') smoke.current?.add(out.x, -out.y);

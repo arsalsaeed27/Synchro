@@ -167,6 +167,8 @@ class NetworkDesign:
     side_demand_scale: float = 1.0  # multiplies the preset's side-road rate for this network
     one_way: tuple[str, ...] = ()  # one-way streets (for the 3D view)
     demand_scale: float = 1.0  # multiplies every preset arrival rate for this network
+    # give-way vehicles wait at the stop line, never at a waiting point inside the junction
+    wait_at_stop_line: bool = False
     never_teleport: bool = False  # stuck vehicles wait instead of being moved by SUMO
     free_left: bool = False  # kerb-lane left turns ignore the signal and only yield
     turn_shares: tuple[float, float, float, float] | None = None  # straight, left, right, U
@@ -260,6 +262,8 @@ def write_plain(design: NetworkDesign, plain_dir: Path) -> tuple[Path, Path, Pat
                 "to": c.dst,
                 "fromLane": str(src.lane(c.from_lane)),
                 "toLane": str(dst.lane(c.to_lane)),
+                # contPos 0: no waiting point inside the junction for this movement
+                **({"contPos": "0"} if design.wait_at_stop_line else {}),
             },
         )
     for node, crossed in design.crossings:
@@ -404,7 +408,10 @@ def approach_edges(net: ParsedNet, tls_id: str) -> dict[str, str]:
 
 # ------------------------------------------------------------------------------ signal program
 def signal_program(
-    net: ParsedNet, signal: Signal, free_left: bool = False
+    net: ParsedNet,
+    signal: Signal,
+    free_left: bool = False,
+    crossed: frozenset[str] = frozenset(),
 ) -> tuple[ET.Element, list[dict[str, object]], list[str]]:
     """Build our tlLogic, the phase metadata and the approach behind each signal link index."""
     links: dict[int, str] = {}  # link index -> approach id ("P" for the crossing)
@@ -420,7 +427,15 @@ def signal_program(
             if c.direction in RIGHT_TURN_DIRS:
                 rights.add(c.link_index)
             kerb = min(ln.index for ln in net.edge_lanes[c.src] if ln.passenger)
-            if free_left and c.direction in LEFT_TURN_DIRS and c.from_lane == kerb:
+            # a left turn that crosses a pedestrian crossing must obey the signal: it may not
+            # run while people walk
+            if (
+                free_left
+                and c.direction in LEFT_TURN_DIRS
+                and c.from_lane == kerb
+                and c.src not in crossed
+                and c.dst not in crossed
+            ):
                 lefts.add(c.link_index)
         elif c.src in net.crossings or c.dst in net.crossings:
             links[c.link_index] = PEDESTRIAN_APPROACH
@@ -593,10 +608,11 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     nod, edg, con = write_plain(design, plain_dir)
     netconvert = sumo_bin(sumo_home, "netconvert")
 
+    options = NETCONVERT_OPTIONS
     pass1 = plain_dir / f"{design.name}.pass1.net.xml"
     pass1_log = run_tool(
         [netconvert, "--node-files", nod, "--edge-files", edg, "--connection-files", con,
-         *NETCONVERT_OPTIONS, "--output-file", pass1],
+         *options, "--output-file", pass1],
         cwd=out_dir,
     )  # fmt: skip
     if "Warning" in pass1_log:
@@ -609,7 +625,12 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     for signal in design.signals:
         if net1.junctions.get(signal.tls_id, ("",))[0] != "traffic_light":
             raise ValueError(f"{signal.tls_id} is not a traffic_light node")
-        logic, phases, order = signal_program(net1, signal, design.free_left)
+        logic, phases, order = signal_program(
+            net1,
+            signal,
+            design.free_left,
+            frozenset(e for node, edges in design.crossings if node == signal.tls_id for e in edges),
+        )
         tll_root.append(logic)
         signals_meta[signal.tls_id] = phases
         link_order[signal.tls_id] = order
@@ -619,7 +640,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     net_file = out_dir / f"{design.name}.net.xml"
     netconvert_log = run_tool(
         [netconvert, "--node-files", nod, "--edge-files", edg, "--connection-files", con,
-         "--tllogic-files", tll, *NETCONVERT_OPTIONS, "--output-file", net_file],
+         "--tllogic-files", tll, *options, "--output-file", net_file],
         cwd=out_dir,
     )  # fmt: skip
     pass1.unlink()

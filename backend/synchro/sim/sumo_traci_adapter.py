@@ -32,7 +32,12 @@ from synchro.domain.value_objects import (
     Platoon,
     SignalAhead,
 )
-from synchro.errors import InvalidTargetError, SumoStartError, TraciConnectionError
+from synchro.errors import (
+    InvalidTargetError,
+    SimulatorCommandError,
+    SumoStartError,
+    TraciConnectionError,
+)
 from synchro.ids import EdgeId, LaneId, TlsId, VehicleId
 from synchro.sim.platoons import detect_platoon
 from synchro.sim.session import SumoSession
@@ -94,6 +99,7 @@ class SumoTraciAdapter:
         self._added = count()  # unique ids for vehicles inserted over TraCI
         self._removed: set[str] = set()
         self._stalled: set[str] = set()
+        self._subscribed: set[str] = set()
         self._crashed: set[str] = set()
         self._towed_now = 0  # wrecks removed since the last step report
         self._zones: dict[str, tuple[float, float, float, float]] = {}  # x, y, radius, factor
@@ -234,6 +240,7 @@ class SumoTraciAdapter:
             if vid.startswith(PARKED_PREFIX):
                 self._stalled.add(vid)  # standing in a car park: not traffic
             self._depart[vid] = t
+            self._subscribed.add(vid)
             c.vehicle.subscribe(
                 vid,
                 [
@@ -505,7 +512,7 @@ class SumoTraciAdapter:
 
         try:
             return self._guarded(add)
-        except TraCIException as e:
+        except SimulatorCommandError as e:
             # refused by SUMO: this incident cannot happen, but the run goes on
             raise InvalidTargetError(f"SUMO refused the stalled vehicle: {e}") from e
 
@@ -515,8 +522,10 @@ class SumoTraciAdapter:
         def remove() -> None:
             self._removed.add(vehicle_id)
             # a vehicle still waiting to be inserted is not in the id list but can be removed
-            with contextlib.suppress(TraCIException):
-                self._conn.vehicle.unsubscribe(vehicle_id)  # else SUMO reports it as unknown
+            if vehicle_id in self._subscribed:  # SUMO logs an error for one that is not
+                self._subscribed.discard(vehicle_id)
+                with contextlib.suppress(TraCIException):
+                    self._conn.vehicle.unsubscribe(vehicle_id)
             with contextlib.suppress(TraCIException):
                 self._conn.vehicle.remove(vehicle_id)
 
@@ -555,11 +564,32 @@ class SumoTraciAdapter:
 
         return self._guarded(check)
 
-    def stop_beside(self, vehicle_id: VehicleId, edge_id: EdgeId, position: float) -> None:
-        """A parking stop: the vehicle leaves the lane and waits at the roadside."""
+    def vehicle_progress(self, vehicle_id: VehicleId) -> tuple[str, float, float] | None:
+        """Where a vehicle is and how fast it goes."""
+
+        def look() -> tuple[str, float, float] | None:
+            v = self._conn.vehicle
+            if vehicle_id not in v.getIDList():
+                return None
+            return (
+                str(v.getRoadID(vehicle_id)),
+                float(v.getLanePosition(vehicle_id)),
+                float(v.getSpeed(vehicle_id)),
+            )
+
+        return self._guarded(look)
+
+    def vehicle_present(self, vehicle_id: VehicleId) -> bool:
+        """Whether the vehicle is on the road (inserted and not yet gone)."""
+        return self._guarded(lambda: vehicle_id in self._conn.vehicle.getIDList())
+
+    def stop_beside(
+        self, vehicle_id: VehicleId, edge_id: EdgeId, position: float, lane_index: int
+    ) -> None:
+        """A parking stop on a car lane: the vehicle leaves the lane and waits at the roadside."""
         self._guarded(
             lambda: self._conn.vehicle.setStop(
-                vehicle_id, edge_id, pos=round(position, 2), laneIndex=0,
+                vehicle_id, edge_id, pos=round(position, 2), laneIndex=lane_index,
                 duration=86_400, flags=tc.STOP_PARKING,
             )  # fmt: skip
         )
@@ -625,8 +655,8 @@ class SumoTraciAdapter:
                 v.setLaneChangeMode(vid, 0)
                 v.setSpeed(vid, 0)
             # never backwards and never into the vehicle ahead: just touching it
-            if v.getLaneID(follower) == lane and rear - 0.1 > float(v.getLanePosition(follower)):
-                v.moveTo(follower, lane, rear - 0.1)
+            if v.getLaneID(follower) == lane and rear - 0.4 > float(v.getLanePosition(follower)):
+                v.moveTo(follower, lane, rear - 0.4)  # close, but never overlapping
             for vid in wrecked:
                 v.setType(vid, "wreck")
                 self._crashed.add(vid)
@@ -732,3 +762,5 @@ class SumoTraciAdapter:
         except FatalTraCIError as e:
             self._discard_connection()
             raise TraciConnectionError(f"TraCI connection lost: {e}") from e
+        except TraCIException as e:
+            raise SimulatorCommandError(f"SUMO refused a command: {e}") from e

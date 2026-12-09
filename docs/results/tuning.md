@@ -1,6 +1,7 @@
 # Tuning record (M2, 2026-12-02)
 
 All runs: 3600 s, SUMO 1.28.0. "Wait" = average accumulated waiting time per completed vehicle (s).
+> synchro_town figures were updated on 2026-12-09 to the current network (`optimised-baseline.md`). The tuning narrative above them describes the earlier layout and its numbers were not rerun.
 Full comparison tables for every network and scenario at seed 2026:
 `docs/results/comparison-seed2026.json` (`python -m synchro.cli compare --all --json …`; two runs of
 this command produced byte-identical files).
@@ -21,8 +22,8 @@ this command produced byte-identical files).
 
 | Network | Scenario | Fixed | Adaptive | Change |
 |---|---|---|---|---|
-| synchro_town | RUSH_HOUR | 143.4 | 32.2 | −78 % |
-| synchro_town | UNEVEN | 64.6 | 12.6 | −81 % |
+| synchro_town | RUSH_HOUR | 53.5 | 26.0 | −51 % |
+| synchro_town | UNEVEN | 35.2 | 11.1 | −69 % |
 | murree_road | RUSH_HOUR | 49.0 | 15.9 | −68 % |
 | murree_road | UNEVEN | 37.5 | 12.8 | −66 % |
 

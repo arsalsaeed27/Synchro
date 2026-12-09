@@ -133,7 +133,21 @@ def test_a_crashed_worker_is_reported(make: Factory) -> None:
     manager, seen = make(fake_worker.crashes)
     start(manager)
     assert manager.wait(RunId(1), 30)
-    assert seen.failures == ["The simulation process ended unexpectedly"] and seen.closed
+    assert seen.closed and len(seen.failures) == 1
+    # the failure says how the worker ended (exit code) and what it last said, to trace it
+    assert seen.failures[0].startswith("The simulation process ended unexpectedly (exit code ")
+    assert "last event" in seen.failures[0] or "sent no event" in seen.failures[0]
+
+
+def test_describe_early_end_names_the_exit_code_and_the_last_event() -> None:
+    from synchro.runtime.messages import RunStopped
+
+    said = SimulationManager.describe_early_end(-9, RunStopped(run_id=RunId(1), sim_time_sec=351))
+    assert (
+        said
+        == "The simulation process ended unexpectedly (exit code -9; last event RunStopped at 351 s)"
+    )
+    assert "sent no event" in SimulationManager.describe_early_end(1, None)
 
 
 def test_a_worker_that_ignores_stop_is_killed(make: Factory) -> None:

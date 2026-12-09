@@ -79,5 +79,14 @@ class UnknownMessageError(SimulationError):
     """A process received a command or event of a type it does not know → 500."""
 
 
+# SC: exception hierarchy — a refused command is its own subclass, so callers can contain it while
+# a lost connection (TraciConnectionError, a sibling) still ends the run.
+class SimulatorCommandError(SimulationError):
+    """SUMO refused one command (an unknown type, a lane that cannot be used, ...).
+
+    The run can go on: the incident that issued it is dropped and the failure is recorded.
+    """
+
+
 class TraciConnectionError(SimulationError):
     """The TraCI connection to SUMO broke; one reconnect is attempted before the run fails."""

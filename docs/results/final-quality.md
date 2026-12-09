@@ -71,8 +71,8 @@ From `docs/analysis/optimised-baseline.md`.
 |---|---|---|---|---|---|
 | demo_junction, rush hour | 18.6 | 7.5 | 7.6 | -59 % | +1 % |
 | demo_junction, uneven | 16.5 | 5.7 | 5.5 | -67 % | -3 % |
-| synchro_town, rush hour | 143.4 | 72.8 | 32.2 | -78 % | -56 % |
-| synchro_town, uneven | 64.6 | 24.9 | 12.6 | -81 % | -49 % |
+| synchro_town, rush hour | 53.5 | 40.1 | 26.0 | -51 % | -35 % |
+| synchro_town, uneven | 35.2 | 19.7 | 11.1 | -69 % | -44 % |
 | murree_road, rush hour | 49.0 | 17.5 | 15.9 | -68 % | -9 % |
 | murree_road, uneven | 37.5 | 16.8 | 12.8 | -66 % | -23 % |
 

@@ -160,8 +160,18 @@ class TrafficSimulator(Protocol):
         """Whether the vehicle is standing at a stop."""
         ...
 
-    def stop_beside(self, vehicle_id: VehicleId, edge_id: EdgeId, position: float) -> None:
-        """Make a vehicle pull in beside the road at ``position`` and wait until sent home."""
+    def vehicle_progress(self, vehicle_id: VehicleId) -> tuple[str, float, float] | None:
+        """(road, distance along its lane, speed) of a vehicle, or None when it is not on the road."""
+        ...
+
+    def vehicle_present(self, vehicle_id: VehicleId) -> bool:
+        """Whether the vehicle has been inserted and is still on the road."""
+        ...
+
+    def stop_beside(
+        self, vehicle_id: VehicleId, edge_id: EdgeId, position: float, lane_index: int
+    ) -> None:
+        """Make a vehicle pull in beside a car lane at ``position`` and wait until sent home."""
         ...
 
     def send_home(self, vehicle_id: VehicleId, exit_edge: EdgeId) -> None:

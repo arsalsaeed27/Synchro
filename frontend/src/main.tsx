@@ -25,7 +25,7 @@ createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>
       <QueryClientProvider client={createQueryClient()}>
-        <RouterProvider router={createRouter()} />
+        <RouterProvider router={createRouter()} future={{ v7_startTransition: true }} />
         <Toaster />
       </QueryClientProvider>
     </ErrorBoundary>

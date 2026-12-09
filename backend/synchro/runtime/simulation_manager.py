@@ -206,11 +206,13 @@ class SimulationManager:
     # ------------------------------------------------------------------------ follower thread
     def _follow(self, handle: _Handle, listeners: list[ProcessRunListener]) -> None:
         finished = False
+        last: Event | None = None
         try:
             while not finished:
                 event = self._next_event(handle)
                 if event is None:
                     break
+                last = event
                 for listener in listeners:
                     try:
                         dispatch(event, listener)
@@ -218,8 +220,11 @@ class SimulationManager:
                         log.exception("run %s: a listener failed", handle.job.run_id)
                 finished = isinstance(event, FINAL_EVENTS)
             if not finished:
+                handle.process.join(timeout=2)  # so that its exit code is known
+                reason = self.describe_early_end(handle.process.exitcode, last)
+                log.error("run %s: %s", handle.job.run_id, reason)
                 for listener in listeners:
-                    listener.on_failed("The simulation process ended unexpectedly")
+                    listener.on_failed(reason)
         finally:
             handle.process.join(timeout=10)
             if handle.process.is_alive():
@@ -230,6 +235,29 @@ class SimulationManager:
                 self._runs.pop(handle.job.run_id, None)
                 self._reserved.discard(handle.slot)
             log.info("run %s is over", handle.job.run_id)
+
+    @staticmethod
+    def describe_early_end(exit_code: int | None, last: Event | None) -> str:
+        """Why a worker's story stopped without a final event, with the context to trace it.
+
+        A worker that is killed from outside (a server reload, Ctrl+C, the task manager) leaves
+        no traceback: SUMO only logs "TraCI requested termination". The exit code and the last
+        thing the worker said are all there is, so they go into the failure message.
+
+        Args:
+            exit_code: The worker process's exit code (negative: killed by a signal), if known.
+            last: The last event the worker sent, if any.
+
+        Returns:
+            One sentence for the run's error message and the log.
+        """
+        code = "still running" if exit_code is None else f"exit code {exit_code}"
+        if last is None:
+            said = "it sent no event"
+        else:
+            at = getattr(last, "time_sec", getattr(last, "sim_time_sec", None))
+            said = f"last event {type(last).__name__}" + (f" at {at} s" if at is not None else "")
+        return f"The simulation process ended unexpectedly ({code}; {said})"
 
     def _next_event(self, handle: _Handle) -> Event | None:
         """The next event, or None when the worker is gone and its queue is empty."""

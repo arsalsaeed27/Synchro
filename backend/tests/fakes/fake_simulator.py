@@ -257,7 +257,15 @@ class FakeSimulator:
     def vehicle_stopped(self, vehicle_id: VehicleId) -> bool:
         return self.arrived
 
-    def stop_beside(self, vehicle_id: VehicleId, edge_id: EdgeId, position: float) -> None:
+    def vehicle_progress(self, vehicle_id: VehicleId) -> tuple[str, float, float] | None:
+        return ("eb_j3_e", 90.0, 0.0) if self.arrived else ("eb_j3_e", 10.0, 9.0)
+
+    def vehicle_present(self, vehicle_id: VehicleId) -> bool:
+        return True
+
+    def stop_beside(
+        self, vehicle_id: VehicleId, edge_id: EdgeId, position: float, lane_index: int
+    ) -> None:
         self.parked_beside.append((vehicle_id, edge_id, position))
 
     def send_home(self, vehicle_id: VehicleId, exit_edge: EdgeId) -> None:

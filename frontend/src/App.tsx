@@ -1,5 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 
+import { FUTURE } from '@/routerFuture';
+
 import { Layout } from '@/components/Layout';
 import { RequireAuth, RequireRole } from '@/components/guards';
 import { OPERATORS } from '@/lib/permissions';
@@ -43,4 +45,4 @@ export const routes: RouteObject[] = [
   },
 ];
 
-export const createRouter = () => createBrowserRouter(routes);
+export const createRouter = () => createBrowserRouter(routes, { future: FUTURE });
