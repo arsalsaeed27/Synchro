@@ -64,7 +64,9 @@ def test_a_killed_worker_takes_sumo_with_it(running: Running) -> None:
     assert worker is not None
     os.kill(worker, signal.SIGTERM)  # on Windows: TerminateProcess, no clean-up code runs
     assert manager.wait(RunId(71), 30)
-    assert counter.failures == ["The simulation process ended unexpectedly"]
+    assert len(counter.failures) == 1 and counter.failures[0].startswith(
+        "The simulation process ended unexpectedly ("
+    )
     until(lambda: not sumo_pids() & started, what="SUMO to exit")
 
 

@@ -1,0 +1,158 @@
+{
+  "seed": 2026,
+  "duration_sec": 3600,
+  "rows": [
+    {
+      "network": "synchro_town",
+      "scenario": "RUSH_HOUR",
+      "off": {
+        "avg_waiting_time_sec": 31.41,
+        "avg_queue_length": 2.91,
+        "avg_travel_time_sec": 134.28
+      },
+      "on": {
+        "avg_waiting_time_sec": 26.01,
+        "avg_queue_length": 2.23,
+        "avg_travel_time_sec": 126.46
+      },
+      "change_pct": {
+        "avg_waiting_time_sec": -17.2,
+        "avg_queue_length": -23.4,
+        "avg_travel_time_sec": -5.8
+      }
+    },
+    {
+      "network": "synchro_town",
+      "scenario": "UNEVEN",
+      "off": {
+        "avg_waiting_time_sec": 11.56,
+        "avg_queue_length": 0.88,
+        "avg_travel_time_sec": 107.76
+      },
+      "on": {
+        "avg_waiting_time_sec": 11.07,
+        "avg_queue_length": 0.85,
+        "avg_travel_time_sec": 107.09
+      },
+      "change_pct": {
+        "avg_waiting_time_sec": -4.2,
+        "avg_queue_length": -3.4,
+        "avg_travel_time_sec": -0.6
+      }
+    },
+    {
+      "network": "synchro_town",
+      "scenario": "ROUTINE",
+      "off": {
+        "avg_waiting_time_sec": 8.85,
+        "avg_queue_length": 0.72,
+        "avg_travel_time_sec": 101.91
+      },
+      "on": {
+        "avg_waiting_time_sec": 9.1,
+        "avg_queue_length": 0.72,
+        "avg_travel_time_sec": 102.35
+      },
+      "change_pct": {
+        "avg_waiting_time_sec": 2.8,
+        "avg_queue_length": 0.0,
+        "avg_travel_time_sec": 0.4
+      }
+    },
+    {
+      "network": "synchro_town",
+      "scenario": "SCHOOL_DISMISSAL",
+      "off": {
+        "avg_waiting_time_sec": 17.58,
+        "avg_queue_length": 1.23,
+        "avg_travel_time_sec": 116.03
+      },
+      "on": {
+        "avg_waiting_time_sec": 18.07,
+        "avg_queue_length": 1.27,
+        "avg_travel_time_sec": 116.36
+      },
+      "change_pct": {
+        "avg_waiting_time_sec": 2.8,
+        "avg_queue_length": 3.3,
+        "avg_travel_time_sec": 0.3
+      }
+    },
+    {
+      "network": "murree_road",
+      "scenario": "RUSH_HOUR",
+      "off": {
+        "avg_waiting_time_sec": 17.41,
+        "avg_queue_length": 5.1,
+        "avg_travel_time_sec": 297.12
+      },
+      "on": {
+        "avg_waiting_time_sec": 15.89,
+        "avg_queue_length": 4.57,
+        "avg_travel_time_sec": 294.19
+      },
+      "change_pct": {
+        "avg_waiting_time_sec": -8.7,
+        "avg_queue_length": -10.4,
+        "avg_travel_time_sec": -1.0
+      }
+    },
+    {
+      "network": "murree_road",
+      "scenario": "UNEVEN",
+      "off": {
+        "avg_waiting_time_sec": 13.99,
+        "avg_queue_length": 2.78,
+        "avg_travel_time_sec": 308.45
+      },
+      "on": {
+        "avg_waiting_time_sec": 12.83,
+        "avg_queue_length": 2.55,
+        "avg_travel_time_sec": 305.38
+      },
+      "change_pct": {
+        "avg_waiting_time_sec": -8.3,
+        "avg_queue_length": -8.3,
+        "avg_travel_time_sec": -1.0
+      }
+    },
+    {
+      "network": "murree_road",
+      "scenario": "ROUTINE",
+      "off": {
+        "avg_waiting_time_sec": 14.0,
+        "avg_queue_length": 2.64,
+        "avg_travel_time_sec": 284.45
+      },
+      "on": {
+        "avg_waiting_time_sec": 13.24,
+        "avg_queue_length": 2.59,
+        "avg_travel_time_sec": 283.03
+      },
+      "change_pct": {
+        "avg_waiting_time_sec": -5.4,
+        "avg_queue_length": -1.9,
+        "avg_travel_time_sec": -0.5
+      }
+    },
+    {
+      "network": "murree_road",
+      "scenario": "SCHOOL_DISMISSAL",
+      "off": {
+        "avg_waiting_time_sec": 14.0,
+        "avg_queue_length": 2.64,
+        "avg_travel_time_sec": 284.45
+      },
+      "on": {
+        "avg_waiting_time_sec": 13.24,
+        "avg_queue_length": 2.59,
+        "avg_travel_time_sec": 283.03
+      },
+      "change_pct": {
+        "avg_waiting_time_sec": -5.4,
+        "avg_queue_length": -1.9,
+        "avg_travel_time_sec": -0.5
+      }
+    }
+  ]
+}

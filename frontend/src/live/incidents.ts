@@ -3,6 +3,10 @@ import type { Incident } from '@/api/types';
 
 import type { LiveIncident } from './state';
 
+/** Weather is a scenario setting, never listed as an incident (old runs may still hold rows). */
+export const isWeather = (type: string): boolean =>
+  type === 'RAIN' || type === 'LOCAL_RAIN' || type === 'SMOG';
+
 export interface CurrentIncident {
   readonly id: number;
   readonly type: string;
@@ -14,7 +18,10 @@ export interface CurrentIncident {
   readonly severity?: number | undefined;
 }
 
-/** Incidents that are neither cleared nor rejected. The stream is newer than the database. */
+/**
+ * The incidents in effect right now; ones not yet applied are never returned. The stream is newer
+ * than the database.
+ */
 export function currentIncidents(
   stored: readonly Incident[],
   live: Readonly<Record<number, LiveIncident>>,
@@ -46,5 +53,8 @@ export function currentIncidents(
       severity: known?.severity,
     });
   }
-  return [...result.values()].sort((a, b) => a.id - b.id);
+  // filtered last: a scheduled row still supplies the lane and severity once it starts
+  return [...result.values()]
+    .filter((i) => i.state === 'active' && !isWeather(i.type))
+    .sort((a, b) => a.id - b.id);
 }

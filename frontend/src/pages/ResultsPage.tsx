@@ -2,19 +2,13 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
-import {
-  DECISION_PAGE,
-  useDecisions,
-  useIncidents,
-  useMetrics,
-  useNetwork,
-  useRun,
-} from '@/api/hooks';
+import { DECISION_PAGE, useDecisions, useMetrics, useNetwork, useRun } from '@/api/hooks';
 import type { NetworkDetail, Run } from '@/api/types';
 import { GroupedBars, TimeChart } from '@/components/charts';
+import { IncidentImpacts } from '@/components/IncidentImpacts';
 import { PageHeader, Pager, Panel, Stat, StatusPill } from '@/components/common';
 import { Empty, QueryState } from '@/components/states';
-import { INCIDENT_LABEL, MODE_LABEL, clock, dateTime, number } from '@/lib/format';
+import { MODE_LABEL, clock, dateTime, number } from '@/lib/format';
 import { STOPPED_MESSAGE } from '@/lib/runStatus';
 import { byTime } from '@/lib/series';
 
@@ -75,7 +69,9 @@ function Results({ run }: { run: Run }) {
         <QueryState query={network}>
           {(data) => <Charts runId={run.id} network={data} />}
         </QueryState>
-        <Incidents runId={run.id} />
+        <Panel title="Incidents">
+          <IncidentImpacts runId={run.id} />
+        </Panel>
         <QueryState query={network}>
           {(data) => <DecisionLog runId={run.id} network={data} />}
         </QueryState>
@@ -123,38 +119,6 @@ function Charts({ runId, network }: { runId: number; network: NetworkDetail }) {
         );
       }}
     </QueryState>
-  );
-}
-
-function Incidents({ runId }: { runId: number }) {
-  const incidents = useIncidents(runId);
-  return (
-    <Panel title="Incidents">
-      <QueryState query={incidents}>
-        {(rows) =>
-          rows.length === 0 ? (
-            <Empty>This run had no incidents.</Empty>
-          ) : (
-            <ul className="text-sm">
-              {rows.map((i) => (
-                <li key={i.id} className="border-b border-border py-1">
-                  {INCIDENT_LABEL[i.type]} on {i.target_edge_id}:{' '}
-                  <span className="text-muted">
-                    {i.rejected_reason
-                      ? `rejected (${i.rejected_reason})`
-                      : i.applied_at === null
-                        ? 'never applied'
-                        : `from ${clock(i.applied_at)}${
-                            i.cleared_at === null ? '' : ` to ${clock(i.cleared_at)}`
-                          }`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </QueryState>
-    </Panel>
   );
 }
 

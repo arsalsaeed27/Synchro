@@ -54,6 +54,17 @@ class NetworkFacts:
         )
         return path is not None
 
+    def path(self, from_edge: str, to_edge: str) -> tuple[str, ...]:
+        """Edge ids of the shortest car route, or () when there is none."""
+        path, _ = self.net.getShortestPath(
+            self.net.getEdge(from_edge), self.net.getEdge(to_edge), vClass="passenger"
+        )
+        return tuple(str(e.getID()) for e in path or ())
+
+    def length(self, edge_id: str) -> float:
+        """Length of an edge in metres."""
+        return float(self.net.getEdge(edge_id).getLength())
+
     def signal_ids(self) -> tuple[str, ...]:
         """Ids of every traffic light."""
         return tuple(sorted(t.getID() for t in self.net.getTrafficLights()))

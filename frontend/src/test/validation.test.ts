@@ -78,7 +78,7 @@ describe('scenario limits', () => {
     expect(checkScenario(good, ROADS).value).toMatchObject({
       name: 'Evening',
       network_id: 2,
-      duration_sec: 900,
+      duration_sec: 3600,
       random_seed: 2026,
       vehicle_mix: { car: 0.55, motorcycle: 0.3 },
       incidents: [],
@@ -94,7 +94,7 @@ describe('scenario limits', () => {
 describe('incidents (all five types)', () => {
   it.each([
     ['LANE_CLOSURE', { lane: '1' }, { lane_index: 1 }],
-    ['ROAD_BLOCKAGE', {}, {}],
+    ['ROAD_WORKS', { lane: '0', severity: '60' }, { lane_index: 0, severity: 60 }],
     ['SPEED_RESTRICTION', { severity: '20' }, { severity: 20 }],
     ['DEMAND_SURGE', { severity: '2.5' }, { severity: 2.5 }],
     ['EMERGENCY_VEHICLE', {}, {}],
@@ -142,13 +142,13 @@ describe('incidents (all five types)', () => {
 
 describe('scenario copy for a changed seed', () => {
   it('keeps everything else and names itself', () => {
-    const copy = scenarioCopy(scenario, 7, false);
+    const copy = scenarioCopy(scenario, 7);
     expect(copy).toMatchObject({
-      name: 'Rush hour (synchro_town) (seed 7, no coordination)',
+      name: 'Rush hour (synchro_town) (seed 7)',
       random_seed: 7,
-      coordination_enabled: false,
       duration_sec: 900,
     });
-    expect(scenarioCopy({ ...scenario, name: 'x'.repeat(120) }, 7, true).name).toHaveLength(120);
+    expect(scenarioCopy({ ...scenario, name: 'x'.repeat(120) }, 7).name).toHaveLength(120);
+    expect(copy.coordination_enabled).toBe(true); // locked on
   });
 });

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 
@@ -54,3 +54,10 @@ afterEach(() => {
 afterAll(() => {
   server.close();
 });
+
+// jsdom has no canvas: say so quietly instead of printing "Not implemented" for every check
+HTMLCanvasElement.prototype.getContext = () =>
+  null;
+
+// the 3D view loads lazily, which takes longer when many test files run at once
+configure({ asyncUtilTimeout: 6000 });

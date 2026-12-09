@@ -53,7 +53,16 @@ function lampsOf(mount: SignalMount): Lamp[] {
   });
 }
 
-export function Signals({ geometry }: { geometry: Geometry }) {
+const liveSignals = () => useLive.getState().current?.snapshot.signals;
+
+export function Signals({
+  geometry,
+  read = liveSignals,
+}: {
+  geometry: Geometry;
+  /** Where the lamp states come from: the live stream unless told otherwise. */
+  read?: () => ReturnType<typeof liveSignals>;
+}) {
   const mounts = useMemo(() => signalMounts(geometry), [geometry]);
   const lamps = useMemo(() => mounts.flatMap(lampsOf), [mounts]);
   const poles = useRef<InstancedMesh>(null);
@@ -135,7 +144,7 @@ export function Signals({ geometry }: { geometry: Geometry }) {
 
   const shown = useRef('');
   useFrame(() => {
-    const signals = useLive.getState().current?.snapshot.signals;
+    const signals = read();
     const mesh = bulbs.current;
     if (!signals || !mesh) return;
     let key = '';

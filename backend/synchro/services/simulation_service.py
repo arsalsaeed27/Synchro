@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TypedDict
 
 from sqlalchemy import ColumnElement
 
 from synchro.config import Settings
+from synchro.demand_profile import minutes
 from synchro.domain.entities import (
     Incident,
     MetricSnapshot,
@@ -17,8 +20,9 @@ from synchro.domain.entities import (
     Scenario,
     SimulationRun,
 )
-from synchro.domain.enums import ControlMode, RunSpeed, RunStatus
+from synchro.domain.enums import ControlMode, RunSpeed, RunStatus, Weather
 from synchro.domain.incidents import IncidentSpec
+from synchro.domain.network_spec import load_network
 from synchro.domain.value_objects import ScenarioSpec
 from synchro.errors import RunNotActiveError
 from synchro.ids import IncidentId, RunId
@@ -34,12 +38,15 @@ from synchro.runtime.messages import (
     Command,
     EndIncident,
     InjectIncident,
+    LookAt,
     PauseRun,
     ResumeRun,
     RunJob,
     RunLauncher,
 )
+from synchro.services.auto_incidents import automatic_incidents, run_weather
 from synchro.services.incident_rules import (
+    WEATHER_INCIDENTS,
     IncidentData,
     check_no_overlap,
     resolve,
@@ -54,8 +61,11 @@ from synchro.sim.network_facts import network_facts
 log = logging.getLogger(__name__)
 
 
-def scenario_spec(scenario: Scenario) -> ScenarioSpec:
-    """The simulation's view of a stored scenario."""
+def scenario_spec(scenario: Scenario, mode: ControlMode) -> ScenarioSpec:
+    """The simulation's view of a stored scenario run in ``mode``.
+
+    Coordination is locked to the mode, whatever an older stored row says.
+    """
     return ScenarioSpec(
         name=scenario.name,
         network=scenario.network.name,
@@ -63,8 +73,16 @@ def scenario_spec(scenario: Scenario) -> ScenarioSpec:
         duration_sec=scenario.duration_sec,
         random_seed=scenario.random_seed,
         vehicle_mix=scenario.vehicle_mix,
-        coordination_enabled=scenario.coordination_enabled,
+        coordination_enabled=mode is ControlMode.ADAPTIVE,
+        start_min=minutes(scenario.start_time),
     )
+
+
+class RunOptions(TypedDict):
+    """The disruption settings of a run."""
+
+    auto_incidents: bool
+    weather: Weather
 
 
 class SimulationService:
@@ -90,7 +108,13 @@ class SimulationService:
 
     # -------------------------------------------------------------------------------- start
     def start_run(
-        self, scenario_id: int, mode: ControlMode, speed: RunSpeed, user_id: int | None
+        self,
+        scenario_id: int,
+        mode: ControlMode,
+        speed: RunSpeed,
+        user_id: int | None,
+        auto_incidents: bool = False,
+        weather: Weather = Weather.CLEAR,
     ) -> SimulationRun:
         """Record a QUEUED run and start its worker (404 / 429)."""
         scenario = self._scenarios.require(scenario_id)
@@ -103,10 +127,27 @@ class SimulationService:
                     status=RunStatus.QUEUED,
                     speed=speed,
                     started_by_id=user_id,
+                    auto_incidents=auto_incidents,
+                    weather=weather,
+                    start_time=scenario.start_time,
+                    run_length_sec=scenario.duration_sec,
+                    weather_setting=scenario.weather_setting,
                 )
             )
             specs = self._copy_scheduled_incidents(scenario, run.id)
-            job = self._job(run.id, scenario, mode, speed, specs)
+            specs += self._add_disruption(scenario, run.id, auto_incidents)
+            periods = run_weather(
+                load_network(self._settings.networks_dir, scenario.network.name),
+                scenario_spec(scenario, mode),
+                scenario.weather_setting,
+                weather is Weather.RAIN,
+            )
+            run.weather_periods = [p.to_dict() for p in periods]
+            job = replace(
+                self._job(run.id, scenario, mode, speed, specs),
+                weather=periods,
+                live_accidents=auto_incidents,
+            )
             # commit before the worker starts: its first events update this row from another thread
             self._runs.session.commit()
         except BaseException:
@@ -137,6 +178,29 @@ class SimulationService:
             specs.append(to_spec(data, row.id))
         return tuple(specs)
 
+    def _add_disruption(
+        self, scenario: Scenario, run_id: int, auto: bool
+    ) -> tuple[IncidentSpec, ...]:
+        """Store the run's automatic incidents, so the schedule can be shown afterwards."""
+        if not auto:
+            return ()
+        network = load_network(self._settings.networks_dir, scenario.network.name)
+        specs = []
+        planned = automatic_incidents(
+            network,
+            scenario.random_seed,
+            scenario.duration_sec,
+            auto,
+            self._settings.incidents_per_hour,
+        )
+        for data in planned:
+            data = resolve(data)
+            row = incident_row(data)
+            row.run_id, row.automatic = run_id, True
+            self._incidents.add(row)
+            specs.append(to_spec(data, row.id))
+        return tuple(specs)
+
     def _job(
         self,
         run_id: int,
@@ -148,7 +212,7 @@ class SimulationService:
         s = self._settings
         return RunJob(
             run_id=RunId(run_id),
-            scenario=scenario_spec(scenario),
+            scenario=scenario_spec(scenario, mode),
             mode=mode,
             speed=speed,
             incidents=incidents,
@@ -167,6 +231,11 @@ class SimulationService:
         if not self._launcher.is_active(RunId(run_id)):
             raise RunNotActiveError(f"Run {run_id} is not running", run_id=RunId(run_id))
         return run
+
+    def look_at(self, run_id: int, x: float, y: float, radius: float) -> None:
+        """Tell the worker what a viewer is looking at (404 / 409)."""
+        self._active_run(run_id)
+        self._launcher.send(RunId(run_id), LookAt(x, y, radius))
 
     def stop_run(self, run_id: int) -> SimulationRun:
         """Ask the worker to stop (404 / 409)."""
@@ -242,7 +311,7 @@ class SimulationService:
     def incidents(self, run_id: int) -> Sequence[Incident]:
         """Scheduled and injected incidents of a run."""
         self._runs.require(run_id)
-        return self._incidents.of_run(run_id)
+        return [i for i in self._incidents.of_run(run_id) if i.type not in WEATHER_INCIDENTS]
 
 
 class IncidentService:

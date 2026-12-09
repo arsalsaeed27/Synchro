@@ -1,9 +1,9 @@
-/** Start a run: network, scenario, mode, coordination, seed and speed. */
+/** Start a run: network, scenario, mode, seed and speed (coordination follows the mode). */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ConflictError, RateLimitedError, errorMessage } from '@/api/errors';
-import { useNetworks, useScenarios } from '@/api/hooks';
+import { useNetworks, useRunOptions, useScenarios } from '@/api/hooks';
 import { useCreateScenario, useStartRun } from '@/api/mutations';
 import type { ControlMode, Network, RunSpeed, Scenario } from '@/api/types';
 import { PageHeader, Panel } from '@/components/common';
@@ -61,10 +61,12 @@ function Launcher({
   const [scenarioId, setScenarioId] = useState(first?.id ?? 0);
   const [mode, setMode] = useState<ControlMode>('ADAPTIVE');
   const [speed, setSpeed] = useState<RunSpeed>('3x');
+  const [autoIncidents, setAutoIncidents] = useState(true);
+  const [raining, setRaining] = useState(false);
   // null means "as the scenario has it"
   const [seedText, setSeedText] = useState<string | null>(null);
-  const [coordinationChoice, setCoordination] = useState<boolean | null>(null);
 
+  const options = useRunOptions();
   const create = useCreateScenario();
   const start = useStartRun();
   const navigate = useNavigate();
@@ -75,17 +77,15 @@ function Launcher({
   const seedValue = seedText ?? String(scenario?.random_seed ?? '');
   const seed = toInteger(seedValue);
   const seedOk = seed !== null && seed <= LIMITS.seed[1];
-  const coordination = coordinationChoice ?? scenario?.coordination_enabled ?? true;
-  const changed =
-    scenario !== undefined &&
-    (seed !== scenario.random_seed || coordination !== scenario.coordination_enabled);
+  // locked to the mode: the user sees it but cannot change it
+  const coordination = mode === 'ADAPTIVE';
+  const changed = scenario !== undefined && seed !== scenario.random_seed;
   const busy = create.isPending || start.isPending;
   const failure = start.error ?? create.error;
 
   const choose = (id: number) => {
     setScenarioId(id);
     setSeedText(null);
-    setCoordination(null);
   };
 
   const submit = async (event: FormEvent) => {
@@ -96,10 +96,17 @@ function Launcher({
     try {
       let id = scenario.id;
       if (changed) {
-        id = (await create.mutateAsync(scenarioCopy(scenario, seed, coordination))).id;
+        id = (await create.mutateAsync(scenarioCopy(scenario, seed))).id;
         choose(id); // a retry (e.g. after "too many runs") starts the copy, not a second one
       }
-      const run = await start.mutateAsync({ scenario_id: id, mode, speed });
+      const run = await start.mutateAsync({
+        scenario_id: id,
+        mode,
+        speed,
+        coordination_enabled: coordination,
+        auto_incidents: autoIncidents,
+        weather: raining ? 'RAIN' : 'CLEAR',
+      });
       navigate(`/runs/${run.run_id}`);
     } catch {
       // shown below from create.error / start.error
@@ -178,16 +185,46 @@ function Launcher({
               </label>
             ))}
           </fieldset>
-          <label className="flex min-h-touch items-center gap-2">
-            <input
-              type="checkbox"
-              checked={coordination}
-              onChange={(e) => {
-                setCoordination(e.target.checked);
-              }}
-            />
-            Coordination between signals
-          </label>
+          <div>
+            <label className="flex min-h-touch items-center gap-2">
+              <input type="checkbox" checked={coordination} readOnly disabled />
+              Coordination between signals
+            </label>
+            <p className="text-sm text-muted">
+              Set by the control mode: always on for adaptive, always off for fixed-timer.
+            </p>
+          </div>
+          <div>
+            <label className="flex min-h-touch items-center gap-2">
+              <input
+                type="checkbox"
+                checked={autoIncidents}
+                onChange={(e) => {
+                  setAutoIncidents(e.target.checked);
+                }}
+              />
+              Automatic incidents
+            </label>
+            <p className="text-sm text-muted">
+              Breakdowns, accidents, blockages, surges and ambulances, fixed by the seed
+              {options.data ? `: about ${options.data.incidents_per_hour} per simulated hour` : ''}.
+            </p>
+          </div>
+          <Field label="Weather">
+            {(control) => (
+              <select
+                {...control}
+                className="input"
+                value={raining ? 'RAIN' : 'CLEAR'}
+                onChange={(e) => {
+                  setRaining(e.target.value === 'RAIN');
+                }}
+              >
+                <option value="CLEAR">As the scenario says</option>
+                <option value="RAIN">Rain for the whole run</option>
+              </select>
+            )}
+          </Field>
           <Field label="Seed" error={seedOk ? undefined : 'A whole number from 0.'}>
             {(control) => (
               <input
@@ -221,8 +258,7 @@ function Launcher({
           </Field>
           {changed && (
             <p className="text-sm text-info">
-              Seed and coordination are part of a scenario: a copy with your values will be saved
-              and run.
+              The seed is part of a scenario: a copy with your value will be saved and run.
             </p>
           )}
         </div>

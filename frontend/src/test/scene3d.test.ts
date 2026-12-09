@@ -59,9 +59,9 @@ describe('incident props', () => {
     }
   });
 
-  it('bars every lane of a blocked road', () => {
-    const props = incidentProps(town, [incident('ROAD_BLOCKAGE')]);
-    expect(props.barriers).toHaveLength(lanes.length * 2);
+  it('closes off one stretch of one lane for road works', () => {
+    const props = incidentProps(town, [incident('ROAD_WORKS')]);
+    expect(props.barriers).toHaveLength(2);
   });
 
   it('posts the speed limit beside the road and marks a surge', () => {
@@ -69,13 +69,13 @@ describe('incident props', () => {
     expect(speed.speedSigns.map((s) => s.kmh)).toEqual([20, 20]);
     expect(onRoad(model, speed.speedSigns[0]?.at ?? [0, 0])).toBe(false);
     const surge = incidentProps(town, [incident('DEMAND_SURGE', { severity: 3 })]);
-    expect(surge.surges[0]?.label).toBe('DEMAND SURGE ×3');
+    expect(surge.surges.length).toBeGreaterThan(0); // the road's lanes, to be tinted
   });
 
   it('shows nothing for pending or unknown incidents', () => {
     const props = incidentProps(town, [
       incident('LANE_CLOSURE', { state: 'pending' }),
-      incident('ROAD_BLOCKAGE', { edge: 'nowhere' }),
+      incident('ROAD_WORKS', { edge: 'nowhere' }),
       incident('EMERGENCY_VEHICLE'),
     ]);
     expect(Object.values(props).flat()).toEqual([]);

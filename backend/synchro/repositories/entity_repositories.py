@@ -18,7 +18,7 @@ from synchro.domain.entities import (
     SimulationRun,
     User,
 )
-from synchro.domain.enums import ControlMode, Role, RunStatus
+from synchro.domain.enums import ControlMode, Role, RunStatus, Weather
 from synchro.repositories.base import BaseRepository
 
 ACTIVE_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING)
@@ -97,6 +97,8 @@ class RunRepository(BaseRepository[SimulationRun]):
         seed: int,
         mode: ControlMode = ControlMode.FIXED_TIMER,
         statuses: Sequence[RunStatus] = (RunStatus.COMPLETED,),
+        auto_incidents: bool = False,
+        weather: Weather = Weather.CLEAR,
     ) -> SimulationRun | None:
         """Newest run of the same scenario and seed with the given mode (Phase 2 findBaseline)."""
         return self.session.scalar(
@@ -107,6 +109,9 @@ class RunRepository(BaseRepository[SimulationRun]):
                 Scenario.random_seed == seed,
                 SimulationRun.control_mode == mode,
                 SimulationRun.status.in_(statuses),
+                # a run with disruption is only comparable with one that had the same
+                SimulationRun.auto_incidents == auto_incidents,
+                SimulationRun.weather == weather,
             )
             .order_by(SimulationRun.id.desc())
             .limit(1)

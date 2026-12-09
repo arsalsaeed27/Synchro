@@ -14,9 +14,10 @@ a float is expected (widening). Enums accept their string value, and query strin
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Generic, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -24,9 +25,11 @@ from pydantic import (
     StrictFloat,
     StrictInt,
     StrictStr,
+    field_validator,
     model_validator,
 )
 
+from synchro.demand_profile import DEFAULT_START
 from synchro.domain.enums import (
     ControlMode,
     DemandType,
@@ -35,9 +38,12 @@ from synchro.domain.enums import (
     Role,
     RunSpeed,
     RunStatus,
+    Weather,
 )
 from synchro.domain.value_objects import DEFAULT_VEHICLE_MIX
+from synchro.domain.weather import WeatherKind, WeatherSetting
 from synchro.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
+from synchro.services.incident_rules import WEATHER_INCIDENTS
 
 T = TypeVar("T")
 
@@ -269,11 +275,35 @@ class PolygonGeometry(Dto):
     height: float | None
 
 
+class EdgeGeometry(Dto):
+    """A road and the nodes it runs between."""
+
+    id: str
+    name: str | None
+    from_node: str
+    to_node: str
+
+
+class PlaceGeometry(Dto):
+    """An office or school; x/y is the kerb in front of it, angle the road's direction."""
+
+    name: str
+    type: Literal["office", "school"]
+    edge: str
+    road: str
+    side: str
+    x: float
+    y: float
+    angle: float
+
+
 class Geometry(Dto):
     """FRONTEND.md geometry payload; coordinates are SUMO metres."""
 
     bounds: list[float]
     lanes: list[LaneGeometry]
+    edges: list[EdgeGeometry] = Field(default_factory=list)
+    places: list[PlaceGeometry] = Field(default_factory=list)
     junctions: list[JunctionGeometry]
     tls: list[SignalGeometry]
     crossings: list[CrossingGeometry]
@@ -284,6 +314,9 @@ class Geometry(Dto):
 
 
 # ----------------------------------------------------------------------------------- scenarios
+CLOCK_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
 class IncidentIn(Input):
     """An incident to schedule (``start_at_sec``) or inject now."""
 
@@ -302,9 +335,43 @@ class IncidentIn(Input):
     start_at_sec: StrictInt = Field(default=0, ge=0)
     duration_sec: StrictInt = Field(default=300, gt=0)
     severity: StrictFloat | None = Field(
-        default=None, description="DEMAND_SURGE: multiplier; SPEED_RESTRICTION: km/h"
+        default=None,
+        description="DEMAND_SURGE: multiplier; SPEED_RESTRICTION: km/h; ACCIDENT: vehicles",
     )
-    lane_index: StrictInt | None = Field(default=None, ge=0, description="LANE_CLOSURE only")
+    lane_index: StrictInt | None = Field(
+        default=None, ge=0, description="LANE_CLOSURE, BREAKDOWN, ACCIDENT"
+    )
+
+    @field_validator("type")
+    @classmethod
+    def _not_weather(cls, value: IncidentType) -> IncidentType:
+        if value is IncidentType.ROAD_BLOCKAGE:
+            raise ValueError("road closure was replaced by ROAD_WORKS")
+        if value in WEATHER_INCIDENTS:
+            raise ValueError("weather is a scenario setting, not an incident")
+        return value
+
+
+class WindowOut(Dto):
+    """Traffic in one time window of a run."""
+
+    from_sec: float
+    to_sec: float
+    trips: int
+    waiting_sec: float | None
+    travel_sec: float | None
+    queue_veh: float | None
+
+
+class ImpactOut(Dto):
+    """The run measured before, during and after an incident."""
+
+    started_sec: float
+    ended_sec: float
+    before: WindowOut
+    during: WindowOut
+    after: WindowOut
+    added_waiting_sec: float | None
 
 
 class IncidentOut(Dto):
@@ -321,6 +388,18 @@ class IncidentOut(Dto):
     applied_at: int | None
     cleared_at: int | None
     rejected_reason: str | None
+    automatic: bool = False
+    impact: ImpactOut | None = None
+
+
+def _must_be_on(value: bool) -> bool:
+    if not value:
+        raise ValueError("coordination_enabled is locked to true: the control mode decides")
+    return value
+
+
+# StrictBool first: Literal[True] alone would also accept the number 1
+LockedOn = Annotated[StrictBool, AfterValidator(_must_be_on)]
 
 
 class ScenarioCreate(Input):
@@ -342,9 +421,15 @@ class ScenarioCreate(Input):
     name: StrictStr = Field(min_length=1, max_length=120)
     network_id: StrictInt
     demand_type: DemandType
-    duration_sec: StrictInt
+    duration_sec: StrictInt = Field(default=3600, description="run length in simulated seconds")
     random_seed: StrictInt
-    coordination_enabled: StrictBool = True
+    start_time: StrictStr = Field(
+        default=DEFAULT_START, pattern=CLOCK_PATTERN, description="clock time the run begins"
+    )
+    weather_setting: WeatherSetting = WeatherSetting.CLEAR
+    coordination_enabled: LockedOn = Field(
+        default=True, description="locked: adaptive runs always coordinate, fixed runs never"
+    )
     vehicle_mix: dict[str, StrictFloat] | None = Field(
         default=None, description="shares per vehicle type; must sum to 1 ± 0.001"
     )
@@ -361,7 +446,9 @@ class ScenarioUpdate(Input):
     demand_type: DemandType | None = None
     duration_sec: StrictInt | None = None
     random_seed: StrictInt | None = None
-    coordination_enabled: StrictBool | None = None
+    coordination_enabled: LockedOn | None = None
+    start_time: StrictStr | None = Field(default=None, pattern=CLOCK_PATTERN)
+    weather_setting: WeatherSetting | None = None
     vehicle_mix: dict[str, StrictFloat] | None = None
     incidents: list[IncidentIn] | None = Field(default=None, max_length=20)
 
@@ -377,6 +464,8 @@ class ScenarioOut(Dto):
     duration_sec: int
     random_seed: int
     coordination_enabled: bool
+    start_time: str
+    weather_setting: WeatherSetting
     vehicle_mix: dict[str, float]
     incidents: list[IncidentOut]
     created_at: datetime
@@ -391,6 +480,36 @@ class RunCreate(Input):
     scenario_id: StrictInt
     mode: ControlMode
     speed: RunSpeed = RunSpeed.MAX
+    auto_incidents: StrictBool = Field(
+        default=False, description="add the seeded schedule of breakdowns, accidents, rain etc."
+    )
+    weather: Weather = Weather.CLEAR
+    coordination_enabled: StrictBool | None = Field(
+        default=None, description="optional; must be true for ADAPTIVE, false for FIXED_TIMER"
+    )
+
+    @model_validator(mode="after")
+    def _coordination_follows_mode(self) -> RunCreate:
+        locked = self.mode is ControlMode.ADAPTIVE
+        if self.coordination_enabled is not None and self.coordination_enabled is not locked:
+            raise ValueError(
+                f"coordination_enabled is locked to {str(locked).lower()} for {self.mode.value} runs"
+            )
+        return self
+
+
+class RunOptionsOut(Dto):
+    """Server settings the run launcher shows."""
+
+    incidents_per_hour: int = Field(description="automatic incidents per simulated hour")
+
+
+class CameraView(Input):
+    """The circle of road a viewer's camera shows (SUMO metres)."""
+
+    x: float
+    y: float
+    radius: float = Field(gt=0, le=2000)
 
 
 class RunAccepted(Dto):
@@ -425,6 +544,40 @@ class SummaryOut(Dto):
     throughput_veh: int = Field(description="completed vehicles per hour")
     vehicles_completed: int
     duration_sec: int
+    vehicles_entered: int = 0
+    vehicles_on_map: int = Field(default=0, description="still driving or parked at the end")
+    vehicles_towed: int = 0
+
+
+class WeatherPeriodOut(Dto):
+    """Rain or smog between two simulation seconds; no radius means everywhere."""
+
+    kind: WeatherKind
+    start_sec: int
+    end_sec: int
+    edge: str
+    radius_m: float | None
+
+
+class ModeAt(Dto):
+    """The control mode in force from a simulation second on."""
+
+    from_sec: int
+    mode: ControlMode
+
+
+class RunEventOut(Dto):
+    """Something recorded about a run."""
+
+    type: str
+    time_sec: int
+    mode: ControlMode | None = None
+    incident_id: int | None = None
+    reason: str | None = None
+    edge: str | None = None
+    lane: int | None = None
+    end_sec: int | None = None
+    in_view: bool | None = None
 
 
 class RunOut(Dto):
@@ -439,6 +592,15 @@ class RunOut(Dto):
     status: RunStatus
     speed: RunSpeed
     paused: bool
+    auto_incidents: bool
+    weather: Weather
+    start_time: str
+    weather_setting: WeatherSetting
+    weather_periods: list[WeatherPeriodOut]
+    mode_schedule: list[ModeAt] = Field(
+        description="control mode from each simulation second (adaptive runs rest at low demand)"
+    )
+    events: list[RunEventOut] = Field(description="control mode switches that happened")
     sim_time_sec: int
     duration_sec: int
     error_message: str | None

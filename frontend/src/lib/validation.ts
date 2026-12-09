@@ -56,7 +56,19 @@ export function newIncident(type: IncidentType = 'LANE_CLOSURE'): IncidentDraft 
 }
 
 export const defaultSeverity = (type: IncidentType): string =>
-  type === 'DEMAND_SURGE' ? '2.5' : type === 'SPEED_RESTRICTION' ? '10' : '';
+  type === 'DEMAND_SURGE'
+    ? '2.5'
+    : type === 'SPEED_RESTRICTION'
+      ? '10'
+      : type === 'ACCIDENT'
+        ? '2'
+        : type === 'ROAD_WORKS'
+          ? '60'
+          : '';
+
+/** Incident types that happen in one lane. */
+export const takesLane = (type: string): boolean =>
+  type === 'LANE_CLOSURE' || type === 'BREAKDOWN' || type === 'ACCIDENT' || type === 'ROAD_WORKS';
 
 // SC: type conversion at the boundary — explicit and strict: "12abc", "1.5" and "" are errors,
 // where Number() or parseInt() would silently give 0, 1.5 or 12.
@@ -101,7 +113,7 @@ export function checkIncident(
   }
 
   const extra: { severity?: number; lane_index?: number } = {};
-  if (draft.type === 'LANE_CLOSURE') {
+  if (takesLane(draft.type)) {
     const lane = toInteger(draft.lane);
     if (lane === null || (road && !road.carLanes.includes(lane))) errors.lane = 'Choose a lane.';
     else extra.lane_index = lane;
@@ -117,6 +129,18 @@ export function checkIncident(
     const severity = toDecimal(draft.severity);
     if (!within(severity, LIMITS.speedKmh)) errors.severity = 'A speed from 5 to 50 km/h.';
     else extra.severity = severity;
+  }
+
+  if (draft.type === 'ACCIDENT') {
+    const vehicles = toInteger(draft.severity);
+    if (vehicles !== 2 && vehicles !== 3) errors.severity = '2 or 3 vehicles.';
+    else extra.severity = vehicles;
+  }
+
+  if (draft.type === 'ROAD_WORKS') {
+    const metres = toDecimal(draft.severity);
+    if (metres === null || metres < 40 || metres > 80) errors.severity = '40 to 80 metres.';
+    else extra.severity = metres;
   }
 
   const ok = Object.keys(errors).length === 0 && duration !== null;

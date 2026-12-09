@@ -15,6 +15,7 @@ from synchro.domain.enums import IncidentType
 from synchro.errors import DomainValidationError
 from synchro.ids import EdgeId, IncidentId
 
+DEFAULT_WORKS_M: Final = 60.0
 DEFAULT_SURGE_MULTIPLIER: Final = 2.5  # SIMULATION.md §6: demand ×2.5 for the duration
 
 
@@ -67,14 +68,22 @@ class LaneClosure(IncidentSpec):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class RoadBlockage(IncidentSpec):
-    """Every lane of an edge is closed; traffic must reroute or wait."""
+class RoadWorks(IncidentSpec):
+    """Works on one lane over a stretch of road; the other lane stays open."""
 
-    kind: ClassVar[IncidentType] = IncidentType.ROAD_BLOCKAGE
+    kind: ClassVar[IncidentType] = IncidentType.ROAD_WORKS
+    duration_sec: int = 600
+    lane_index: int = 0
+    length_m: float = DEFAULT_WORKS_M
+
+    def __post_init__(self) -> None:
+        IncidentSpec.__post_init__(self)
+        if not math.isfinite(self.length_m) or self.length_m <= 0:
+            raise DomainValidationError(f"length_m must be > 0, got {self.length_m}")
 
     def describe(self) -> str:
-        """E.g. 'road blocked at eb_j2_u'."""
-        return f"road blocked at {self.target_edge_id}"
+        """E.g. 'road works on lane 0 of eb_j3_e'."""
+        return f"road works on lane {self.lane_index} of {self.target_edge_id}"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -120,6 +129,87 @@ class EmergencyVehicle(IncidentSpec):
     def describe(self) -> str:
         """E.g. 'ambulance via eb_j2_u'."""
         return f"ambulance via {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Breakdown(IncidentSpec):
+    """A vehicle stands broken down in one lane until the incident ends."""
+
+    kind: ClassVar[IncidentType] = IncidentType.BREAKDOWN
+    lane_index: int = 0
+
+    def describe(self) -> str:
+        """E.g. 'breakdown in lane 0 of eb_j3_e'."""
+        return f"breakdown in lane {self.lane_index} of {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Accident(IncidentSpec):
+    """Two or three crashed vehicles stand nose to tail in one lane."""
+
+    kind: ClassVar[IncidentType] = IncidentType.ACCIDENT
+    lane_index: int = 0
+    vehicles: int = 2
+
+    def __post_init__(self) -> None:
+        IncidentSpec.__post_init__(self)
+        if self.vehicles not in (2, 3):
+            raise DomainValidationError(f"an accident has 2 or 3 vehicles, got {self.vehicles}")
+
+    def describe(self) -> str:
+        """E.g. '3-car accident in lane 1 of eb_j3_e'."""
+        return f"{self.vehicles}-car accident in lane {self.lane_index} of {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RainShower(IncidentSpec):
+    """Rain over the whole network: lower top speed and longer gaps."""
+
+    kind: ClassVar[IncidentType] = IncidentType.RAIN
+
+    def describe(self) -> str:
+        """'rain'."""
+        return "rain"
+
+
+DEFAULT_RADIUS_M: Final = 80.0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LocalWeather(IncidentSpec):
+    """Weather over a circle around the middle of the target road; vehicles inside drive slower."""
+
+    speed_factor: ClassVar[float]
+    radius_m: float = DEFAULT_RADIUS_M
+
+    def __post_init__(self) -> None:
+        IncidentSpec.__post_init__(self)
+        if not math.isfinite(self.radius_m) or self.radius_m <= 0:
+            raise DomainValidationError(f"radius_m must be > 0, got {self.radius_m}")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LocalRain(LocalWeather):
+    """A rain shower over one area."""
+
+    kind: ClassVar[IncidentType] = IncidentType.LOCAL_RAIN
+    speed_factor: ClassVar[float] = 0.7
+
+    def describe(self) -> str:
+        """E.g. 'local rain within 80 m of eb_j3_e'."""
+        return f"local rain within {self.radius_m:.0f} m of {self.target_edge_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Smog(LocalWeather):
+    """Smog over one area."""
+
+    kind: ClassVar[IncidentType] = IncidentType.SMOG
+    speed_factor: ClassVar[float] = 0.6
+
+    def describe(self) -> str:
+        """E.g. 'smog within 80 m of eb_j3_e'."""
+        return f"smog within {self.radius_m:.0f} m of {self.target_edge_id}"
 
 
 @dataclass(frozen=True, slots=True)

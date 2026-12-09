@@ -20,10 +20,11 @@ from typing import Final
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from synchro.control.live_accidents import LIVE_ID_BASE, LiveCrash
 from synchro.domain import entities
 from synchro.domain import value_objects as vo
-from synchro.domain.enums import RunSpeed, RunStatus
-from synchro.domain.incidents import IncidentEvent
+from synchro.domain.enums import ControlMode, RunSpeed, RunStatus
+from synchro.domain.incidents import IncidentEvent, RoadWorks
 from synchro.ids import IncidentId, RunId, TlsId
 from synchro.repositories.database import Database
 from synchro.repositories.entity_repositories import (
@@ -32,6 +33,7 @@ from synchro.repositories.entity_repositories import (
     MetricRepository,
     RunRepository,
 )
+from synchro.runtime.incident_impact import IncidentImpact
 from synchro.runtime.process_events import ProcessRunListener
 
 log = logging.getLogger(__name__)
@@ -133,6 +135,9 @@ class RunPersister(ProcessRunListener):
                 throughput_veh=summary.throughput_veh,
                 vehicles_completed=summary.vehicles_completed,
                 duration_sec=summary.duration_sec,
+                vehicles_entered=summary.vehicles_entered,
+                vehicles_on_map=summary.vehicles_on_map,
+                vehicles_towed=summary.vehicles_towed,
             )
             run.status = RunStatus.COMPLETED
             run.paused = False
@@ -223,16 +228,104 @@ class RunPersister(ProcessRunListener):
 
     def on_incident_started(self, event: IncidentEvent) -> None:
         """Record when it took effect (a live incident may start later than first requested)."""
+        if isinstance(event.incident, LiveCrash):
+            self._crash_event(event.incident, int(event.time_sec), None)
+            return
         self._incident(
             event.incident.incident_id,
             start_at_sec=event.incident.start_at_sec,
             applied_at=int(event.time_sec),
         )
+        if isinstance(event.incident, RoadWorks):
+            self._works_event(event.incident, int(event.time_sec), None)
 
     def on_incident_ended(self, event: IncidentEvent) -> None:
         """Record when it was cleared."""
+        if isinstance(event.incident, LiveCrash):
+            self._crash_event(event.incident, None, int(event.time_sec))
+            return
         self._incident(event.incident.incident_id, cleared_at=int(event.time_sec))
+        if isinstance(event.incident, RoadWorks):
+            self._works_event(event.incident, None, int(event.time_sec))
+
+    def _crash_event(self, crash: LiveCrash, start: int | None, end: int | None) -> None:
+        """A live accident lives in the run's events: time, road, lane and whether it was seen."""
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            others = [e for e in run.events if e.get("incident_id") != crash.incident_id]
+            mine = [e for e in run.events if e.get("incident_id") == crash.incident_id]
+            entry = (
+                mine[0]
+                if mine
+                else {
+                    "type": "ACCIDENT",
+                    "incident_id": int(crash.incident_id),
+                    "time_sec": start or 0,
+                    "edge": crash.target_edge_id,
+                    "lane": crash.lane_index,
+                    "in_view": crash.in_view,
+                }
+            )
+            run.events = [*others, {**entry, "end_sec": end}]
+
+        self._jobs.put(job)
+
+    def _works_event(self, works: RoadWorks, start: int | None, end: int | None) -> None:
+        """One ROAD_WORKS entry in the run's events: added at the start, closed at the end."""
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            others = [e for e in run.events if e.get("incident_id") != works.incident_id]
+            mine = [e for e in run.events if e.get("incident_id") == works.incident_id]
+            entry = (
+                mine[0]
+                if mine
+                else {
+                    "type": "ROAD_WORKS",
+                    "incident_id": int(works.incident_id),
+                    "time_sec": start or 0,
+                    "edge": works.target_edge_id,
+                    "lane": works.lane_index,
+                }
+            )
+            run.events = [*others, {**entry, "end_sec": end}]
+
+        self._jobs.put(job)
+
+    def on_run_note(self, note: dict[str, object]) -> None:
+        """Add the note (ambulance dispatched or arrived) to the run's events."""
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            run.events = [*run.events, dict(note)]
+
+        self._jobs.put(job)
+
+    def on_mode_switch(self, time_sec: int, mode: ControlMode) -> None:
+        """Add the switch to the run's events."""
+        event = {"type": "CONTROL_MODE", "time_sec": time_sec, "mode": mode.value}
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            run.events = [*run.events, event]  # a new list, so the change is seen and saved
+
+        self._jobs.put(job)
+
+    def on_incident_impacts(self, impacts: Sequence[IncidentImpact]) -> None:
+        """Store each incident's before / during / after figures."""
+        for impact in impacts:
+            self._incident(impact.incident_id, impact=impact.to_dict())
 
     def on_rejected(self, incident_id: IncidentId, reason: str) -> None:
-        """Record why it never happened."""
-        self._incident(incident_id, rejected_reason=reason)
+        """Record why it never happened, on the incident and in the run's events."""
+        if incident_id < LIVE_ID_BASE:  # live accidents have no row of their own
+            self._incident(incident_id, rejected_reason=reason)
+        event = {"type": "INCIDENT_FAILED", "incident_id": int(incident_id), "reason": reason}
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            sim_time = run.sim_time_sec
+            run.events = [*run.events, {**event, "time_sec": sim_time}]
+
+        self._jobs.put(job)

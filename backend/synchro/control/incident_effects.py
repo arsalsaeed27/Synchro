@@ -9,18 +9,26 @@ statically bound calls in this project are the ``@staticmethod``s (see SafetyGua
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import singledispatch
 from typing import Final
 
+from synchro.control.live_accidents import LiveCrash
 from synchro.control.network_changes import NetworkChanges
 from synchro.domain.incidents import (
+    Accident,
+    Breakdown,
     DemandSurge,
     EmergencyVehicle,
     IncidentSpec,
     LaneClosure,
-    RoadBlockage,
+    LocalRain,
+    LocalWeather,
+    RainShower,
+    RoadWorks,
+    Smog,
     SpeedRestriction,
 )
 from synchro.domain.network_spec import DemandRole, NetworkSpec
@@ -29,10 +37,22 @@ from synchro.errors import DomainValidationError, InvalidTargetError
 from synchro.ids import EdgeId, LaneId, VehicleId
 from synchro.sim.traffic_simulator import TrafficSimulator
 
-BLOCKAGE_CAPACITY: Final = 0.05  # SIMULATION.md §6
+log = logging.getLogger(__name__)
+
 MIN_CAPACITY: Final = 0.05
 CAR: Final = "car"
 AMBULANCE: Final = "ambulance"
+BROKEN_DOWN: Final = "breakdown"  # vehicle types the views draw as stalled / crashed
+WRECK: Final = "wreck"
+WORKS: Final = "works"  # the unmoving markers of road works; the views draw cones instead
+WORKS_SPACING_M: Final = 7.0  # too tight for a car to squeeze between two markers
+WORKS_MARGIN_M: Final = 3.0
+WORKS_SPEED_MPS: Final = 6.0
+WORKS_REROUTE_SHARE: Final = 0.3  # of the vehicles still heading there
+WRECK_SPACING_M: Final = 4.6  # car length plus the wreck type's tiny gap: bumper to bumper
+RAIN_CAPACITY: Final = 0.7
+# every vehicle type the incidents hand to the simulator
+INCIDENT_VEHICLE_TYPES: Final = (CAR, AMBULANCE, BROKEN_DOWN, WRECK, WORKS)
 
 
 @dataclass
@@ -57,6 +77,7 @@ class Effect:
     reroute_edge: EdgeId | None = None
     surge: Surge | None = None
     ambulance: VehicleId | None = None
+    rear_m: float | None = None  # where the nearest wreck begins (for an ambulance to stop short)
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,16 +124,33 @@ def _lane_closure(incident: LaneClosure, ctx: IncidentContext) -> Effect:
 
 
 @apply_incident.register
-def _road_blockage(incident: RoadBlockage, ctx: IncidentContext) -> Effect:
-    lanes = car_lanes(ctx.sim, incident.target_edge_id)
-    if not lanes:
-        raise InvalidTargetError(f"{incident.target_edge_id} has no open lane to block")
-    for lane in lanes:
-        ctx.changes.close_lane(lane)
-    ctx.sim.reroute_around(incident.target_edge_id)
-    return Effect(
-        ctx.changes, capacity_factor=BLOCKAGE_CAPACITY, reroute_edge=incident.target_edge_id
-    )
+def _road_works(incident: RoadWorks, ctx: IncidentContext) -> Effect:
+    require_type(ctx.sim, WORKS)
+    edge = incident.target_edge_id
+    lanes = ctx.sim.edge_lanes(edge)
+    open_lanes = car_lanes(ctx.sim, edge)
+    if incident.lane_index >= len(lanes) or lanes[incident.lane_index] not in open_lanes:
+        raise InvalidTargetError(f"{edge} has no open car lane {incident.lane_index}")
+    if len(open_lanes) < 2:
+        raise InvalidTargetError(f"Road works need a second lane to pass by; {edge} has one")
+    blocked = lanes[incident.lane_index]
+    length = ctx.sim.lane_length(blocked)
+    stretch = min(incident.length_m, length - 2 * WORKS_MARGIN_M)
+    if stretch < WRECK_SPACING_M:
+        raise InvalidTargetError(f"{edge} is too short for road works")
+    ctx.changes.claim_lane(blocked)
+    for lane in open_lanes:
+        if lane != blocked:
+            ctx.changes.limit_speed(lane, WORKS_SPEED_MPS)  # traffic slows past the works
+    # SUMO cannot close part of a lane, so unmoving markers fill the stretch (centred)
+    route_id = f"works_{incident.incident_id}"
+    ctx.sim.add_route(route_id, (edge,))
+    position = (length - stretch) / 2 + WRECK_SPACING_M
+    while position <= (length + stretch) / 2:
+        ctx.changes.stop_vehicle(route_id, WORKS, incident.lane_index, position)
+        position += WORKS_SPACING_M
+    ctx.sim.reroute_around(edge, WORKS_REROUTE_SHARE, f"works-{incident.incident_id}")
+    return Effect(ctx.changes, closed_lanes=1, total_lanes=len(open_lanes), reroute_edge=edge)
 
 
 @apply_incident.register
@@ -127,22 +165,88 @@ def _speed_restriction(incident: SpeedRestriction, ctx: IncidentContext) -> Effe
     return Effect(ctx.changes, capacity_factor=factor)
 
 
+def require_type(sim: TrafficSimulator, vtype: str) -> None:
+    """Refuse an incident whose vehicle type the simulation does not have."""
+    if vtype not in sim.vehicle_types():
+        log.error("vehicle type %r is not defined for this network (rebuild the networks)", vtype)
+        raise InvalidTargetError(f"Vehicle type {vtype!r} is not defined for this network")
+
+
+def _stalled(
+    incident: IncidentSpec, ctx: IncidentContext, lane_index: int, vtype: str, count: int
+) -> Effect:
+    """Stand ``count`` vehicles in one lane, the first about two thirds along the edge."""
+    require_type(ctx.sim, vtype)
+    edge = incident.target_edge_id
+    lanes = ctx.sim.edge_lanes(edge)
+    if lane_index >= len(lanes) or lanes[lane_index] not in car_lanes(ctx.sim, edge):
+        raise InvalidTargetError(f"{edge} has no open car lane {lane_index}")
+    total = len(car_lanes(ctx.sim, edge))
+    ctx.changes.claim_lane(lanes[lane_index])
+    length = ctx.sim.lane_length(lanes[lane_index])
+    front = max(min(length - 1.0, count * WRECK_SPACING_M), length * 2 / 3)
+    route_id = f"stalled_{incident.incident_id}"
+    ctx.sim.add_route(route_id, (edge,))
+    for i in range(count):
+        position = front - i * WRECK_SPACING_M
+        if position >= WRECK_SPACING_M:
+            ctx.changes.stop_vehicle(route_id, vtype, lane_index, position)
+    rear = front - (count - 1) * WRECK_SPACING_M - 4.3
+    return Effect(ctx.changes, closed_lanes=1, total_lanes=max(1, total), rear_m=rear)
+
+
+@apply_incident.register
+def _breakdown(incident: Breakdown, ctx: IncidentContext) -> Effect:
+    return _stalled(incident, ctx, incident.lane_index, BROKEN_DOWN, 1)
+
+
+@apply_incident.register
+def _accident(incident: Accident, ctx: IncidentContext) -> Effect:
+    return _stalled(incident, ctx, incident.lane_index, WRECK, incident.vehicles)
+
+
+@apply_incident.register
+def _rain(incident: RainShower, ctx: IncidentContext) -> Effect:
+    ctx.changes.rain(LaneId("network"))
+    return Effect(ctx.changes, capacity_factor=RAIN_CAPACITY)
+
+
+@apply_incident.register(LocalRain)
+@apply_incident.register(Smog)
+def _local_weather(incident: LocalWeather, ctx: IncidentContext) -> Effect:
+    ctx.changes.slow_zone(incident.target_edge_id, incident.radius_m, incident.speed_factor)
+    return Effect(ctx.changes, capacity_factor=incident.speed_factor)
+
+
+@apply_incident.register
+def _live_crash(incident: LiveCrash, ctx: IncidentContext) -> Effect:
+    require_type(ctx.sim, WRECK)
+    total = len(car_lanes(ctx.sim, incident.target_edge_id))
+    ctx.changes.wreck(incident.follower, incident.leader, incident.into_stalled)
+    rear = ctx.sim.lane_position(incident.leader) - 4.3
+    return Effect(ctx.changes, closed_lanes=1, total_lanes=max(1, total), rear_m=rear)
+
+
 @apply_incident.register
 def _demand_surge(incident: DemandSurge, ctx: IncidentContext) -> Effect:
     through = [p for p in ctx.planned_trips() if incident.target_edge_id in p.edges]
     if not through:
         raise InvalidTargetError(f"No planned traffic uses {incident.target_edge_id}")
+    require_type(ctx.sim, CAR)
     extra = (incident.severity - 1.0) * len(through)
     return Effect(ctx.changes, surge=Surge(extra / ctx.scenario_duration_sec, through))
 
 
 @apply_incident.register
 def _emergency_vehicle(incident: EmergencyVehicle, ctx: IncidentContext) -> Effect:
+    require_type(ctx.sim, AMBULANCE)
     route = emergency_route(ctx, incident.target_edge_id)
     route_id = f"emergency_{incident.incident_id}"
     ctx.sim.add_route(route_id, route)
-    (vehicle,) = ctx.sim.add_vehicles(route_id, 1, AMBULANCE)
-    return Effect(ctx.changes, ambulance=vehicle)
+    added = ctx.sim.add_vehicles(route_id, 1, AMBULANCE)
+    if not added:
+        raise InvalidTargetError(f"The ambulance cannot enter: its way in is closed ({route[0]})")
+    return Effect(ctx.changes, ambulance=added[0])
 
 
 def emergency_route(ctx: IncidentContext, via: EdgeId) -> tuple[EdgeId, ...]:

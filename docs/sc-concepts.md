@@ -76,3 +76,15 @@ the readable reference that the property test compares against.
 A subtlety found while writing it: a recursive search with a plain "visited" set is **wrong** with a
 depth limit, because a junction first reached by a long path would never be expanded again from a
 shorter one. The recursive version therefore remembers the shallowest level of each junction.
+
+## Added with the features of December 2026
+
+| Lecture / concept | File | Class / function | What it shows (one line) | Java equivalent |
+|---|---|---|---|---|
+| Exception handling — hierarchy and containment | synchro/errors.py, synchro/control/incident_manager.py | `SimulatorCommandError`, `IncidentManager._failed`, `maintain` | a refused SUMO command is caught where it happens, logged and stored in the run's events; the run carries on (`TraciConnectionError` still ends it) | a specific `catch` inside the loop |
+| Static vs dynamic binding — dynamic (`singledispatch`) | synchro/control/incident_effects.py | `apply_incident` handlers for `RoadWorks`, `LiveCrash`, `Breakdown`, `Accident`, `RainShower` | one handler per incident class, chosen at run time | visitor or `instanceof` chain |
+| Immutability | synchro/domain/weather.py, synchro/domain/incidents.py | `WeatherPeriod`, `LocalWeather`, `RoadWorks` (frozen dataclasses) | periods and incidents are shared between the planner, the runner and listeners without copying | `final` fields, records |
+| Pure functions and reproducibility | synchro/control/incident_scheduler.py, synchro/domain/weather.py, synchro/sim/demand_generator.py | `plan_incidents`, `plan_weather`, `parked_cars`, the seeded thinning of arrivals | plans depend only on their inputs and a string-seeded generator, so a seed repeats exactly (tested) | a `Random(seed)` per purpose |
+| Abstract classes and observers | synchro/runtime/events.py | `RunEventListener.on_run_note`, `on_mode_switch`, `on_incident_impacts` | optional hooks with empty defaults; only listeners that care override them | interface default methods |
+| Data-driven configuration | synchro/demand_profile.py, synchro/response_config.py, frontend/src/lib/scenarioPresets.ts | hour ranges, response delay, presets | the numbers live in one place each; nothing else repeats them | a constants class or properties file |
+| Type narrowing and guards | frontend/src/map/roadName.ts, frontend/src/live/incidents.ts | `roadNames`, `isWeather` | plain strings from the stream are checked before use | `instanceof` before a cast |

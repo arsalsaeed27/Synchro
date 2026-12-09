@@ -11,6 +11,10 @@ import { useDisposable } from '../resources';
 import { FleetMeshes } from '../vehicles/FleetMeshes';
 import { VEHICLES, VEHICLE_KINDS, kindOf, type VehicleKind } from '../vehicles/registry';
 
+import { VEHICLE_SIZE } from '@/map/palette';
+import { bodyAngle, extend, type Point } from '../vehicles/bodyAngle';
+import { Smoke, type SmokeHandle } from './Smoke';
+
 const STOPPED_MPS = 0.5;
 const FLASH_MS = 180;
 
@@ -21,15 +25,30 @@ interface Props {
   readonly ambulance: Beacon;
 }
 
+/** A few degrees (more would swing into the next lane), decided by the vehicle id so it does not change from frame to frame. */
+const CRASH_SKEW = 6;
+
+const crookedness = (id: string): number =>
+  Number(id.slice(id.lastIndexOf('.') + 1)) % 2 ? CRASH_SKEW : -CRASH_SKEW;
+
 export function Vehicles({ detail, shadows, ambulance }: Props) {
   const fleets = useDisposable(
     () => VEHICLE_KINDS.map((kind) => new FleetMeshes(VEHICLES[kind], detail, shadows)),
     [detail, shadows],
   );
+  const smoke = useRef<SmokeHandle>(null);
   const siren = useRef<Group>(null);
   const light = useRef<PointLight>(null);
   const ring = useRef<Mesh>(null);
   const pose = useRef<MutablePose>({ x: 0, y: 0, angle: 0 });
+  const trails = useRef(new Map<string, Point[]>());
+  /** The heading to draw: along the path the vehicle really took (see bodyAngle). */
+  const along = (id: string, type: string, at: MutablePose): number => {
+    const trail = trails.current.get(id) ?? [];
+    trails.current.set(id, trail);
+    extend(trail, at);
+    return bodyAngle(trail, at, VEHICLE_SIZE[type]?.[0] ?? 4.3, at.angle);
+  };
 
   useFrame((_, delta) => {
     const { previous, current } = useLive.getState();
@@ -37,12 +56,22 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
     const now = performance.now();
     for (const item of fleets) item.fleet.begin();
     ambulance.present = false;
+    if (trails.current.size > 4 * (current?.snapshot.vehicles.length ?? 0) + 64) {
+      const alive = new Set(current?.snapshot.vehicles.map((v) => v.id));
+      for (const id of trails.current.keys()) if (!alive.has(id)) trails.current.delete(id);
+    }
+    smoke.current?.begin();
     if (current) {
       const blend = blendAt(previous, current, now);
       const out = pose.current;
       for (const vehicle of current.snapshot.vehicles) {
+        if (vehicle.type === 'works') continue; // cones and a barrier stand there instead
         const kind: VehicleKind = kindOf(vehicle.type);
         poseInto(out, vehicle, blend);
+        out.angle = along(vehicle.id, vehicle.type, out);
+        // crashed vehicles sit askew, each one the other way (SUMO keeps them in line)
+        if (kind === 'wreck') out.angle += crookedness(vehicle.id);
+        if (kind === 'breakdown' || kind === 'wreck') smoke.current?.add(out.x, -out.y);
         const meshes = fleets[VEHICLE_KINDS.indexOf(kind)];
         // scene z is minus SUMO y (coords.toScene)
         meshes?.fleet.place(
@@ -61,6 +90,7 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
         }
       }
     }
+    smoke.current?.end(now);
     const red = Math.floor(now / FLASH_MS) % 2 === 0;
     for (const item of fleets) {
       item.fleet.end(dt);
@@ -82,6 +112,7 @@ export function Vehicles({ detail, shadows, ambulance }: Props) {
 
   return (
     <group>
+      <Smoke ref={smoke} />
       {fleets.flatMap((item, i) =>
         item.meshes.map((mesh, j) => <primitive key={`${i}-${j}-${mesh.uuid}`} object={mesh} />),
       )}

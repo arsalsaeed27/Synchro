@@ -13,9 +13,14 @@ export interface Placed {
 
 export interface IncidentProps {
   readonly cones: readonly Placed[];
+  /** White cones of road works (the orange ones are in `cones`). */
+  readonly whiteCones: readonly Placed[];
+  /** Pieces of broken road surface. */
+  readonly rubble: readonly Placed[];
   readonly barriers: readonly Placed[];
   readonly speedSigns: readonly (Placed & { readonly kmh: number })[];
-  readonly surges: readonly (Placed & { readonly label: string })[];
+  /** Lanes of roads with a demand surge: tinted, no marker. */
+  readonly surges: readonly RoadLane[];
 }
 
 const CONE_SPACING = 6;
@@ -40,9 +45,11 @@ export function incidentProps(
 ): IncidentProps {
   const { edges } = roadModel(geometry);
   const cones: Placed[] = [];
+  const whiteCones: Placed[] = [];
+  const rubble: Placed[] = [];
   const barriers: Placed[] = [];
   const speedSigns: (Placed & { kmh: number })[] = [];
-  const surges: (Placed & { label: string })[] = [];
+  const surges: RoadLane[] = [];
   for (const incident of incidents) {
     const lanes = edges.get(incident.edge);
     const kerb = lanes?.[0];
@@ -69,14 +76,37 @@ export function incidentProps(
         }
         break;
       case 'DEMAND_SURGE':
-        surges.push({
-          ...spot(kerb, Math.min(25, kerb.length / 3)),
-          label: `DEMAND SURGE ×${incident.severity ?? 2.5}`,
-        });
+        surges.push(...lanes);
         break;
+      case 'ROAD_WORKS': {
+        // the same stretch the backend blocks: centred on the road
+        const lane = lanes.find((l) => l.index === incident.lane) ?? kerb;
+        const asked = incident.severity && incident.severity > 1 ? incident.severity : 60;
+        const stretch = Math.max(8, Math.min(asked, lane.length - 6));
+        const from = (lane.length - stretch) / 2;
+        const edge = lane.width / 2 - 0.2;
+        for (let s = 0, i = 0; s <= stretch; s += 3, i += 1) {
+          for (const side of [-edge, edge]) {
+            (i % 2 ? whiteCones : cones).push(spot(lane, from + s, side));
+          }
+        }
+        for (let s = 5; s < stretch - 3; s += 2.3) {
+          rubble.push(spot(lane, from + s, ((Math.round(s * 7) % 5) - 2) * 0.35));
+        }
+        barriers.push(spot(lane, from), spot(lane, from + stretch));
+        break;
+      }
+      case 'BREAKDOWN':
+      case 'ACCIDENT': {
+        // warning cones behind the stalled vehicles, which the stream itself draws
+        const hit = lanes.find((l) => l.index === incident.lane) ?? kerb;
+        const front = (hit.length * 2) / 3;
+        for (const back of [17, 21]) if (front > back) cones.push(spot(hit, front - back));
+        break;
+      }
       default:
         break; // an ambulance is a vehicle of its own
     }
   }
-  return { cones, barriers, speedSigns, surges };
+  return { cones, whiteCones, rubble, barriers, speedSigns, surges };
 }

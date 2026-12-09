@@ -105,7 +105,7 @@ def test_scenario_life_cycle_and_the_rule_for_used_ones(
     data = ScenarioInput("Mine", TOWN, DemandType.ROUTINE, 600, 5, incidents=(CLOSURE,))
     created = service.create(data, None)
     assert created.incidents[0].lane_index == 0 and created.vehicle_mix["car"] > 0
-    overlapping = IncidentData(IncidentType.ROAD_BLOCKAGE, "eb_j2_u", 150, 60)
+    overlapping = IncidentData(IncidentType.ROAD_WORKS, "eb_j2_u", 150, 60)
     with pytest.raises(ConflictError):
         service.update(created.id, {"incidents": (CLOSURE, overlapping)})
     assert service.update(created.id, {"name": " Renamed "}).name == "Renamed"
@@ -181,7 +181,7 @@ def test_live_incidents(session: Session, settings: Settings) -> None:
     assert row.start_at_sec == 200  # "now", not the past
     assert isinstance(launcher.commands[-1][1], InjectIncident)
     with pytest.raises(ConflictError):
-        service.inject(run.id, IncidentData(IncidentType.ROAD_BLOCKAGE, "eb_j2_u", 0, 60))
+        service.inject(run.id, IncidentData(IncidentType.ROAD_WORKS, "eb_j2_u", 0, 60))
     cleared = service.clear(row.id)
     assert cleared.cleared_at == 200  # never applied by a worker, so closed here
     with pytest.raises(RunNotActiveError):

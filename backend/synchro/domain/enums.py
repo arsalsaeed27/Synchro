@@ -42,10 +42,23 @@ class IncidentType(StrEnum):
     """Incidents that can be scheduled or injected (SIMULATION.md §6)."""
 
     LANE_CLOSURE = "LANE_CLOSURE"
-    ROAD_BLOCKAGE = "ROAD_BLOCKAGE"
+    ROAD_BLOCKAGE = "ROAD_BLOCKAGE"  # replaced by ROAD_WORKS; only read from old rows
+    ROAD_WORKS = "ROAD_WORKS"
     DEMAND_SURGE = "DEMAND_SURGE"
     EMERGENCY_VEHICLE = "EMERGENCY_VEHICLE"
     SPEED_RESTRICTION = "SPEED_RESTRICTION"  # added in M2 (docs/design-changes.md)
+    BREAKDOWN = "BREAKDOWN"
+    ACCIDENT = "ACCIDENT"
+    RAIN = "RAIN"
+    LOCAL_RAIN = "LOCAL_RAIN"  # rain around one road only
+    SMOG = "SMOG"
+
+
+class Weather(StrEnum):
+    """Weather of a whole run; rain can also arrive as a temporary incident."""
+
+    CLEAR = "CLEAR"
+    RAIN = "RAIN"
 
 
 class DetectorType(StrEnum):

@@ -43,11 +43,19 @@ export function drawVehicles(
     ctx.save();
     ctx.translate(x, y);
     // SUMO angles are clockwise from north, as is canvas rotation of a shape pointing up
-    ctx.rotate((vehicle.angle * Math.PI) / 180);
+    const askew = vehicle.type === 'wreck' ? (vehicle.id.endsWith('1') ? 6 : -6) : 0;
+    ctx.rotate(((vehicle.angle + askew) * Math.PI) / 180);
     ctx.fillStyle = vehicleColour(vehicle, mode);
     // the position is the middle of the front bumper: the body extends behind it
     ctx.fillRect((-width * grow) / 2, 0, width * grow, length * grow);
     ctx.restore();
+    if (vehicle.type === 'breakdown' || vehicle.type === 'wreck') {
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(5, 9 / scale), 0, 2 * Math.PI);
+      ctx.lineWidth = Math.max(1, 2 / scale);
+      ctx.strokeStyle = vehicleColour(vehicle, mode);
+      ctx.stroke();
+    }
     if (vehicle.type === 'ambulance') {
       ctx.beginPath();
       ctx.arc(x, y, Math.max(8, 14 / scale), 0, 2 * Math.PI);

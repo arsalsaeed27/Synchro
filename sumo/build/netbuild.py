@@ -39,6 +39,10 @@ MIN_E2_PIECE_M = 5.0
 DETECTOR_PERIOD_S = 3600
 PEDESTRIAN_APPROACH = "P"
 RIGHT_TURN_DIRS = frozenset({"r", "R", "t", "T"})  # left-hand traffic: right turns cross traffic
+LEFT_TURN_DIRS = {"l", "L"}
+TURN_NAMES = ("straight", "left", "right", "u_turn")
+MOVEMENT_OF_DIR = {"s": "straight", "l": "left", "L": "left", "r": "right", "R": "right",
+                   "t": "u_turn", "T": "u_turn"}  # fmt: skip
 
 
 # ----------------------------------------------------------------------------------------- design
@@ -114,6 +118,26 @@ class BusStop:
 
 
 @dataclass(frozen=True)
+class Place:
+    """An office or school beside a road, with the stop in front of it.
+
+    ``edge`` is the carriageway it stands on (people are dropped there); ``depart_edge`` is where
+    traffic leaving it joins the network (the other direction of the same road).
+    """
+
+    id: str
+    name: str
+    kind: str  # "office" or "school"
+    edge: str
+    depart_edge: str
+    start: float
+    end: float
+    side: str
+    permanent: int = 2  # cars that never leave
+    day: int = 4  # cars parked for the working or school day
+
+
+@dataclass(frozen=True)
 class DemandRole:
     """A fringe edge where vehicles enter (origin) or leave (sink) and its role in the demand presets.
 
@@ -142,6 +166,13 @@ class NetworkDesign:
     school_walk: tuple[str, str] | None = None  # (edge, edge) pedestrians walk between
     side_demand_scale: float = 1.0  # multiplies the preset's side-road rate for this network
     one_way: tuple[str, ...] = ()  # one-way streets (for the 3D view)
+    demand_scale: float = 1.0  # multiplies every preset arrival rate for this network
+    # give-way vehicles wait at the stop line, never at a waiting point inside the junction
+    wait_at_stop_line: bool = False
+    never_teleport: bool = False  # stuck vehicles wait instead of being moved by SUMO
+    free_left: bool = False  # kerb-lane left turns ignore the signal and only yield
+    turn_shares: tuple[float, float, float, float] | None = None  # straight, left, right, U
+    places: tuple[Place, ...] = ()
     readme: str = ""
     features: tuple[str, ...] = field(default_factory=tuple)
 
@@ -231,6 +262,8 @@ def write_plain(design: NetworkDesign, plain_dir: Path) -> tuple[Path, Path, Pat
                 "to": c.dst,
                 "fromLane": str(src.lane(c.from_lane)),
                 "toLane": str(dst.lane(c.to_lane)),
+                # contPos 0: no waiting point inside the junction for this movement
+                **({"contPos": "0"} if design.wait_at_stop_line else {}),
             },
         )
     for node, crossed in design.crossings:
@@ -375,12 +408,16 @@ def approach_edges(net: ParsedNet, tls_id: str) -> dict[str, str]:
 
 # ------------------------------------------------------------------------------ signal program
 def signal_program(
-    net: ParsedNet, signal: Signal
+    net: ParsedNet,
+    signal: Signal,
+    free_left: bool = False,
+    crossed: frozenset[str] = frozenset(),
 ) -> tuple[ET.Element, list[dict[str, object]], list[str]]:
     """Build our tlLogic, the phase metadata and the approach behind each signal link index."""
     links: dict[int, str] = {}  # link index -> approach id ("P" for the crossing)
     rights: set[int] = set()
     targets: dict[int, str] = {}  # vehicle link index -> target lane id
+    lefts: set[int] = set()  # kerb-lane left turns that never face a red
     for c in net.connections:
         if c.tl != signal.tls_id or c.link_index < 0:
             continue
@@ -389,6 +426,17 @@ def signal_program(
             targets[c.link_index] = f"{c.dst}_{c.to_lane}"
             if c.direction in RIGHT_TURN_DIRS:
                 rights.add(c.link_index)
+            kerb = min(ln.index for ln in net.edge_lanes[c.src] if ln.passenger)
+            # a left turn that crosses a pedestrian crossing must obey the signal: it may not
+            # run while people walk
+            if (
+                free_left
+                and c.direction in LEFT_TURN_DIRS
+                and c.from_lane == kerb
+                and c.src not in crossed
+                and c.dst not in crossed
+            ):
+                lefts.add(c.link_index)
         elif c.src in net.crossings or c.dst in net.crossings:
             links[c.link_index] = PEDESTRIAN_APPROACH
     size = max(links) + 1
@@ -406,12 +454,14 @@ def signal_program(
     phases_meta: list[dict[str, object]] = []
     index = 0
     for group in signal.phases:
-        green = _green_state(links, rights, targets, group.approaches, size)
+        green = _green_state(links, rights | lefts, targets, group.approaches, size)
         yellow = "".join(
             "y" if green[i] in "Gg" and links[i] != PEDESTRIAN_APPROACH else "r"
             for i in range(size)
         )
         all_red = "r" * size
+        # SUMO 'g' = go but give way: exactly the free left turn, in every phase of the cycle
+        green, yellow, all_red = (_with_free(s, lefts) for s in (green, yellow, all_red))
         for duration, state, suffix in (
             (group.fixed_green_sec, green, ""),
             (YELLOW_SEC, yellow, " yellow"),
@@ -436,6 +486,11 @@ def signal_program(
         )
         index += 3
     return logic, phases_meta, [links[i] for i in range(size)]
+
+
+def _with_free(state: str, free: set[int]) -> str:
+    """``state`` with every link in ``free`` showing permissive green."""
+    return "".join("g" if i in free else c for i, c in enumerate(state))
 
 
 def _green_state(
@@ -553,10 +608,11 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     nod, edg, con = write_plain(design, plain_dir)
     netconvert = sumo_bin(sumo_home, "netconvert")
 
+    options = NETCONVERT_OPTIONS
     pass1 = plain_dir / f"{design.name}.pass1.net.xml"
     pass1_log = run_tool(
         [netconvert, "--node-files", nod, "--edge-files", edg, "--connection-files", con,
-         *NETCONVERT_OPTIONS, "--output-file", pass1],
+         *options, "--output-file", pass1],
         cwd=out_dir,
     )  # fmt: skip
     if "Warning" in pass1_log:
@@ -569,7 +625,12 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     for signal in design.signals:
         if net1.junctions.get(signal.tls_id, ("",))[0] != "traffic_light":
             raise ValueError(f"{signal.tls_id} is not a traffic_light node")
-        logic, phases, order = signal_program(net1, signal)
+        logic, phases, order = signal_program(
+            net1,
+            signal,
+            design.free_left,
+            frozenset(e for node, edges in design.crossings if node == signal.tls_id for e in edges),
+        )
         tll_root.append(logic)
         signals_meta[signal.tls_id] = phases
         link_order[signal.tls_id] = order
@@ -579,7 +640,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     net_file = out_dir / f"{design.name}.net.xml"
     netconvert_log = run_tool(
         [netconvert, "--node-files", nod, "--edge-files", edg, "--connection-files", con,
-         "--tllogic-files", tll, *NETCONVERT_OPTIONS, "--output-file", net_file],
+         "--tllogic-files", tll, *options, "--output-file", net_file],
         cwd=out_dir,
     )  # fmt: skip
     pass1.unlink()
@@ -653,7 +714,7 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
     _write_xml(det_root, detectors)
 
     additional = ["detectors.add.xml"]
-    if design.bus_stops:
+    if design.bus_stops or design.places:
         stops_root = ET.Element("additional")
         for s in design.bus_stops:
             lane = design.edge(s.edge).lane(s.road_lane)
@@ -667,6 +728,21 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
                 name=s.name,
                 lines="wagon",
             )
+        for p in design.places:
+            # a car park beside the kerb: parked cars leave the lane, then rejoin it
+            lane_id = f"{p.edge}_{design.edge(p.edge).lane(0)}"
+            area = ET.SubElement(
+                stops_root,
+                "parkingArea",
+                id=p.id,
+                lane=lane_id,
+                startPos=_fmt(p.start),
+                endPos=_fmt(p.end),
+                name=p.name,
+                roadsideCapacity="0",
+            )
+            for x, y, angle in _parking_spaces(net_file, lane_id, p.start):
+                ET.SubElement(area, "space", x=_fmt(x), y=_fmt(y), angle=_fmt(angle))
         _write_xml(stops_root, out_dir / "stops.add.xml")
         additional.append("stops.add.xml")
 
@@ -697,6 +773,9 @@ def build_network(design: NetworkDesign, out_root: Path, sumo_home: Path) -> Pat
             ],
             "school_walk": _school_walk(net, design.school_walk),
             "side_scale": design.side_demand_scale,
+            **({"scale": design.demand_scale} if design.demand_scale != 1.0 else {}),
+            **_places_meta(design),
+            **_turn_plan(net, design),
         },
     }
     (out_dir / "network.json").write_text(
@@ -722,6 +801,68 @@ def _fed_links(
             link["id"] for link in links if link["from"] == tls_id and c.dst in link["entry_edges"]
         )
     return {k: sorted(v) for k, v in fed.items()}
+
+
+def _turn_plan(net: ParsedNet, design: NetworkDesign) -> dict[str, object]:
+    """Which movement leads from each edge to which, for seeded turn choice (opt-in)."""
+    if design.turn_shares is None:
+        return {}
+    movements: dict[str, dict[str, str]] = {}
+    for c in net.connections:
+        if c.src in net.edge_nodes and c.dst in net.edge_nodes:
+            movements.setdefault(c.src, {})[MOVEMENT_OF_DIR[c.direction]] = c.dst
+    signals = {s.tls_id for s in design.signals}
+    decisions = sorted(
+        edge
+        for edge, moves in movements.items()
+        if len(moves) > 1 and (net.edge_nodes[edge][1] in signals or "u_turn" in moves)
+    )
+    return {
+        "turns": {
+            "shares": dict(zip(TURN_NAMES, design.turn_shares, strict=True)),
+            "decision_edges": decisions,
+            "movements": {e: dict(sorted(m.items())) for e, m in sorted(movements.items())},
+        }
+    }
+
+
+def _parking_spaces(net_file: Path, lane_id: str, start: float) -> list[tuple[float, ...]]:
+    """Two rows of six spaces beside the kerb (left of travel), parallel to the road."""
+    lane = next(x for x in ET.parse(net_file).getroot().iter("lane") if x.get("id") == lane_id)
+    points = [tuple(float(v) for v in p.split(",")[:2]) for p in lane.attrib["shape"].split()]
+    (ax, ay), (bx, by) = points[0], points[1]
+    length = math.hypot(bx - ax, by - ay)
+    dx, dy = (bx - ax) / length, (by - ay) / length
+    heading = math.degrees(math.atan2(dx, dy)) % 360
+    spaces = []
+    for row in (4.6, 7.4):  # metres from the lane centre
+        for k in range(6):
+            along = start + 3.0 + 5.5 * k
+            spaces.append((ax + dx * along - dy * row, ay + dy * along + dx * row, heading))
+    return spaces
+
+
+def _places_meta(design: NetworkDesign) -> dict[str, object]:
+    if not design.places:
+        return {}
+    return {
+        "places": [
+            {
+                "id": p.id,
+                "name": p.name,
+                "type": p.kind,
+                "edge": p.edge,
+                "road": design.edge(p.edge).name,
+                "side": p.side,
+                "depart_edge": p.depart_edge,
+                "start": p.start,
+                "end": p.end,
+                "permanent": p.permanent,
+                "day": p.day,
+            }
+            for p in design.places
+        ]
+    }
 
 
 def _school_walk(net: ParsedNet, walk: tuple[str, str] | None) -> dict[str, object] | None:
@@ -760,7 +901,12 @@ def _write_sumocfg(design: NetworkDesign, out_dir: Path, additional: Iterable[st
     time = ET.SubElement(root, "time")
     ET.SubElement(time, "step-length", value="1")
     proc = ET.SubElement(root, "processing")
-    ET.SubElement(proc, "time-to-teleport", value="300")
+    ET.SubElement(proc, "time-to-teleport", value="-1" if design.never_teleport else "300")
+    if design.never_teleport:
+        # after 15 s a driver edges past a vehicle stuck inside a junction, or the town locks up
+        ET.SubElement(proc, "ignore-junction-blocker", value="15")
+        ET.SubElement(proc, "collision.check-junctions", value="true")
+        ET.SubElement(proc, "collision.action", value="warn")
     ET.SubElement(proc, "waiting-time-memory", value="10000")
     report = ET.SubElement(root, "report")
     ET.SubElement(report, "no-step-log", value="true")

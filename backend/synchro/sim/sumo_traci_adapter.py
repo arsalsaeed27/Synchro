@@ -7,7 +7,10 @@ phase duration, so SUMO never advances a signal on its own while the runner is i
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import math
+import random
 from collections.abc import Callable, Sequence
 from functools import partial
 from itertools import count
@@ -18,6 +21,8 @@ import traci.constants as tc
 from traci.exceptions import FatalTraCIError, TraCIException
 
 from synchro.config import Settings
+from synchro.control.live_accidents import CrashCandidate
+from synchro.demand_profile import PARKED_PREFIX
 from synchro.domain.network_spec import ApproachSpec, JunctionSpec
 from synchro.domain.value_objects import (
     CompletedTrip,
@@ -27,7 +32,12 @@ from synchro.domain.value_objects import (
     Platoon,
     SignalAhead,
 )
-from synchro.errors import SumoStartError, TraciConnectionError
+from synchro.errors import (
+    InvalidTargetError,
+    SimulatorCommandError,
+    SumoStartError,
+    TraciConnectionError,
+)
 from synchro.ids import EdgeId, LaneId, TlsId, VehicleId
 from synchro.sim.platoons import detect_platoon
 from synchro.sim.session import SumoSession
@@ -38,12 +48,29 @@ log = logging.getLogger(__name__)
 __all__ = ["SumoSession", "SumoTraciAdapter"]
 
 HOLD_PHASE_SEC: Final = 1_000_000.0  # "forever": the runner decides when a phase ends
+STALLED_TYPES = ("breakdown", "wreck", "works")
+CRASHABLE = ("car", "wagon")
+CRASH_REACH_M = 12.0
+RAIN_SPEED_FACTOR = 0.65  # share of the dry top speed
+RAIN_HEADWAY_FACTOR = 1.6  # time gap kept to the vehicle ahead
 CONNECT_RETRIES: Final = 10
 BRAKING_DECEL: Final = -0.5  # m/s² below which a vehicle shows brake lights
 STOPPED_SPEED: Final = 0.1  # m/s
 _CONNECTION_ERRORS: Final = (FatalTraCIError, TraCIException, ConnectionError, OSError)
 
 T = TypeVar("T")
+
+
+def midpoint(shape: Sequence[tuple[float, float]]) -> tuple[float, float]:
+    """The point half way along a polyline."""
+    steps = [math.dist(a, b) for a, b in zip(shape, shape[1:], strict=False)]
+    left = sum(steps) / 2
+    for (a, b), step in zip(zip(shape, shape[1:], strict=False), steps, strict=True):
+        if left <= step and step > 0:
+            k = left / step
+            return a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k
+        left -= step
+    return shape[0]
 
 
 class SumoTraciAdapter:
@@ -70,6 +97,14 @@ class SumoTraciAdapter:
         self._e2: dict[str, dict[int, Any]] = {}
         self._reconnects = 0
         self._added = count()  # unique ids for vehicles inserted over TraCI
+        self._removed: set[str] = set()
+        self._stalled: set[str] = set()
+        self._subscribed: set[str] = set()
+        self._crashed: set[str] = set()
+        self._towed_now = 0  # wrecks removed since the last step report
+        self._zones: dict[str, tuple[float, float, float, float]] = {}  # x, y, radius, factor
+        self._slowed: dict[str, float] = {}  # vehicle -> factor applied to it
+        self._dry: dict[str, tuple[float, float]] = {}  # vType values before rain
         self._reroute_tried: set[tuple[str, EdgeId]] = set()
         self._link_edges: dict[str, int] = {}  # edge id -> subscribed (shared between links)
         self._edge_vehicles: dict[str, dict[int, Any]] = {}
@@ -202,7 +237,10 @@ class SumoTraciAdapter:
         self._now = t = float(c.simulation.getTime())
         sim = c.simulation.getSubscriptionResults()
         for vid in sim[tc.VAR_DEPARTED_VEHICLES_IDS]:
+            if vid.startswith(PARKED_PREFIX):
+                self._stalled.add(vid)  # standing in a car park: not traffic
             self._depart[vid] = t
+            self._subscribed.add(vid)
             c.vehicle.subscribe(
                 vid,
                 [
@@ -218,6 +256,13 @@ class SumoTraciAdapter:
             )
         completed = []
         for vid in sim[tc.VAR_ARRIVED_VEHICLES_IDS]:
+            # a cleared wreck or a car leaving its car park is not a counted journey
+            if vid in self._removed or vid.startswith(PARKED_PREFIX):
+                self._depart.pop(vid, None)
+                self._acc_wait.pop(vid, None)
+                self._wait.pop(vid, None)
+                self._motion.pop(vid, None)
+                continue
             completed.append(
                 CompletedTrip(
                     VehicleId(vid),
@@ -242,11 +287,14 @@ class SumoTraciAdapter:
                 key = self._e1_owner[det]
                 self._arrivals[key] = self._arrivals.get(key, 0) + new
         self._e2 = dict(c.lanearea.getAllSubscriptionResults())
+        self._apply_zones()
+        towed, self._towed_now = self._towed_now, 0
         return StepReport(
             time_sec=t,
             completed=tuple(completed),
-            departed=len(sim[tc.VAR_DEPARTED_VEHICLES_IDS]),
-            running=len(vehicles),
+            departed=len(set(sim[tc.VAR_DEPARTED_VEHICLES_IDS]) - self._stalled),
+            running=len(set(vehicles) - self._stalled),
+            towed=towed,
         )
 
     def read_network_state(self) -> NetworkState:
@@ -350,6 +398,10 @@ class SumoTraciAdapter:
         """Set the edge's speed limit (m/s)."""
         self._guarded(lambda: self._conn.edge.setMaxSpeed(edge_id, v))
 
+    def vehicle_types(self) -> frozenset[str]:
+        """Vehicle types SUMO loaded."""
+        return self._guarded(lambda: frozenset(self._conn.vehicletype.getIDList()))
+
     def edge_lanes(self, edge_id: EdgeId) -> tuple[LaneId, ...]:
         """Lane ids of an edge, kerb lane first."""
         count = self._guarded(lambda: int(self._conn.edge.getLaneNumber(edge_id)))
@@ -372,7 +424,7 @@ class SumoTraciAdapter:
         """Set one lane's speed limit (m/s)."""
         self._guarded(lambda: self._conn.lane.setMaxSpeed(lane_id, v))
 
-    def reroute_around(self, edge_id: EdgeId) -> int:
+    def reroute_around(self, edge_id: EdgeId, share: float = 1.0, key: str = "") -> int:
         """Give vehicles still heading for ``edge_id`` a new route if SUMO can find one.
 
         Each vehicle is tried once per edge; those without an alternative keep their route and wait.
@@ -389,7 +441,16 @@ class SumoTraciAdapter:
                 if edge_id not in route[max(0, v.getRouteIndex(vid)) + 1 :]:
                     continue
                 self._reroute_tried.add((vid, edge_id))
-                v.rerouteTraveltime(vid)
+                # a car due to stop outside a place keeps its route: SUMO errors if the new one
+                # cannot reach the stop
+                if any(s.stoppingPlaceID.startswith("place_") for s in v.getStops(vid, 1)):
+                    continue
+                # SC: reproducibility — the draw depends on the seed and the vehicle only
+                seed = self._cfg.seed if self._cfg else 0
+                if random.Random(f"{seed}/{key}/{vid}").random() >= share:
+                    continue
+                v.setAdaptedTraveltime(vid, edge_id, 10_000)  # make this driver avoid it
+                v.rerouteTraveltime(vid, currentTravelTimes=False)
                 changed += tuple(v.getRoute(vid)) != route
             return changed
 
@@ -412,13 +473,245 @@ class SumoTraciAdapter:
             for _ in range(n):
                 # a run-wide counter: SUMO aborts the whole simulation on a repeated vehicle id
                 vid = f"{route_id}.added.{next(self._added)}"
-                self._conn.vehicle.add(
-                    vid, route_id, typeID=vtype, depart="now", departLane="best", departSpeed="max"
-                )
+                try:
+                    self._conn.vehicle.add(
+                        vid, route_id, typeID=vtype, depart="now", departLane="best",
+                        departSpeed="max",
+                    )  # fmt: skip
+                except TraCIException as e:
+                    # e.g. a blockage has closed the road this route starts on
+                    log.warning("vehicle %s not inserted: %s", vid, e)
+                    continue
                 ids.append(VehicleId(vid))
             return tuple(ids)
 
         return self._guarded(add)
+
+    def lane_length(self, lane_id: LaneId) -> float:
+        """Length of a lane in metres."""
+        return self._guarded(lambda: float(self._conn.lane.getLength(lane_id)))
+
+    def add_stopped_vehicle(
+        self, route_id: str, vtype: str, lane_index: int, position: float
+    ) -> VehicleId:
+        """Insert a standing vehicle and hold it there with a stop."""
+
+        def add() -> VehicleId:
+            vid = f"{route_id}.stopped.{next(self._added)}"
+            self._stalled.add(vid)  # scenery of an incident, not traffic: never counted
+            v = self._conn.vehicle
+            # one rounded value for both: a stop even 1 mm behind the insert point is refused
+            at = round(position, 2)
+            v.add(
+                vid, route_id, typeID=vtype, depart="now",
+                departLane=str(lane_index), departPos=f"{at:.2f}", departSpeed="0",
+            )  # fmt: skip
+            edge = self._conn.route.getEdges(route_id)[0]
+            v.setStop(vid, edge, pos=at, laneIndex=lane_index, duration=HOLD_PHASE_SEC)
+            return VehicleId(vid)
+
+        try:
+            return self._guarded(add)
+        except SimulatorCommandError as e:
+            # refused by SUMO: this incident cannot happen, but the run goes on
+            raise InvalidTargetError(f"SUMO refused the stalled vehicle: {e}") from e
+
+    def remove_vehicle(self, vehicle_id: VehicleId) -> None:
+        """Remove a vehicle and keep it out of the trip statistics."""
+
+        def remove() -> None:
+            self._removed.add(vehicle_id)
+            # a vehicle still waiting to be inserted is not in the id list but can be removed
+            if vehicle_id in self._subscribed:  # SUMO logs an error for one that is not
+                self._subscribed.discard(vehicle_id)
+                with contextlib.suppress(TraCIException):
+                    self._conn.vehicle.unsubscribe(vehicle_id)
+            with contextlib.suppress(TraCIException):
+                self._conn.vehicle.remove(vehicle_id)
+
+        self._guarded(remove)
+
+    def set_rain(self, raining: bool) -> None:
+        """Scale every vehicle type's top speed and headway (and back)."""
+
+        def apply() -> None:
+            types = self._conn.vehicletype
+            for name in types.getIDList():
+                if name not in self._dry:
+                    self._dry[name] = (float(types.getMaxSpeed(name)), float(types.getTau(name)))
+                speed, tau = self._dry[name]
+                types.setMaxSpeed(name, speed * (RAIN_SPEED_FACTOR if raining else 1.0))
+                # headway only: raising minGap makes standing queues count as collisions
+                types.setTau(name, tau * (RAIN_HEADWAY_FACTOR if raining else 1.0))
+
+        self._guarded(apply)
+
+    def route_length(self, from_edge: EdgeId, to_edge: EdgeId) -> float | None:
+        """Length of SUMO's fastest route, or None."""
+        stage = self._guarded(lambda: self._conn.simulation.findRoute(from_edge, to_edge))
+        return float(stage.length) if stage.edges else None
+
+    def lane_position(self, vehicle_id: VehicleId) -> float:
+        """Front position along the lane."""
+        return self._guarded(lambda: float(self._conn.vehicle.getLanePosition(vehicle_id)))
+
+    def vehicle_stopped(self, vehicle_id: VehicleId) -> bool:
+        """Standing at a stop (never raises for a vehicle that has gone)."""
+
+        def check() -> bool:
+            v = self._conn.vehicle
+            return vehicle_id in v.getIDList() and bool(v.isStopped(vehicle_id))
+
+        return self._guarded(check)
+
+    def vehicle_progress(self, vehicle_id: VehicleId) -> tuple[str, float, float] | None:
+        """Where a vehicle is and how fast it goes."""
+
+        def look() -> tuple[str, float, float] | None:
+            v = self._conn.vehicle
+            if vehicle_id not in v.getIDList():
+                return None
+            return (
+                str(v.getRoadID(vehicle_id)),
+                float(v.getLanePosition(vehicle_id)),
+                float(v.getSpeed(vehicle_id)),
+            )
+
+        return self._guarded(look)
+
+    def vehicle_present(self, vehicle_id: VehicleId) -> bool:
+        """Whether the vehicle is on the road (inserted and not yet gone)."""
+        return self._guarded(lambda: vehicle_id in self._conn.vehicle.getIDList())
+
+    def stop_beside(
+        self, vehicle_id: VehicleId, edge_id: EdgeId, position: float, lane_index: int
+    ) -> None:
+        """A parking stop on a car lane: the vehicle leaves the lane and waits at the roadside."""
+        self._guarded(
+            lambda: self._conn.vehicle.setStop(
+                vehicle_id, edge_id, pos=round(position, 2), laneIndex=lane_index,
+                duration=86_400, flags=tc.STOP_PARKING,
+            )  # fmt: skip
+        )
+
+    def send_home(self, vehicle_id: VehicleId, exit_edge: EdgeId) -> None:
+        """Drop the stop and drive to the exit; gone vehicles are ignored."""
+
+        def go() -> None:
+            v = self._conn.vehicle
+            if vehicle_id not in v.getIDList():
+                return
+            with contextlib.suppress(TraCIException):
+                v.replaceStop(vehicle_id, 0, "")
+            # no way to the exit: the vehicle just finishes its own route, still leaving the map
+            with contextlib.suppress(TraCIException):
+                v.changeTarget(vehicle_id, exit_edge)
+
+        self._guarded(go)
+
+    def crash_candidates(self) -> tuple[CrashCandidate, ...]:
+        """Cars less than 10 m behind another car, or behind a stalled one, on a road lane."""
+
+        def find() -> tuple[CrashCandidate, ...]:
+            v = self._conn.vehicle
+            lanes: dict[str, list[tuple[float, str, str]]] = {}
+            for vid in v.getIDList():
+                lane = str(v.getLaneID(vid))
+                if lane and not lane.startswith(":") and not v.isStoppedParking(vid):
+                    lanes.setdefault(lane, []).append(
+                        (float(v.getLanePosition(vid)), vid, str(v.getTypeID(vid)))
+                    )
+            found = []
+            for lane, queue in lanes.items():
+                queue.sort()
+                for (behind, a, kind), (ahead, b, other) in zip(queue, queue[1:], strict=False):
+                    stalled = other in STALLED_TYPES
+                    if kind not in CRASHABLE or not (stalled or other in CRASHABLE):
+                        continue
+                    if other == "works" or ahead - behind > CRASH_REACH_M:
+                        continue
+                    edge, _, index = lane.rpartition("_")
+                    x, y = v.getPosition(a)
+                    found.append(
+                        CrashCandidate(
+                            VehicleId(a), VehicleId(b), EdgeId(edge), int(index),
+                            float(x), float(y), stalled,
+                        )  # fmt: skip
+                    )
+            return tuple(found)
+
+        return self._guarded(find)
+
+    def crash(self, follower: VehicleId, leader: VehicleId, leader_stalled: bool) -> None:
+        """Close the gap to a few centimetres and stop both where they are."""
+
+        def apply() -> None:
+            v = self._conn.vehicle
+            lane = str(v.getLaneID(leader))
+            rear = float(v.getLanePosition(leader)) - float(v.getLength(leader))
+            wrecked = [follower] if leader_stalled else [leader, follower]
+            for vid in wrecked:
+                v.setSpeedMode(vid, 0)  # an accident ignores braking distances
+                v.setLaneChangeMode(vid, 0)
+                v.setSpeed(vid, 0)
+            # never backwards and never into the vehicle ahead: just touching it
+            if v.getLaneID(follower) == lane and rear - 0.4 > float(v.getLanePosition(follower)):
+                v.moveTo(follower, lane, rear - 0.4)  # close, but never overlapping
+            for vid in wrecked:
+                v.setType(vid, "wreck")
+                self._crashed.add(vid)
+
+        self._guarded(apply)
+
+    def tow(self, vehicle_id: VehicleId) -> None:
+        """Remove a wrecked vehicle and count it."""
+
+        def remove() -> None:
+            if vehicle_id in self._conn.vehicle.getIDList():
+                self._towed_now += 1
+                self.remove_vehicle(vehicle_id)
+
+        self._guarded(remove)
+
+    def set_slow_zone(self, key: str, edge_id: EdgeId, radius_m: float, factor: float) -> None:
+        """Register a circle around the edge's middle; applied after every step."""
+
+        def centre() -> tuple[float, float]:
+            lane = self._conn.lane
+            shape = lane.getShape(f"{edge_id}_0")
+            return midpoint([(float(x), float(y)) for x, y in shape])
+
+        x, y = self._guarded(centre)
+        self._zones[key] = (x, y, radius_m, factor)
+
+    def clear_slow_zone(self, key: str) -> None:
+        """Forget the zone and release vehicles that are no longer in any."""
+        self._zones.pop(key, None)
+        self._guarded(self._apply_zones)
+
+    def _apply_zones(self) -> None:
+        """Cap the speed of vehicles inside a zone; release those that have left."""
+        if not self._zones and not self._slowed:
+            return
+        v = self._conn.vehicle
+        inside: dict[str, float] = {}
+        for vid, values in v.getAllSubscriptionResults().items():
+            if tc.VAR_POSITION not in values or values[tc.VAR_TYPE] in STALLED_TYPES:
+                continue
+            px, py = values[tc.VAR_POSITION]
+            factors = [f for x, y, r, f in self._zones.values() if math.hypot(px - x, py - y) <= r]
+            if factors:
+                inside[vid] = min(factors)
+        present = set(v.getIDList()) if self._slowed else set()
+        for vid in [k for k in self._slowed if k not in inside]:
+            del self._slowed[vid]
+            if vid in present:  # an arrived vehicle needs nothing, and SUMO would complain
+                v.setSpeed(vid, -1)  # hand the speed back to SUMO
+        for vid, factor in inside.items():
+            if self._slowed.get(vid) != factor:
+                # setSpeed keeps SUMO's safety checks: red lights and queues still apply
+                v.setSpeed(vid, factor * float(v.getAllowedSpeed(vid)))
+                self._slowed[vid] = factor
 
     def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
         """Next signal and the distance to its stop line."""
@@ -469,3 +762,5 @@ class SumoTraciAdapter:
         except FatalTraCIError as e:
             self._discard_connection()
             raise TraciConnectionError(f"TraCI connection lost: {e}") from e
+        except TraCIException as e:
+            raise SimulatorCommandError(f"SUMO refused a command: {e}") from e

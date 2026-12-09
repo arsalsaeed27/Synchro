@@ -10,8 +10,9 @@ from collections.abc import Collection
 from synchro.domain.incidents import IncidentEvent
 from synchro.domain.network_spec import PEDESTRIAN_APPROACH
 from synchro.domain.value_objects import MetricSnapshot, PhaseDecisionLog, RunSummary
-from synchro.ids import TlsId
+from synchro.ids import IncidentId, TlsId
 from synchro.runtime.events import RunEventListener, StepSnapshot
+from synchro.runtime.incident_impact import IncidentImpact, TripSample, impact_of
 
 SECONDS_PER_HOUR = 3600
 
@@ -34,6 +35,10 @@ class MetricsCollector(RunEventListener):
         self._snapshots: list[MetricSnapshot] = []
         self._decisions: list[PhaseDecisionLog] = []
         self._incidents: list[IncidentEvent] = []
+        self._trip_log: list[TripSample] = []
+        self._entered = 0
+        self._on_map = 0
+        self._towed = 0
         self.final: RunSummary | None = None
 
     @property
@@ -48,10 +53,16 @@ class MetricsCollector(RunEventListener):
 
     def on_step(self, snapshot: StepSnapshot) -> None:
         """Accumulate completed trips and E1 counts; sample queues on the interval."""
+        self._entered += snapshot.departed
+        self._on_map = snapshot.running
+        self._towed += snapshot.towed
         for trip in snapshot.completed:
             self._trips += 1
             self._wait_sum += trip.waiting_sec
             self._travel_sum += trip.travel_time_sec
+            self._trip_log.append(
+                TripSample(trip.arrival_sec, trip.waiting_sec, trip.travel_time_sec)
+            )
         for tls, state in snapshot.junctions.items():
             counted = sum(v for a, v in state.arrivals.items() if a not in self._excluded)
             self._throughput[tls] = self._throughput.get(tls, 0) + counted
@@ -90,6 +101,25 @@ class MetricsCollector(RunEventListener):
         """Remember the end."""
         self._incidents.append(event)
 
+    def impacts(self) -> tuple[IncidentImpact, ...]:
+        """Before / during / after figures of every incident that started and ended."""
+        queues: dict[float, int] = {}  # sample time -> queued vehicles in the whole network
+        for s in self._snapshots:
+            queues[s.sim_time_sec] = queues.get(s.sim_time_sec, 0) + s.queue_length
+        started: dict[IncidentId, float] = {}
+        result = []
+        for event in self._incidents:
+            key = event.incident.incident_id
+            if event.state == "applied":
+                started[key] = event.time_sec
+            elif key in started:
+                result.append(
+                    impact_of(
+                        key, started.pop(key), event.time_sec, self._trip_log, list(queues.items())
+                    )
+                )
+        return tuple(result)
+
     def on_run_end(self, summary: RunSummary) -> None:
         """Remember the final summary."""
         self.final = summary
@@ -108,4 +138,7 @@ class MetricsCollector(RunEventListener):
             throughput_veh=round(n * SECONDS_PER_HOUR / duration_sec),
             vehicles_completed=n,
             duration_sec=duration_sec,
+            vehicles_entered=self._entered,
+            vehicles_on_map=self._on_map,
+            vehicles_towed=self._towed,
         )

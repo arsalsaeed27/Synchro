@@ -2,27 +2,27 @@
 <nodes>
     <node id="MW" x="-300" y="0" type="priority" />
     <node id="J1" x="0" y="0" type="traffic_light" />
-    <node id="J2" x="400" y="0" type="traffic_light" />
-    <node id="U" x="600" y="0" type="priority" />
-    <node id="J3" x="800" y="0" type="traffic_light" />
-    <node id="ME" x="1100" y="0" type="priority" />
-    <node id="P1e" x="-50" y="1" type="priority" />
-    <node id="SAe" x="80" y="1" type="priority" />
-    <node id="SBe" x="300" y="1" type="priority" />
-    <node id="P2e" x="350" y="1" type="priority" />
-    <node id="P3e" x="750" y="1" type="priority" />
-    <node id="P2w" x="500" y="-1" type="priority" />
-    <node id="P1w" x="50" y="-1" type="priority" />
-    <node id="Q1n" x="0" y="45" type="priority" />
-    <node id="Q1s" x="0" y="-45" type="priority" />
-    <node id="Q2n" x="400" y="45" type="priority" />
-    <node id="Q3s" x="800" y="-45" type="priority" />
+    <node id="J2" x="110" y="0" type="traffic_light" />
+    <node id="U" x="158" y="0" type="priority" />
+    <node id="J3" x="220" y="0" type="traffic_light" />
+    <node id="ME" x="520" y="0" type="priority" />
+    <node id="P1e" x="-100" y="1" type="priority" />
+    <node id="SAe" x="25" y="1" type="priority" />
+    <node id="SBe" x="56" y="1" type="priority" />
+    <node id="P2e" x="64" y="1" type="priority" />
+    <node id="P3e" x="170" y="1" type="priority" />
+    <node id="P2w" x="148" y="-1" type="priority" />
+    <node id="P1w" x="56" y="-1" type="priority" />
+    <node id="Q1n" x="0" y="40" type="priority" />
+    <node id="Q1s" x="0" y="-40" type="priority" />
+    <node id="Q2n" x="110" y="40" type="priority" />
+    <node id="Q3s" x="220" y="-40" type="priority" />
     <node id="J1N" x="0" y="300" type="priority" />
     <node id="J1S" x="0" y="-300" type="priority" />
-    <node id="J4" x="400" y="300" type="traffic_light" />
-    <node id="J4W" x="150" y="300" type="priority" />
-    <node id="J4E" x="650" y="300" type="priority" />
-    <node id="J2S" x="400" y="-250" type="priority" />
-    <node id="J3N" x="800" y="300" type="priority" />
-    <node id="J3S" x="800" y="-300" type="priority" />
+    <node id="J4" x="110" y="100" type="traffic_light" />
+    <node id="J4W" x="45" y="100" type="priority" />
+    <node id="J4E" x="175" y="100" type="priority" />
+    <node id="J2S" x="110" y="-250" type="priority" />
+    <node id="J3N" x="220" y="300" type="priority" />
+    <node id="J3S" x="220" y="-300" type="priority" />
 </nodes>

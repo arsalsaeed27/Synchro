@@ -7,9 +7,11 @@ from dataclasses import dataclass
 from typing import Final
 
 from synchro.config import Settings
+from synchro.demand_profile import DEFAULT_START, minutes
 from synchro.domain.entities import Incident, Scenario
 from synchro.domain.enums import DemandType
 from synchro.domain.value_objects import DEFAULT_VEHICLE_MIX, ScenarioSpec
+from synchro.domain.weather import WeatherSetting
 from synchro.errors import ConflictError, DomainValidationError
 from synchro.repositories.entity_repositories import RunRepository, ScenarioRepository
 from synchro.services.incident_rules import (
@@ -38,6 +40,8 @@ class ScenarioInput:
     coordination_enabled: bool = True
     vehicle_mix: Mapping[str, float] | None = None
     incidents: tuple[IncidentData, ...] = ()
+    start_time: str = DEFAULT_START
+    weather_setting: WeatherSetting = WeatherSetting.CLEAR
 
 
 def duration_range(settings: Settings) -> tuple[int, int]:
@@ -116,6 +120,7 @@ class ScenarioService:
             random_seed=data.random_seed,
             vehicle_mix=mix,
             coordination_enabled=data.coordination_enabled,
+            start_min=_start_minutes(data.start_time),
         )
         facts = network_facts(network.net_file)
         incidents: tuple[IncidentData, ...] = ()
@@ -138,6 +143,8 @@ class ScenarioService:
             random_seed=spec.random_seed,
             coordination_enabled=spec.coordination_enabled,
             vehicle_mix=dict(spec.vehicle_mix),
+            start_time=data.start_time,
+            weather_setting=data.weather_setting,
             created_by_id=user_id,
             incidents=[incident_row(i) for i in incidents],
         )
@@ -159,6 +166,8 @@ class ScenarioService:
             coordination_enabled=scenario.coordination_enabled,
             vehicle_mix=scenario.vehicle_mix,
             incidents=tuple(incident_data(i) for i in scenario.incidents),
+            start_time=scenario.start_time,
+            weather_setting=scenario.weather_setting,
         )
         merged = ScenarioInput(**{**_fields(current), **changes})  # type: ignore[arg-type]
         spec, incidents = self.validate(merged)
@@ -169,6 +178,8 @@ class ScenarioService:
         scenario.random_seed = spec.random_seed
         scenario.coordination_enabled = spec.coordination_enabled
         scenario.vehicle_mix = dict(spec.vehicle_mix)
+        scenario.start_time = merged.start_time
+        scenario.weather_setting = merged.weather_setting
         if "incidents" in changes:
             scenario.incidents = [incident_row(i) for i in incidents]
         self._scenarios.session.flush()
@@ -184,6 +195,13 @@ class ScenarioService:
     def _require_unused(self, scenario_id: int) -> None:
         if self._runs.has_runs(scenario_id):
             raise ConflictError(f"Scenario {scenario_id} has simulation runs and is kept for them")
+
+
+def _start_minutes(clock: str) -> int:
+    try:
+        return minutes(clock)
+    except ValueError as e:
+        raise DomainValidationError(f"start_time must be HH:MM (24-hour), got {clock!r}") from e
 
 
 def _fields(data: ScenarioInput) -> dict[str, object]:

@@ -11,6 +11,7 @@ import { VehicleMix } from '@/components/VehicleMix';
 import { DEMAND_LABEL } from '@/lib/format';
 import { checkScenario, mixIsValid, type ScenarioDraft } from '@/lib/scenarioForm';
 import { LIMITS, newIncident, type IncidentDraft } from '@/lib/validation';
+import { CUSTOM, PRESETS } from '@/lib/scenarioPresets';
 import { roads as roadsOf } from '@/map/geometry';
 
 const DEMANDS = Object.keys(DEMAND_LABEL) as DemandType[];
@@ -22,11 +23,25 @@ interface Props {
   readonly onSubmit: (body: ScenarioCreate, thenRun: boolean) => void;
 }
 
+const WEATHER = [
+  ['CLEAR', 'Clear'],
+  ['RAIN', 'Rain'],
+  ['SMOG', 'Smog'],
+  ['RAIN_THEN_CLEAR', 'Rain then clears'],
+  ['RANDOM', 'Random'],
+] as const;
+
 export function ScenarioForm({ initial, networks, busy, onSubmit }: Props) {
   const [draft, setDraft] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
   const geometry = useGeometry(draft.networkId ?? undefined);
   const roads = geometry.data ? roadsOf(geometry.data) : [];
+  const preset = PRESETS.find(
+    (p) =>
+      p.startTime === draft.startTime &&
+      String(p.durationSec) === draft.duration &&
+      p.demand === draft.demand,
+  );
 
   const check = checkScenario(draft, roads);
   const errors = submitted ? check.errors : {};
@@ -143,15 +158,67 @@ export function ScenarioForm({ initial, networks, busy, onSubmit }: Props) {
               />
             )}
           </Field>
+          <Field label="Preset" hint={preset?.note ?? 'Fills in start time, length and demand.'}>
+            {(control) => (
+              <select
+                {...control}
+                className="input"
+                value={preset?.id ?? CUSTOM}
+                onChange={(e) => {
+                  const chosen = PRESETS.find((p) => p.id === e.target.value);
+                  if (chosen) {
+                    // timing and demand only: incidents, weather and the mix stay as they are
+                    set({
+                      startTime: chosen.startTime,
+                      duration: String(chosen.durationSec),
+                      demand: chosen.demand,
+                    });
+                  }
+                }}
+              >
+                {PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+                <option value={CUSTOM}>Custom</option>
+              </select>
+            )}
+          </Field>
+          <Field label="Start time" hint="24-hour clock. Demand follows the hour.">
+            {(control) => (
+              <input
+                {...control}
+                className="input"
+                type="time"
+                value={draft.startTime}
+                onChange={(e) => {
+                  set({ startTime: e.target.value });
+                }}
+              />
+            )}
+          </Field>
+          <Field label="Weather" hint="Smog only forms 05:00–09:00 and 21:00–23:00.">
+            {(control) => (
+              <select
+                {...control}
+                className="input"
+                value={draft.weather}
+                onChange={(e) => {
+                  set({ weather: WEATHER.find(([v]) => v === e.target.value)?.[0] ?? 'CLEAR' });
+                }}
+              >
+                {WEATHER.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
           <label className="flex min-h-touch items-center gap-2">
-            <input
-              type="checkbox"
-              checked={draft.coordination}
-              onChange={(e) => {
-                set({ coordination: e.target.checked });
-              }}
-            />
-            Coordinate neighbouring signals (adaptive runs)
+            <input type="checkbox" checked readOnly disabled />
+            Coordinate neighbouring signals (always on for adaptive runs)
           </label>
         </div>
       </Panel>
@@ -174,6 +241,7 @@ export function ScenarioForm({ initial, networks, busy, onSubmit }: Props) {
               <IncidentFields
                 draft={incident}
                 roads={roads}
+                geometry={geometry.data}
                 scheduled
                 errors={Object.fromEntries(
                   ['edge', 'lane', 'severity', 'start', 'duration'].flatMap((field) => {

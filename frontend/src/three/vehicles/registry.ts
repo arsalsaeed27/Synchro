@@ -97,6 +97,8 @@ export const VEHICLE_KINDS = [
   'bus',
   'truck',
   'ambulance',
+  'breakdown',
+  'wreck',
 ] as const;
 
 export type VehicleKind = (typeof VEHICLE_KINDS)[number];
@@ -175,6 +177,29 @@ export const VEHICLES: Readonly<Record<VehicleKind, VehicleModel>> = {
       ...wheels(w, 0.5, 1, l * 0.65, l * 0.86),
     ],
     tailHeight: 0.9,
+  }),
+  breakdown: model('breakdown', {
+    capacity: 12,
+    paints: ['#f2b01e'],
+    body: (l, w) => [
+      box([w, 0.8, l], [0, 0.75, l / 2]),
+      box([w * 0.9, 0.65, l * 0.5], [0, 1.45, l * 0.55]),
+      box([w * 0.9, 0.08, 1.1], [0, 1.5, l * 0.12], '#3a3d42'), // raised bonnet
+    ],
+    extras: (l, w) => [
+      box([w * 0.92, 0.45, l * 0.52], [0, 1.45, l * 0.55], GLASS),
+      ...wheels(w, 0.36, l * 0.18, l * 0.8),
+    ],
+  }),
+  wreck: model('wreck', {
+    capacity: 24,
+    paints: ['#7a1f16', '#4b4f55', '#8c6a12'],
+    body: (l, w) => [
+      box([w, 0.7, l * 0.85], [0, 0.7, l * 0.55]),
+      box([w * 0.9, 0.5, l * 0.45], [0, 1.25, l * 0.6]),
+      box([w * 0.75, 0.35, l * 0.2], [0.2, 0.75, l * 0.1], '#222428'), // crumpled front
+    ],
+    extras: (l, w) => [...wheels(w, 0.36, l * 0.18, l * 0.8)],
   }),
   ambulance: model('ambulance', {
     capacity: 6,

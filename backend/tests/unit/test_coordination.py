@@ -139,7 +139,7 @@ def test_synchro_town_offsets() -> None:
     m = CoordinationModule(town, arrival_weight=0.8)
     offsets = {t: m.green_wave_offset(TlsId(t)) for t in ("J1", "J2", "J3", "J4")}
     assert offsets["J1"] == 0
-    assert 20 <= offsets["J2"] <= 35 and 45 <= offsets["J3"] <= 65
+    assert 3 <= offsets["J2"] <= 12 and offsets["J3"] > offsets["J2"]  # 110 m apart
     assert offsets["J4"] > offsets["J2"]
 
 

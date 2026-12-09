@@ -22,7 +22,10 @@ export function Layout() {
   return (
     <div className="flex min-h-full flex-col">
       <header className="flex flex-wrap items-center gap-4 border-b border-border bg-header px-4 py-2">
-        <span className="font-heading text-xl font-bold text-accent">SYNCHRO</span>
+        <span className="flex items-center gap-2">
+          <img src="/synchro-logo.svg" alt="" width={32} height={32} />
+          <span className="font-heading text-xl font-bold text-accent">SYNCHRO</span>
+        </span>
         <nav aria-label="Main" className="flex flex-wrap gap-1">
           {LINKS.filter((link) => !link.operatorsOnly || canOperate(user?.role)).map((link) => (
             <NavLink

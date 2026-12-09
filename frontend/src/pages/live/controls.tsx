@@ -103,6 +103,7 @@ export function InjectPanel({ runId, geometry }: { runId: number; geometry: Geom
         <IncidentFields
           draft={draft}
           roads={roads}
+          geometry={geometry}
           errors={errors}
           scheduled={false}
           onChange={setDraft}
@@ -119,6 +120,9 @@ export function InjectPanel({ runId, geometry }: { runId: number; geometry: Geom
     </Panel>
   );
 }
+
+/** Accidents between driving vehicles clear themselves: there is nothing to clear by hand. */
+const LIVE_ACCIDENT_IDS = 900_000;
 
 export function IncidentList({
   runId,
@@ -140,7 +144,7 @@ export function IncidentList({
   return (
     <Panel title="Incidents">
       {incidents.length === 0 ? (
-        <Empty>No active incidents.</Empty>
+        <Empty>No active incident</Empty>
       ) : (
         <ul className="flex flex-col gap-2 text-sm">
           {incidents.map((incident) => {
@@ -176,7 +180,7 @@ export function IncidentList({
                 >
                   Locate
                 </button>
-                {canClear && (
+                {canClear && incident.id < LIVE_ACCIDENT_IDS && (
                   <button
                     type="button"
                     className="btn-secondary"

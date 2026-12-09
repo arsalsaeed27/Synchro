@@ -60,6 +60,20 @@ def _lanes(facts: NetworkFacts, one_way: set[str], school: set[str]) -> list[dic
     return lanes
 
 
+def _edges(facts: NetworkFacts) -> list[dict[str, Any]]:
+    """Each road's name and end nodes, so the views can say which junctions it lies between."""
+    return [
+        {
+            "id": edge.getID(),
+            "name": edge.getName() or None,
+            "from_node": edge.getFromNode().getID(),
+            "to_node": edge.getToNode().getID(),
+        }
+        for edge in facts.net.getEdges(withInternal=False)
+        if not edge.getFunction()
+    ]
+
+
 def _junctions(facts: NetworkFacts, names: dict[str, str]) -> list[dict[str, Any]]:
     signals = set(facts.signal_ids())
     junctions = []
@@ -146,12 +160,39 @@ def _heads(
     return result
 
 
+def _places(facts: NetworkFacts, spec: NetworkSpec) -> list[dict[str, Any]]:
+    """Offices and schools with the point on the kerb lane in front of each."""
+    result = []
+    for place in spec.places:
+        lanes = facts.net.getEdge(place.edge).getLanes()
+        shape = lanes[facts.car_lanes(place.edge)[0]].getShape()
+        (ax, ay), (bx, by) = shape[0][:2], shape[-1][:2]
+        length = math.hypot(bx - ax, by - ay) or 1.0
+        dx, dy = (bx - ax) / length, (by - ay) / length
+        along = (place.start + place.end) / 2
+        result.append(
+            {
+                "name": place.name,
+                "type": place.type,
+                "edge": place.edge,
+                "road": place.road,
+                "side": place.side,
+                "x": round(ax + dx * along, 2),
+                "y": round(ay + dy * along, 2),
+                "angle": _heading((ax, ay), (bx, by)),
+            }
+        )
+    return result
+
+
 def _bus_stops(spec: NetworkSpec) -> list[dict[str, Any]]:
     stops = []
     for path in spec.additional_files:
         if "stops" not in path.name:
             continue
         for stop in ET.parse(path).getroot().iter("busStop"):
+            if stop.get("id", "").startswith("place_"):
+                continue  # places are drawn as buildings, not wagon shelters
             stops.append(
                 {
                     "id": stop.get("id"),
@@ -210,6 +251,7 @@ def build_geometry(
     return {
         "bounds": _bounds(lanes, junctions),
         "lanes": lanes,
+        "edges": _edges(facts),
         "junctions": junctions,
         "tls": (
             _heads(facts, spec, crossings)
@@ -221,6 +263,8 @@ def build_geometry(
         "school_zone": sorted(str(e) for e in school),
         "one_way": sorted(str(e) for e in one_way),
         "polygons": _polygons(poly_file),
+        # only where there are any, so other maps' files do not change
+        **({"places": _places(facts, spec)} if spec and spec.places else {}),
     }
 
 

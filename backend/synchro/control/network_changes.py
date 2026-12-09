@@ -12,7 +12,7 @@ from functools import partial
 from types import TracebackType
 
 from synchro.errors import ConflictError, SimulationError, SynchroError
-from synchro.ids import IncidentId, LaneId
+from synchro.ids import EdgeId, IncidentId, LaneId, VehicleId
 from synchro.sim.traffic_simulator import TrafficSimulator
 
 log = logging.getLogger(__name__)
@@ -21,6 +21,7 @@ log = logging.getLogger(__name__)
 Claims = dict[tuple[LaneId, str], IncidentId]
 ACCESS = "access"
 SPEED = "speed"
+WEATHER = "weather"
 
 
 class NetworkChanges:
@@ -47,6 +48,33 @@ class NetworkChanges:
         before = self._sim.lane_state(lane)
         self._undo.append(partial(self._sim.set_lane_speed, lane, before.max_speed))
         self._sim.set_lane_speed(lane, min(before.max_speed, max_speed))
+
+    def stop_vehicle(self, route_id: str, vtype: str, lane_index: int, position: float) -> None:
+        """Stand a vehicle on the road; undoing removes it."""
+        vehicle = self._sim.add_stopped_vehicle(route_id, vtype, lane_index, position)
+        self._undo.append(partial(self._sim.remove_vehicle, vehicle))
+
+    def slow_zone(self, edge_id: EdgeId, radius_m: float, factor: float) -> None:
+        """Slow traffic around a road; undoing ends it."""
+        key = f"incident-{self._owner}"
+        self._undo.append(partial(self._sim.clear_slow_zone, key))
+        self._sim.set_slow_zone(key, edge_id, radius_m, factor)
+
+    def wreck(self, follower: VehicleId, leader: VehicleId, leader_stalled: bool) -> None:
+        """Crash two vehicles; undoing tows the wreck away."""
+        for vehicle in [follower] if leader_stalled else [follower, leader]:
+            self._undo.append(partial(self._sim.tow, vehicle))
+        self._sim.crash(follower, leader, leader_stalled)
+
+    def claim_lane(self, lane: LaneId) -> None:
+        """Reserve a lane's access without closing it (a wreck stands in it)."""
+        self._claim(lane, ACCESS)
+
+    def rain(self, key: LaneId) -> None:
+        """Make it rain; ``key`` stops two showers from undoing each other."""
+        self._claim(key, WEATHER)
+        self._undo.append(partial(self._sim.set_rain, False))
+        self._sim.set_rain(True)
 
     def _claim(self, lane: LaneId, attribute: str) -> None:
         # Two incidents on the same attribute of a lane could not both be undone correctly in any

@@ -15,18 +15,21 @@ import multiprocessing
 import queue
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from multiprocessing.queues import Queue
 from typing import Any, Final
 
 from synchro.config import Settings
 from synchro.control.controller_factory import ControllerFactory
+from synchro.control.live_accidents import View
+from synchro.domain.enums import ControlMode
 from synchro.domain.incidents import IncidentEvent, IncidentSpec
 from synchro.domain.network_spec import PEDESTRIAN_APPROACH, load_network
 from synchro.domain.value_objects import MetricSnapshot, PhaseDecisionLog, RunSummary
 from synchro.errors import SynchroError, UnknownMessageError
 from synchro.logging_context import LOG_FORMAT, RunIdFilter
 from synchro.runtime.events import RunEventListener, StepSnapshot
+from synchro.runtime.incident_impact import IncidentImpact
 from synchro.runtime.messages import (
     ChangeSpeed,
     Command,
@@ -34,15 +37,19 @@ from synchro.runtime.messages import (
     EndIncident,
     Event,
     FrameProduced,
+    ImpactsMeasured,
     IncidentChanged,
     IncidentRejected,
     InjectIncident,
+    LookAt,
     MetricsSampled,
+    ModeSwitched,
     PauseRun,
     ResumeRun,
     RunFailed,
     RunFinished,
     RunJob,
+    RunNote,
     RunStarted,
     RunStopped,
     StateChanged,
@@ -130,6 +137,19 @@ class WorkerBridge(RunEventListener):
         """Tell the parent why an incident did not happen."""
         self._emit(IncidentRejected(self._job.run_id, incident.incident_id, reason))
 
+    def on_run_note(self, note: dict[str, object]) -> None:
+        """Forward the note."""
+        self._emit(RunNote(self._job.run_id, note))
+
+    def on_mode_switch(self, time_sec: int, mode: ControlMode) -> None:
+        """Forward the switch."""
+        self._emit(ModeSwitched(self._job.run_id, time_sec, mode))
+
+    def on_incident_impacts(self, impacts: Sequence[IncidentImpact]) -> None:
+        """Forward what each incident did."""
+        if impacts:
+            self._emit(ImpactsMeasured(self._job.run_id, tuple(impacts)))
+
     def on_run_end(self, summary: RunSummary) -> None:
         """Send the remaining metrics and the summary."""
         self._send_metrics()
@@ -199,6 +219,10 @@ class WorkerBridge(RunEventListener):
         elif isinstance(command, InjectIncident):
             self.runner.enqueue_incident(command.incident)
             return
+        elif isinstance(command, LookAt):
+            if self.runner.accidents is not None:
+                self.runner.accidents.view = View(command.x, command.y, command.radius)
+            return
         elif isinstance(command, EndIncident):
             self.runner.enqueue_clear(command.incident_id)
             return
@@ -257,6 +281,8 @@ def execute_job(
                 speed=job.speed,
                 worker_index=job.worker_index,
                 incidents=job.incidents,
+                weather=job.weather,
+                live_accidents=job.live_accidents,
             ),
             network,
             [routes],

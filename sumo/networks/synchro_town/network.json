@@ -57,7 +57,9 @@
             "wb_p1_j1"
           ],
           "through_links": [],
-          "turn_links": []
+          "turn_links": [
+            "J1>J2:W"
+          ]
         },
         {
           "id": "N",
@@ -108,9 +110,7 @@
           "e2": [
             "e2_J1_W_eb_p1_j1_0",
             "e2_J1_W_eb_p1_j1_1",
-            "e2_J1_W_eb_p1_j1_2",
-            "e2_J1_W_eb_w_p1_0",
-            "e2_J1_W_eb_w_p1_1"
+            "e2_J1_W_eb_p1_j1_2"
           ],
           "e1": [
             "e1_J1_W_eb_w_p1_0",
@@ -134,9 +134,11 @@
         "E",
         "E",
         "E",
+        "E",
         "N",
         "N",
         "N",
+        "W",
         "W",
         "W",
         "W",
@@ -188,11 +190,17 @@
           "e2": [
             "e2_J2_E_wb_p2_j2_0",
             "e2_J2_E_wb_p2_j2_1",
-            "e2_J2_E_wb_p2_j2_2"
+            "e2_J2_E_wb_p2_j2_2",
+            "e2_J2_E_wb_u_p2_0",
+            "e2_J2_E_wb_u_p2_1",
+            "e2_J2_E_wb_j3_u_0",
+            "e2_J2_E_eb_j2_u_1",
+            "e2_J2_E_wb_j3_u_1"
           ],
           "e1": [
-            "e1_J2_E_wb_u_p2_0",
-            "e1_J2_E_wb_u_p2_1"
+            "e1_J2_E_wb_j3_u_0",
+            "e1_J2_E_eb_j2_u_1",
+            "e1_J2_E_wb_j3_u_1"
           ],
           "upstream_edges": [
             "eb_j2_u",
@@ -204,6 +212,7 @@
             "J2>J1:E"
           ],
           "turn_links": [
+            "J2>J3:W",
             "J2>J4:S"
           ]
         },
@@ -257,14 +266,11 @@
           "e2": [
             "e2_J2_W_eb_p2_j2_0",
             "e2_J2_W_eb_p2_j2_1",
-            "e2_J2_W_eb_p2_j2_2",
-            "e2_J2_W_eb_sb_p2_0",
-            "e2_J2_W_eb_sb_p2_1"
+            "e2_J2_W_eb_p2_j2_2"
           ],
           "e1": [
-            "e1_J2_W_eb_sa_sb_0",
-            "e1_J2_W_svc_0",
-            "e1_J2_W_eb_sa_sb_1"
+            "e1_J2_W_eb_j1_sa_0",
+            "e1_J2_W_eb_j1_sa_1"
           ],
           "upstream_edges": [
             "eb_j1_sa",
@@ -277,6 +283,7 @@
             "J2>J3:W"
           ],
           "turn_links": [
+            "J2>J1:E",
             "J2>J4:S"
           ]
         },
@@ -300,9 +307,11 @@
         "E",
         "E",
         "E",
+        "E",
         "N",
         "N",
         "N",
+        "W",
         "W",
         "W",
         "W",
@@ -408,11 +417,13 @@
             "e2_J3_W_eb_p3_j3_1",
             "e2_J3_W_eb_p3_j3_2",
             "e2_J3_W_eb_u_p3_0",
-            "e2_J3_W_eb_u_p3_1"
+            "e2_J3_W_eb_u_p3_1",
+            "e2_J3_W_eb_j2_u_0",
+            "e2_J3_W_eb_j2_u_1"
           ],
           "e1": [
-            "e1_J3_W_eb_u_p3_0",
-            "e1_J3_W_eb_u_p3_1"
+            "e1_J3_W_eb_j2_u_0",
+            "e1_J3_W_eb_j2_u_1"
           ],
           "upstream_edges": [
             "eb_j2_u",
@@ -420,7 +431,9 @@
             "eb_u_p3"
           ],
           "through_links": [],
-          "turn_links": []
+          "turn_links": [
+            "J3>J2:E"
+          ]
         }
       ],
       "signal_links": [
@@ -429,10 +442,12 @@
         "E",
         "E",
         "E",
+        "E",
         "N",
         "N",
         "N",
         "N",
+        "W",
         "W",
         "W",
         "W"
@@ -540,33 +555,33 @@
       "edges": [
         {
           "id": "eb_j1_sa",
-          "length": 70.05,
-          "to_stop": 287.49
+          "length": 10.27,
+          "to_stop": 53.65
         },
         {
           "id": "eb_p2_j2",
-          "length": 37.85,
+          "length": 32.78,
           "to_stop": 0.0
         },
         {
           "id": "eb_sa_sb",
-          "length": 202.97,
-          "to_stop": 84.52
+          "length": 20.71,
+          "to_stop": 32.94
         },
         {
           "id": "eb_sb_p2",
-          "length": 46.67,
-          "to_stop": 37.85
+          "length": 0.16,
+          "to_stop": 32.78
         },
         {
           "id": "svc",
-          "length": 218.41,
-          "to_stop": 84.52
+          "length": 42.74,
+          "to_stop": 32.94
         }
       ],
-      "length_m": 357.5,
-      "free_flow_sec": 25.7,
-      "capacity_veh": 129
+      "length_m": 63.9,
+      "free_flow_sec": 4.6,
+      "capacity_veh": 27
     },
     {
       "id": "J2>J3:W",
@@ -579,23 +594,23 @@
       "edges": [
         {
           "id": "eb_j2_u",
-          "length": 191.15,
-          "to_stop": 180.95
+          "length": 38.62,
+          "to_stop": 42.18
         },
         {
           "id": "eb_p3_j3",
-          "length": 34.64,
+          "length": 33.57,
           "to_stop": 0.0
         },
         {
           "id": "eb_u_p3",
-          "length": 146.31,
-          "to_stop": 34.64
+          "length": 8.61,
+          "to_stop": 33.57
         }
       ],
-      "length_m": 372.1,
-      "free_flow_sec": 26.8,
-      "capacity_veh": 103
+      "length_m": 80.8,
+      "free_flow_sec": 5.8,
+      "capacity_veh": 26
     },
     {
       "id": "J2>J4:S",
@@ -608,13 +623,13 @@
       "edges": [
         {
           "id": "j2n_out",
-          "length": 280.9,
+          "length": 80.53,
           "to_stop": 0.0
         }
       ],
-      "length_m": 280.9,
-      "free_flow_sec": 20.2,
-      "capacity_veh": 37
+      "length_m": 80.5,
+      "free_flow_sec": 5.8,
+      "capacity_veh": 10
     },
     {
       "id": "J2>J1:E",
@@ -627,18 +642,18 @@
       "edges": [
         {
           "id": "wb_j2_p1",
-          "length": 338.58,
-          "to_stop": 34.64
+          "length": 42.31,
+          "to_stop": 39.57
         },
         {
           "id": "wb_p1_j1",
-          "length": 34.64,
+          "length": 39.57,
           "to_stop": 0.0
         }
       ],
-      "length_m": 373.2,
-      "free_flow_sec": 26.9,
-      "capacity_veh": 104
+      "length_m": 81.9,
+      "free_flow_sec": 5.9,
+      "capacity_veh": 27
     },
     {
       "id": "J3>J2:E",
@@ -651,23 +666,23 @@
       "edges": [
         {
           "id": "wb_j3_u",
-          "length": 189.15,
-          "to_stop": 182.96
+          "length": 50.62,
+          "to_stop": 30.18
         },
         {
           "id": "wb_p2_j2",
-          "length": 86.65,
+          "length": 23.57,
           "to_stop": 0.0
         },
         {
           "id": "wb_u_p2",
-          "length": 96.31,
-          "to_stop": 86.65
+          "length": 6.61,
+          "to_stop": 23.57
         }
       ],
-      "length_m": 372.1,
-      "free_flow_sec": 26.8,
-      "capacity_veh": 110
+      "length_m": 80.8,
+      "free_flow_sec": 5.8,
+      "capacity_veh": 24
     },
     {
       "id": "J4>J2:N",
@@ -680,18 +695,18 @@
       "edges": [
         {
           "id": "j2n_in",
-          "length": 243.8,
-          "to_stop": 29.1
+          "length": 48.8,
+          "to_stop": 23.73
         },
         {
           "id": "j2n_in_p",
-          "length": 29.1,
+          "length": 23.73,
           "to_stop": 0.0
         }
       ],
-      "length_m": 272.9,
-      "free_flow_sec": 19.6,
-      "capacity_veh": 40
+      "length_m": 72.5,
+      "free_flow_sec": 5.2,
+      "capacity_veh": 12
     }
   ],
   "edges": [
@@ -836,7 +851,7 @@
       },
       {
         "id": "ws_wb",
-        "edge": "wb_u_p2",
+        "edge": "wb_j3_u",
         "from": "wb_e_j3",
         "to": "wb_j1_w"
       }
@@ -844,9 +859,237 @@
     "school_walk": {
       "from": "j2s_in",
       "to": "j2s_out",
-      "from_pos": 212.93,
+      "from_pos": 212.4,
       "to_pos": 25.0
     },
-    "side_scale": 0.75
+    "side_scale": 0.75,
+    "scale": 0.55,
+    "places": [
+      {
+        "id": "place_office_boulevard",
+        "name": "Boulevard Office Tower",
+        "type": "office",
+        "edge": "wb_j1_w",
+        "road": "Main Boulevard",
+        "side": "south",
+        "depart_edge": "eb_w_p1",
+        "start": 60,
+        "end": 90,
+        "permanent": 2,
+        "day": 4
+      },
+      {
+        "id": "place_office_mall",
+        "name": "Mall Road Offices",
+        "type": "office",
+        "edge": "j3s_out",
+        "road": "Mall Road",
+        "side": "east",
+        "depart_edge": "j3s_in",
+        "start": 40,
+        "end": 70,
+        "permanent": 2,
+        "day": 4
+      },
+      {
+        "id": "place_office_bazaar",
+        "name": "Bazaar Business Centre",
+        "type": "office",
+        "edge": "j1n_out",
+        "road": "Bazaar Street",
+        "side": "west",
+        "depart_edge": "j1n_in",
+        "start": 40,
+        "end": 70,
+        "permanent": 2,
+        "day": 4
+      },
+      {
+        "id": "place_school_main",
+        "name": "Boulevard School",
+        "type": "school",
+        "edge": "eb_j3_e",
+        "road": "Main Boulevard",
+        "side": "north",
+        "depart_edge": "wb_e_j3",
+        "start": 60,
+        "end": 90,
+        "permanent": 2,
+        "day": 4
+      },
+      {
+        "id": "place_school_masjid",
+        "name": "Masjid Lane School",
+        "type": "school",
+        "edge": "j4e_out",
+        "road": "Masjid Lane",
+        "side": "north",
+        "depart_edge": "j4e_in",
+        "start": 15,
+        "end": 45,
+        "permanent": 2,
+        "day": 4
+      },
+      {
+        "id": "place_school_public",
+        "name": "Public School",
+        "type": "school",
+        "edge": "j2s_out",
+        "road": "School Road",
+        "side": "east",
+        "depart_edge": "j2s_in",
+        "start": 45,
+        "end": 75,
+        "permanent": 2,
+        "day": 4
+      }
+    ],
+    "turns": {
+      "shares": {
+        "straight": 0.6,
+        "left": 0.2,
+        "right": 0.17,
+        "u_turn": 0.03
+      },
+      "decision_edges": [
+        "eb_j2_u",
+        "eb_p1_j1",
+        "eb_p2_j2",
+        "eb_p3_j3",
+        "j1n_in_p",
+        "j1s_in_p",
+        "j2n_in_p",
+        "j2n_out",
+        "j2s_in",
+        "j3n_in",
+        "j3s_in_p",
+        "j4e_in",
+        "j4w_in",
+        "wb_e_j3",
+        "wb_p1_j1",
+        "wb_p2_j2"
+      ],
+      "movements": {
+        "eb_j1_sa": {
+          "left": "svc",
+          "straight": "eb_sa_sb"
+        },
+        "eb_j2_u": {
+          "straight": "eb_u_p3",
+          "u_turn": "wb_u_p2"
+        },
+        "eb_p1_j1": {
+          "left": "j1n_out",
+          "right": "j1s_out",
+          "straight": "eb_j1_sa",
+          "u_turn": "wb_j1_w"
+        },
+        "eb_p2_j2": {
+          "left": "j2n_out",
+          "right": "j2s_out",
+          "straight": "eb_j2_u",
+          "u_turn": "wb_j2_p1"
+        },
+        "eb_p3_j3": {
+          "right": "j3s_out",
+          "straight": "eb_j3_e",
+          "u_turn": "wb_j3_u"
+        },
+        "eb_sa_sb": {
+          "straight": "eb_sb_p2"
+        },
+        "eb_sb_p2": {
+          "straight": "eb_p2_j2"
+        },
+        "eb_u_p3": {
+          "straight": "eb_p3_j3"
+        },
+        "eb_w_p1": {
+          "straight": "eb_p1_j1"
+        },
+        "j1n_in": {
+          "straight": "j1n_in_p"
+        },
+        "j1n_in_p": {
+          "left": "eb_j1_sa",
+          "right": "wb_j1_w",
+          "straight": "j1s_out"
+        },
+        "j1s_in": {
+          "straight": "j1s_in_p"
+        },
+        "j1s_in_p": {
+          "left": "wb_j1_w",
+          "right": "eb_j1_sa",
+          "straight": "j1n_out"
+        },
+        "j2n_in": {
+          "straight": "j2n_in_p"
+        },
+        "j2n_in_p": {
+          "left": "eb_j2_u",
+          "right": "wb_j2_p1",
+          "straight": "j2s_out"
+        },
+        "j2n_out": {
+          "left": "j4w_out",
+          "right": "j4e_out"
+        },
+        "j2s_in": {
+          "left": "wb_j2_p1",
+          "right": "eb_j2_u",
+          "straight": "j2n_out"
+        },
+        "j3n_in": {
+          "left": "eb_j3_e",
+          "right": "wb_j3_u",
+          "straight": "j3s_out"
+        },
+        "j3s_in": {
+          "straight": "j3s_in_p"
+        },
+        "j3s_in_p": {
+          "left": "wb_j3_u",
+          "right": "eb_j3_e"
+        },
+        "j4e_in": {
+          "left": "j2n_in",
+          "straight": "j4w_out"
+        },
+        "j4w_in": {
+          "right": "j2n_in",
+          "straight": "j4e_out"
+        },
+        "svc": {
+          "left": "eb_sb_p2"
+        },
+        "wb_e_j3": {
+          "left": "j3s_out",
+          "straight": "wb_j3_u",
+          "u_turn": "eb_j3_e"
+        },
+        "wb_j2_p1": {
+          "straight": "wb_p1_j1"
+        },
+        "wb_j3_u": {
+          "straight": "wb_u_p2"
+        },
+        "wb_p1_j1": {
+          "left": "j1s_out",
+          "right": "j1n_out",
+          "straight": "wb_j1_w",
+          "u_turn": "eb_j1_sa"
+        },
+        "wb_p2_j2": {
+          "left": "j2s_out",
+          "right": "j2n_out",
+          "straight": "wb_j2_p1",
+          "u_turn": "eb_j2_u"
+        },
+        "wb_u_p2": {
+          "straight": "wb_p2_j2"
+        }
+      }
+    }
   }
 }

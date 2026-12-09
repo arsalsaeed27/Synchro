@@ -191,7 +191,7 @@ async def test_geometry(api: Api) -> None:
     j2 = next(t for t in geometry["tls"] if t["id"] == "J2")
     assert [p["name"] for p in j2["phases"]] == ["E–W", "N–S", "WALK"]
     assert sorted(i for h in j2["heads"] if h["approach"] != "P" for i in h["link_indices"]) == (
-        list(range(14))
+        list(range(16))  # includes the two U-turn links
     )
     assert geometry["school_zone"] == ["j2s_in", "j2s_out"]
     assert geometry["one_way"] == ["j3n_in", "svc"]
@@ -260,7 +260,7 @@ async def test_scenario_crud(api: Api) -> None:
         {"type": "SPEED_RESTRICTION", "target_edge_id": "eb_p3_j3", "start_at_sec": 100},
         {"type": "DEMAND_SURGE", "target_edge_id": "eb_j2_u", "severity": 3},
         {"type": "EMERGENCY_VEHICLE", "target_edge_id": "eb_j2_u", "start_at_sec": 60},
-        {"type": "ROAD_BLOCKAGE", "target_edge_id": "wb_j3_u", "start_at_sec": 500},
+        {"type": "ROAD_WORKS", "target_edge_id": "wb_j3_u", "start_at_sec": 500},
     ]  # fmt: skip
     response = await api.client.post(
         "/api/scenarios", json=scenario_body(incidents=incidents), headers=api.analyst
@@ -300,22 +300,23 @@ async def test_scenario_crud(api: Api) -> None:
         {"duration_sec": True},
         {"random_seed": -1},
         {"coordination_enabled": 1},
+        {"coordination_enabled": False},  # locked: the control mode decides
         {"name": "   "},
         {"vehicle_mix": {"car": 0.9}},
         {"vehicle_mix": {"car": "1.0"}},
         {"vehicle_mix": {"tank": 1.0}},
         {"unexpected": 1},
         {"demand_type": "NIGHT"},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "nowhere"}]},
+        {"incidents": [{"type": "ROAD_WORKS", "target_edge_id": "nowhere"}]},
         {"incidents": [{"type": "LANE_CLOSURE", "target_edge_id": "eb_j2_u", "lane_index": 7}]},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u", "lane_index": 0}]},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u", "severity": 2}]},
+        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u"}]},  # replaced
+        {"incidents": [{"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u", "severity": 2}]},
         {"incidents": [{"type": "DEMAND_SURGE", "target_edge_id": "eb_j2_u", "severity": 1}]},
         {"incidents": [{"type": "SPEED_RESTRICTION", "target_edge_id": "eb_j2_u",
                         "severity": 200}]},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u",
+        {"incidents": [{"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u",
                         "start_at_sec": 900}]},
-        {"incidents": [{"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u",
+        {"incidents": [{"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u",
                         "duration_sec": 4}]},
     ],  # fmt: skip
 )
@@ -329,7 +330,7 @@ async def test_invalid_scenarios_are_422(api: Api, changes: dict[str, Any]) -> N
 
 async def test_overlapping_scheduled_incidents_are_409(api: Api) -> None:
     closure = {"type": "LANE_CLOSURE", "target_edge_id": "eb_j2_u", "start_at_sec": 100}
-    blockage = {"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u", "start_at_sec": 200}
+    blockage = {"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u", "start_at_sec": 200}
     response = await api.client.post(
         "/api/scenarios", json=scenario_body(incidents=[closure, blockage]), headers=api.analyst
     )
@@ -373,6 +374,40 @@ async def test_start_get_and_list_runs(api: Api, launcher: FakeLauncher) -> None
     )
     for body in ({"scenario_id": "6", "mode": "ADAPTIVE"}, {"scenario_id": 6, "mode": "MAGIC"}):
         expect(await api.client.post("/api/runs", json=body, headers=api.analyst), 422)
+
+
+@pytest.mark.parametrize(("mode", "locked"), [("ADAPTIVE", True), ("FIXED_TIMER", False)])
+async def test_coordination_is_locked_to_the_mode(
+    api: Api, launcher: FakeLauncher, mode: str, locked: bool
+) -> None:
+    body = {"scenario_id": TOWN_SCENARIO, "mode": mode}
+    response = await api.client.post(
+        "/api/runs", json={**body, "coordination_enabled": not locked}, headers=api.analyst
+    )
+    expect(response, 422)
+    assert "locked" in response.text
+    assert not launcher.jobs
+    for extra in ({}, {"coordination_enabled": locked}):
+        run = expect(
+            await api.client.post("/api/runs", json={**body, **extra}, headers=api.analyst), 202
+        )
+        assert launcher.jobs[RunId(run["run_id"])].scenario.coordination_enabled is locked
+
+
+async def test_a_run_can_add_automatic_incidents_and_rain(api: Api, launcher: FakeLauncher) -> None:
+    body = {"scenario_id": TOWN_SCENARIO, "mode": "ADAPTIVE", "weather": "RAIN"}
+    run = expect(await api.client.post("/api/runs", json=body, headers=api.analyst), 202)
+    url = f"/api/runs/{run['run_id']}"
+    # weather is not an incident: none listed, but the run carries a rain period
+    assert expect(await api.client.get(f"{url}/incidents", headers=api.viewer), 200) == []
+    job = launcher.jobs[RunId(run["run_id"])]
+    assert not job.incidents and [p.kind for p in job.weather] == ["RAIN"]
+    stored = expect(await api.client.get(url, headers=api.viewer), 200)
+    assert stored["weather"] == "RAIN" and stored["start_time"] == "08:00"
+    assert stored["weather_periods"][0]["kind"] == "RAIN"
+    for kind in ("RAIN", "LOCAL_RAIN", "SMOG"):
+        body = scenario_body(incidents=[{"type": kind, "target_edge_id": "eb_j2_u"}])
+        expect(await api.client.post("/api/scenarios", json=body, headers=api.analyst), 422)
 
 
 async def test_capacity_is_429(api: Api, launcher: FakeLauncher) -> None:
@@ -458,7 +493,7 @@ async def test_live_incidents(api: Api, launcher: FakeLauncher) -> None:
 
 
 async def test_scheduled_incidents_are_copied_to_each_run(api: Api, launcher: FakeLauncher) -> None:
-    incident = {"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u", "start_at_sec": 100}
+    incident = {"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u", "start_at_sec": 100}
     scenario = expect(
         await api.client.post(
             "/api/scenarios", json=scenario_body(incidents=[incident]), headers=api.analyst
@@ -550,7 +585,7 @@ EVERYONE = {Role.ADMIN, Role.ANALYST, Role.VIEWER}
 OPERATORS = {Role.ADMIN, Role.ANALYST}
 ADMINS = {Role.ADMIN}
 SCENARIO = scenario_body()
-INCIDENT = {"type": "ROAD_BLOCKAGE", "target_edge_id": "eb_j2_u"}
+INCIDENT = {"type": "ROAD_WORKS", "target_edge_id": "eb_j2_u"}
 # method, route template, concrete URL, JSON body, allowed roles
 MATRIX: list[tuple[str, str, str, Any, set[Role]]] = [
     ("GET", "/api/auth/me", "/api/auth/me", None, EVERYONE),
@@ -570,9 +605,11 @@ MATRIX: list[tuple[str, str, str, Any, set[Role]]] = [
     ("DELETE", "/api/scenarios/{scenario_id}", "/api/scenarios/99", None, OPERATORS),
     ("POST", "/api/runs", "/api/runs", {"scenario_id": 1, "mode": "ADAPTIVE"}, OPERATORS),
     ("GET", "/api/runs", "/api/runs", None, EVERYONE),
+    ("GET", "/api/runs/options", "/api/runs/options", None, EVERYONE),
     ("GET", "/api/runs/{run_id}", "/api/runs/99", None, EVERYONE),
     ("PATCH", "/api/runs/{run_id}", "/api/runs/99", {"paused": True}, OPERATORS),
     ("DELETE", "/api/runs/{run_id}", "/api/runs/99", None, OPERATORS),
+    ("PUT", "/api/runs/{run_id}/view", "/api/runs/99/view", {"x": 0, "y": 0, "radius": 50}, OPERATORS),
     ("GET", "/api/runs/{run_id}/decisions", "/api/runs/99/decisions", None, EVERYONE),
     ("GET", "/api/runs/{run_id}/metrics", "/api/runs/99/metrics", None, EVERYONE),
     ("GET", "/api/runs/{run_id}/incidents", "/api/runs/99/incidents", None, EVERYONE),

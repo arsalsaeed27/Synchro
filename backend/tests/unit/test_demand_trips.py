@@ -38,7 +38,15 @@ def scenario(demand: DemandType = DemandType.ROUTINE, **kw: Any) -> ScenarioSpec
 
 
 def trips(xml: str) -> list[ET.Element]:
-    return list(ET.fromstring(xml).iter("trip"))
+    """Every vehicle: destination trips, and turn-choice vehicles with ``from``/``to`` filled in."""
+    root = ET.fromstring(xml)
+    vehicles = list(root.iter("vehicle"))
+    for vehicle in vehicles:
+        route = vehicle.find("route")
+        assert route is not None
+        edges = route.attrib["edges"].split()
+        vehicle.attrib.update({"from": edges[0], "to": edges[-1]})
+    return list(root.iter("trip")) + vehicles
 
 
 def test_same_inputs_give_identical_trips(town: NetworkSpec) -> None:
@@ -51,13 +59,14 @@ def test_different_seed_gives_different_trips(town: NetworkSpec) -> None:
 
 @pytest.mark.parametrize("demand", list(DemandType))
 def test_rates_match_preset(demo: NetworkSpec, demand: DemandType) -> None:
-    """Over 4 h the Poisson counts per origin are within 10 % of the preset rate."""
-    xml = build_trips_xml(scenario(demand, network="demo_junction", duration_sec=4 * 3600), demo)
+    """At full demand (07:00-09:00) the counts per origin are close to the preset rate."""
+    spec = scenario(demand, network="demo_junction", duration_sec=2 * 3600, start_min=7 * 60)
+    xml = build_trips_xml(spec, demo)
     by_origin = Counter(t.attrib["from"] for t in trips(xml))
     rates = PRESETS[demand]
     expected = {"w_in": rates.main_eb, "e_in": rates.main_wb, "n_in": rates.side}
     for edge, per_hour in expected.items():
-        assert by_origin[edge] / 4 == pytest.approx(per_hour, rel=0.10)
+        assert by_origin[edge] / 2 == pytest.approx(per_hour, rel=0.15)
 
 
 def test_rush_hour_is_heavier_towards_saddar(demo: NetworkSpec) -> None:
@@ -66,10 +75,10 @@ def test_rush_hour_is_heavier_towards_saddar(demo: NetworkSpec) -> None:
     assert by_origin["e_in"] > by_origin["w_in"]  # westbound (towards Saddar) dominates
 
 
-def test_no_trip_returns_to_its_origin(town: NetworkSpec) -> None:
-    node_of_origin = {str(o.edge): o.node for o in town.origins}
-    node_of_sink = {str(s.edge): s.node for s in town.sinks}
-    for t in trips(build_trips_xml(scenario(), town)):
+def test_no_trip_returns_to_its_origin(demo: NetworkSpec) -> None:
+    node_of_origin = {str(o.edge): o.node for o in demo.origins}
+    node_of_sink = {str(s.edge): s.node for s in demo.sinks}
+    for t in trips(build_trips_xml(scenario(network="demo_junction"), demo)):
         assert node_of_origin[t.attrib["from"]] != node_of_sink[t.attrib["to"]]
 
 

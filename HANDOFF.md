@@ -279,12 +279,54 @@ Screens to capture for the report: `docs/screenshots/CHECKLIST.md`. The 3D view 
 Simulation core and CLI (M1), coordination, incidents, pre-emption and Murree Road (M2); database, JWT and
 roles, REST API, worker processes, persistence, live stream, geometry (M3); web app with a 2D live view (M4).
 
+## 8b. Changes since the last phase (December 2026)
+The numbers of every change are in `docs/design-changes.md` (rows 83 to 123); bugs found on the way are in
+`docs/debugging-log.md` (BUG-016 to BUG-034).
+- **synchro_town:** signals 110 m apart; turning movements (60/20/17/3 % straight/left/right/U-turn); free left turn
+  from the kerb lane; 3 offices and 3 schools with car parks (`network.json` `places`, geometry `places`); arrival rates
+  x0.55; no vehicle teleported (`time-to-teleport -1`). Other maps are unchanged.
+- **Time of day:** every scenario and run has `start_time` (default `08:00`) and `weather_setting`; demand follows the
+  hour table in `backend/synchro/demand_profile.py` (the only place the hours are written); an adaptive run uses the
+  fixed timer while demand is low (`mode_schedule`, `events` of `GET /runs/{id}`).
+- **Weather is not an incident:** a scenario setting (clear, rain, smog, rain then clears, random) planned into
+  `weather_periods` stored with the run; speed factor 0.7 rain / 0.6 smog applied in SUMO by `set_slow_zone`.
+- **Incidents:** road works replace road closure (one lane, 40 to 80 m); breakdown, accident, rain; automatic schedule
+  6 to 8 an hour, at least 3 min apart, at most 2 blocking at once; with Automatic incidents on, live accidents between
+  real vehicles, likelier where the camera looks; an ambulance is sent to every accident after 90 s
+  (`backend/synchro/response_config.py`). Impact figures (5 min before, during, 5 min after) are stored per incident.
+- **New endpoints (29 in all):** `GET /runs/options` (incidents per hour), `PUT /runs/{id}/view` (camera circle).
+  `POST /runs` also takes `auto_incidents`, `weather`, `coordination_enabled` (locked to the mode: 422 if it disagrees).
+  `RunOut` has `start_time`, `weather_setting`, `weather_periods`, `mode_schedule`, `events`; `RunSummary` has
+  `vehicles_entered`, `vehicles_on_map`, `vehicles_towed`. Migrations 0002 to 0006.
+- **Run events** (`events`): `CONTROL_MODE`, `ROAD_WORKS`, `ACCIDENT` (with `in_view`), `AMBULANCE_DISPATCHED /
+  STARTED / ARRIVED / DEPARTED` (dispatch point, exit), `INCIDENT_FAILED` (a refused command; the run goes on).
+- **3D view:** map only plus a clock; day, dusk and night looks; rain, smog, road works, surge tint, clickable places,
+  full-screen icon. The login page has a slowly panning 3D backdrop (still with reduced motion).
+- **Analysis commands:** `python -m synchro.runtime.feature_analysis` (F2, F3, F4 tables), `scripts/compare_by_hour.py`
+  (fixed against adaptive at 08:00 and 17:00; table in `docs/analysis/optimised-baseline.md`).
+
 ## 9. Known issues and limitations
+- **Junction collisions:** every connection of synchro_town makes give-way cars wait at the stop line (`contPos=0`) and a
+  left turn over the school crossing obeys its signal (BUG-033, BUG-034). SUMO logged 0 collisions in 24 plain runs at
+  08:00 and in 18 of the 20 matrix runs. In runs with live accidents SUMO still logs one: at 08:00 it is the staged
+  crash itself (follower into leader, logged two seconds later); at 17:00 it was an ambulance crossing in front of a
+  waiting car (gap -5.67 m), cause not fixed. The 3D view draws long vehicles along their path (`bodyAngle.ts`); drawn
+  rectangles of 10 m buses on tight junction turns can still overlap by 0.1 to 0.2 m (4 pairs in 16 runs measured).
+- **Heavy mornings:** at 08:00 the school and office arrivals make traffic slow (adaptive 27 s, fixed 50 s average
+  wait over an hour); with the default `time-to-teleport -1` a jam never clears by teleporting.
+- **Live accidents** depend on where a viewer looks, so a run with Automatic incidents on is not exactly repeatable
+  and two runs of one scenario are not a fair comparison. Turn Automatic incidents off to compare controllers.
+- Ambulances wait in the queue behind a wreck on a one-lane road; they never drive through other vehicles. SUMO cannot
+  make them pass here: the road has one car lane and no shoulder (cars cannot pull aside) and the opposite lane is not
+  linked as an opposite lane (the in and out edges differ in length). `scripts/ambulance_queue_log.py` logs the queue.
+- A worker that dies without a final event (run 23: only "TraCI requested termination") is now recorded with its exit
+  code and last event. It was not reproduced: no early termination in 60+ runs; an outside kill fits the log.
+- SUMO prints "Vehicle ... aborts stop" when road-works markers are removed: harmless.
 - **No polygons:** no built network has a `.poly.xml`, so `polygons` is always `[]`. Buildings, parks and water
   need either decorative placement in the frontend or a backend task to add the files (then delete
   `geometry.json` so it is rebuilt). `murree_road` also has no crossings.
 - `murree_road` is a **synthetic fallback** layout, not the real map; see `sumo/networks/murree_road/README.md`.
-- Adaptive control does not always beat a well-optimised fixed plan: it is at least 20 % better in 3 of 6 cases
+- Adaptive control does not always beat a well-optimised fixed plan: it is at least 20 % better in 3 of 6 cases (rerun 2026-12-09)
   tested. Do not claim more in the UI. See `docs/analysis/optimised-baseline.md`.
 - Imported networks can be listed and drawn but **not simulated** (`simulatable: false`).
 - One API process only; runs in progress are marked FAILED if the API restarts.

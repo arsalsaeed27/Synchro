@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -28,7 +29,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -40,7 +43,9 @@ from synchro.domain.enums import (
     Role,
     RunSpeed,
     RunStatus,
+    Weather,
 )
+from synchro.domain.weather import WeatherSetting
 
 NAMING = {
     "ix": "ix_%(column_0_label)s",
@@ -221,6 +226,12 @@ class Scenario(Base):
     duration_sec: Mapped[int] = mapped_column(Integer)
     random_seed: Mapped[int] = mapped_column(Integer)
     coordination_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    start_time: Mapped[str] = mapped_column(String(5), default="08:00", server_default="08:00")
+    weather_setting: Mapped[WeatherSetting] = mapped_column(
+        _enum(WeatherSetting, "weather_setting"),
+        default=WeatherSetting.CLEAR,
+        server_default="CLEAR",
+    )
     vehicle_mix: Mapped[dict[str, float]] = mapped_column(JSON)
     route_file_path: Mapped[str | None] = mapped_column(String(500), default=None)
     created_by_id: Mapped[int | None] = mapped_column(
@@ -247,6 +258,23 @@ class SimulationRun(Base):
     )
     speed: Mapped[RunSpeed] = mapped_column(_enum(RunSpeed, "run_speed"), default=RunSpeed.MAX)
     paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_incidents: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    weather: Mapped[Weather] = mapped_column(
+        _enum(Weather, "weather"), default=Weather.CLEAR, server_default="CLEAR"
+    )
+    start_time: Mapped[str] = mapped_column(String(5), default="08:00", server_default="08:00")
+    run_length_sec: Mapped[int | None] = mapped_column(Integer, default=None)
+    weather_setting: Mapped[WeatherSetting] = mapped_column(
+        _enum(WeatherSetting, "weather_setting"),
+        default=WeatherSetting.CLEAR,
+        server_default="CLEAR",
+    )
+    weather_periods: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, server_default=text("'[]'")
+    )
+    events: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, server_default=text("'[]'")
+    )
     sim_time_sec: Mapped[int] = mapped_column(Integer, default=0)
     error_message: Mapped[str | None] = mapped_column(Text, default=None)
     started_by_id: Mapped[int | None] = mapped_column(
@@ -307,6 +335,9 @@ class RunSummary(Base):
     throughput_veh: Mapped[int] = mapped_column(Integer)
     vehicles_completed: Mapped[int] = mapped_column(Integer)
     duration_sec: Mapped[int] = mapped_column(Integer)
+    vehicles_entered: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    vehicles_on_map: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    vehicles_towed: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
 
 
 class Incident(Base):
@@ -336,6 +367,9 @@ class Incident(Base):
     applied_at: Mapped[int | None] = mapped_column(Integer, default=None)  # simulation seconds
     cleared_at: Mapped[int | None] = mapped_column(Integer, default=None)  # simulation seconds
     rejected_reason: Mapped[str | None] = mapped_column(Text, default=None)
+    automatic: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # before / during / after figures (IncidentImpact.to_dict), filled when the run ends
+    impact: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
 
 
 class ComparisonResult(Base):

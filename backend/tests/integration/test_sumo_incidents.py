@@ -18,7 +18,7 @@ from synchro.domain.incidents import (
     EmergencyVehicle,
     IncidentSpec,
     LaneClosure,
-    RoadBlockage,
+    RoadWorks,
     SpeedRestriction,
 )
 from synchro.domain.network_spec import load_network
@@ -69,7 +69,7 @@ def apply(manager: IncidentManager, adapter: SumoTraciAdapter, incident: Inciden
     ("incident", "changes_lanes"),
     [
         (LaneClosure(incident_id=IID, target_edge_id=EDGE, lane_index=1), True),
-        (RoadBlockage(incident_id=IID, target_edge_id=EDGE), True),
+        (RoadWorks(incident_id=IID, target_edge_id=EDGE), True),
         (SpeedRestriction(incident_id=IID, target_edge_id=EDGE, max_speed_mps=4.0), True),
         (DemandSurge(incident_id=IID, target_edge_id=EDGE), False),
         (EmergencyVehicle(incident_id=IID, target_edge_id=EDGE), False),
@@ -112,7 +112,7 @@ def test_scheduled_incidents_in_a_full_run(settings: Settings, tmp_path: Path) -
     )
     routes = DemandGenerator(isolated).generate_routes(scenario)
     incidents = (
-        RoadBlockage(incident_id=IncidentId(1), target_edge_id=EDGE, start_at_sec=100,
+        RoadWorks(incident_id=IncidentId(1), target_edge_id=EDGE, start_at_sec=100,
                      duration_sec=200),
         LaneClosure(incident_id=IncidentId(2), target_edge_id=EdgeId("wb_j3_u"), lane_index=1,
                     start_at_sec=120, duration_sec=1000),  # still active at the end

@@ -25,20 +25,46 @@ from netbuild import (
     NetworkDesign,
     Node,
     PhaseGroup,
+    Place,
     Signal,
 )
 
 MEDIAN_OFFSET = 1.0
-TAPER = 12.0
+TAPER = 6.0
+SPACING = 110.0  # between neighbouring signals: about a quarter of the former 400 m
+J4_NORTH = 100.0
+J4_ARM = 65.0
+# straight, left, right, U-turn: the share of vehicles taking each movement at a junction
+TURN_SHARES = (0.60, 0.20, 0.17, 0.03)
 SIDE = 300.0
 MAIN_PRIORITY = 3
 SIDE_PRIORITY = 2
-SIDE_POCKET = 45.0  # right-turn pocket on single-lane side approaches (M2 tuning)
+SIDE_POCKET = 40.0  # right-turn pocket on single-lane side approaches (M2 tuning)
 # M2 tuning: the town has seven side approaches; at the preset's full side rate the network
 # grid-locks in RUSH_HOUR. Main-road rates are the preset's, unchanged (docs/results/tuning.md).
 SIDE_DEMAND_SCALE = 0.75
 SERVICE_PRIORITY = 1
 SERVICE_SPEED = 8.33
+
+
+# the short roads between junctions cannot hold the full preset rates with school and office traffic
+DEMAND_SCALE = 0.55
+
+# 3 offices and 3 schools, each on its own road, on the kerb (left-hand) side
+PLACES = (
+    Place("place_office_boulevard", "Boulevard Office Tower", "office",
+          "wb_j1_w", "eb_w_p1", 60, 90, "south"),
+    Place("place_office_mall", "Mall Road Offices", "office",
+          "j3s_out", "j3s_in", 40, 70, "east"),
+    Place("place_office_bazaar", "Bazaar Business Centre", "office",
+          "j1n_out", "j1n_in", 40, 70, "west"),
+    Place("place_school_main", "Boulevard School", "school",
+          "eb_j3_e", "wb_e_j3", 60, 90, "north"),
+    Place("place_school_masjid", "Masjid Lane School", "school",
+          "j4e_out", "j4e_in", 15, 45, "north"),
+    Place("place_school_public", "Public School", "school",
+          "j2s_out", "j2s_in", 45, 75, "east"),
+)  # fmt: skip
 
 
 def _node(nodes: dict[str, Node], node_id: str) -> tuple[float, float]:
@@ -76,33 +102,33 @@ def design() -> NetworkDesign:
         # shared main-road nodes
         Node("MW", -300, 0),
         Node("J1", 0, 0, "traffic_light"),
-        Node("J2", 400, 0, "traffic_light"),
-        Node("U", 600, 0),  # median opening: unsignalised U-turn slot (priority)
-        Node("J3", 800, 0, "traffic_light"),
-        Node("ME", 1100, 0),
+        Node("J2", SPACING, 0, "traffic_light"),
+        Node("U", 158, 0),  # median opening: unsignalised U-turn slot (priority)
+        Node("J3", 2 * SPACING, 0, "traffic_light"),
+        Node("ME", 2 * SPACING + SIDE, 0),
         # eastbound carriageway (y = +1)
-        Node("P1e", -50, MEDIAN_OFFSET),
-        Node("SAe", 80, MEDIAN_OFFSET),  # service road diverges
-        Node("SBe", 300, MEDIAN_OFFSET),  # service road merges back
-        Node("P2e", 350, MEDIAN_OFFSET),
-        Node("P3e", 750, MEDIAN_OFFSET),
+        Node("P1e", -100, MEDIAN_OFFSET),
+        Node("SAe", 25, MEDIAN_OFFSET),  # service road diverges
+        Node("SBe", 56, MEDIAN_OFFSET),  # service road merges back
+        Node("P2e", 64, MEDIAN_OFFSET),
+        Node("P3e", 170, MEDIAN_OFFSET),
         # westbound carriageway (y = -1)
-        Node("P2w", 500, -MEDIAN_OFFSET),  # long westbound pocket at J2 (M2 tuning)
-        Node("P1w", 50, -MEDIAN_OFFSET),
+        Node("P2w", 148, -MEDIAN_OFFSET),
+        Node("P1w", 56, -MEDIAN_OFFSET),
         # side roads
         # start of the side-road right-turn pockets
         Node("Q1n", 0, SIDE_POCKET),
         Node("Q1s", 0, -SIDE_POCKET),
-        Node("Q2n", 400, SIDE_POCKET),
-        Node("Q3s", 800, -SIDE_POCKET),
+        Node("Q2n", SPACING, SIDE_POCKET),
+        Node("Q3s", 2 * SPACING, -SIDE_POCKET),
         Node("J1N", 0, SIDE),
         Node("J1S", 0, -SIDE),
-        Node("J4", 400, SIDE, "traffic_light"),  # T-junction north of J2
-        Node("J4W", 150, SIDE),
-        Node("J4E", 650, SIDE),
-        Node("J2S", 400, -250),  # school road (south of J2)
-        Node("J3N", 800, SIDE),  # one-way street feeding J3
-        Node("J3S", 800, -SIDE),
+        Node("J4", SPACING, J4_NORTH, "traffic_light"),  # T-junction north of J2
+        Node("J4W", SPACING - J4_ARM, J4_NORTH),  # short: must not cross the side roads
+        Node("J4E", SPACING + J4_ARM, J4_NORTH),
+        Node("J2S", SPACING, -250),  # school road (south of J2)
+        Node("J3N", 2 * SPACING, SIDE),  # one-way street feeding J3
+        Node("J3S", 2 * SPACING, -SIDE),
     )
     nodes = {n.id: n for n in node_list}
 
@@ -140,7 +166,7 @@ def design() -> NetworkDesign:
             1,
             speed=SERVICE_SPEED,
             priority=SERVICE_PRIORITY,
-            shape=((80, 1), (105, 24), (275, 24), (300, 1)),
+            shape=((25, 1), (32, 20), (49, 20), (56, 1)),
             name="Service Road",
         ),
         # side roads
@@ -179,7 +205,9 @@ def design() -> NetworkDesign:
         *_straight("eb_j2_u", "eb_u_p3"),
         Conn("eb_j2_u", "wb_u_p2", 1, 1),  # U-turn through the median opening
         *_straight("wb_j3_u", "wb_u_p2"),
-        # J1 (4-way)
+        # J1 (4-way); U-turns leave from the median-side lane
+        Conn("eb_p1_j1", "wb_j1_w", 2, 1),
+        Conn("wb_p1_j1", "eb_j1_sa", 2, 1),
         Conn("eb_p1_j1", "j1n_out", 0, 0),
         *_straight("eb_p1_j1", "eb_j1_sa"),
         Conn("eb_p1_j1", "j1s_out", 2, 0),
@@ -198,6 +226,8 @@ def design() -> NetworkDesign:
         Conn("j1s_in_p", "j1n_out", 0, 0),
         Conn("j1s_in_p", "eb_j1_sa", 1, 1),
         # J2 (4-way + pedestrian crossing over School Road)
+        Conn("eb_p2_j2", "wb_j2_p1", 2, 1),
+        Conn("wb_p2_j2", "eb_j2_u", 2, 1),
         Conn("eb_p2_j2", "j2n_out", 0, 0),
         *_straight("eb_p2_j2", "eb_j2_u"),
         Conn("eb_p2_j2", "j2s_out", 2, 0),
@@ -213,6 +243,8 @@ def design() -> NetworkDesign:
         Conn("j2s_in", "j2n_out", 0, 0),
         Conn("j2s_in", "eb_j2_u", 0, 1),
         # J3 (one-way street arrives from the north; nothing leaves northwards)
+        Conn("eb_p3_j3", "wb_j3_u", 2, 1),
+        Conn("wb_e_j3", "eb_j3_e", 1, 1),
         *_straight("eb_p3_j3", "eb_j3_e"),
         Conn("eb_p3_j3", "j3s_out", 2, 0),
         Conn("wb_e_j3", "j3s_out", 0, 0),
@@ -277,33 +309,44 @@ def design() -> NetworkDesign:
         crossings=(("J2", ("j2s_in", "j2s_out")),),
         bus_stops=(
             BusStop(
-                "ws_eb", "eb_sa_sb", 0, 100, 120, "Wagon stop (eastbound)", "eb_w_p1", "eb_j3_e"
+                "ws_eb", "eb_sa_sb", 0, 3, 17, "Wagon stop (eastbound)", "eb_w_p1", "eb_j3_e"
             ),
-            BusStop("ws_wb", "wb_u_p2", 0, 40, 60, "Wagon stop (westbound)", "wb_e_j3", "wb_j1_w"),
+            BusStop("ws_wb", "wb_j3_u", 0, 15, 35, "Wagon stop (westbound)", "wb_e_j3", "wb_j1_w"),
         ),
         school_walk=("j2s_in", "j2s_out"),
         side_demand_scale=SIDE_DEMAND_SCALE,
         one_way=("j3n_in", "svc"),
+        free_left=True,
+        never_teleport=True,
+        wait_at_stop_line=True,
+        demand_scale=DEMAND_SCALE,
+        places=PLACES,
+        turn_shares=TURN_SHARES,
         readme=(
-            "A 1.4 km synthetic corridor (main road W–E) with three signalised junctions "
-            "J1, J2, J3 400 m apart plus a signalised T-junction J4 north of J2. Used for "
+            "A short synthetic corridor (main road W–E) with three signalised junctions "
+            f"J1, J2, J3 {SPACING:.0f} m apart plus a signalised T-junction J4 north of J2. Used for "
             "coordination, incidents and the school-dismissal scenario."
         ),
         features=(
+            "3 offices and 3 schools with a drop-off stop in front of each (see network.json)",
             "main road W→E, 2+2 lanes, 2 m central median, 50 km/h",
-            "signalised junctions J1 (x=0), J2 (x=400), J3 (x=800); 50 m right-turn pockets "
+            f"signalised junctions J1 (x=0), J2 (x={SPACING:.0f}), J3 (x={2 * SPACING:.0f}); short right-turn pockets "
             "on the main approaches (not westbound at J3: no right turn into the one-way street)",
             "one-lane service road (`svc`, 30 km/h) alongside the eastbound carriageway "
             "between J1 and J2, joining at both ends",
             "signalised T-junction J4 on Masjid Road north of J2 (two phases: E–W, S)",
             "one-way street (`j3n_in`, 2 lanes, southbound) feeding the main road at J3",
-            "unsignalised median U-turn slot at node `U` (x=600, eastbound → westbound)",
+            "unsignalised median U-turn slot at node `U` (x=158, eastbound → westbound)",
             "school zone: School Road south of J2 at 30 km/h with sidewalks and a "
             "pedestrian crossing at J2 that has its own WALK phase",
             "two wagon stops (`busStop`) on the kerb lane: `ws_eb` (eastbound, between J1 "
-            "and J2), `ws_wb` (westbound, between U and J2)",
-            "45 m right-turn pockets on the side approaches Bazaar St, Canal St, Masjid Road "
-            "and Mall Road; 100 m westbound pocket at J2 (M2 tuning)",
+            "and J2), `ws_wb` (westbound, between J3 and U)",
+            f"{SIDE_POCKET:.0f} m right-turn pockets on the side approaches Bazaar St, Canal St, "
+            "Masjid Road and Mall Road",
+            "free left turn from the kerb lane at every signal (yields to crossing traffic and "
+            "pedestrians); a waiting straight-on vehicle in that lane also holds up those behind",
+            "seeded turn choice per approach: straight 60 %, left 20 %, right 17 %, U-turn 3 % "
+            "(re-normalised over the movements that exist; at most one U-turn per trip)",
             f"side-road demand is the preset rate x {SIDE_DEMAND_SCALE} (M2 tuning)",
         ),
     )

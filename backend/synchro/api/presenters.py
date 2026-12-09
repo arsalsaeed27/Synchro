@@ -7,8 +7,11 @@ from typing import Annotated, Any, Final
 from fastapi import Query
 
 from synchro.api import schemas
+from synchro.demand_profile import low_demand_switches, minutes
 from synchro.domain.entities import RoadNetwork, Scenario, SimulationRun
+from synchro.domain.enums import ControlMode
 from synchro.services.analytics_service import Comparison
+from synchro.services.incident_rules import WEATHER_INCIDENTS
 from synchro.services.network_service import NetworkService
 
 Limit = Annotated[int, Query(ge=1, le=500, description="page size")]
@@ -63,8 +66,14 @@ def scenario_out(scenario: Scenario) -> schemas.ScenarioOut:
         duration_sec=scenario.duration_sec,
         random_seed=scenario.random_seed,
         coordination_enabled=scenario.coordination_enabled,
+        start_time=scenario.start_time,
+        weather_setting=scenario.weather_setting,
         vehicle_mix=scenario.vehicle_mix,
-        incidents=[schemas.IncidentOut.model_validate(i) for i in scenario.incidents],
+        incidents=[
+            schemas.IncidentOut.model_validate(i)
+            for i in scenario.incidents
+            if i.type not in WEATHER_INCIDENTS
+        ],
         created_at=scenario.created_at,
     )
 
@@ -72,6 +81,7 @@ def scenario_out(scenario: Scenario) -> schemas.ScenarioOut:
 def run_out(run: SimulationRun) -> schemas.RunOut:
     """A run with its scenario's names and, if completed, its summary."""
     scenario = run.scenario
+    length = run.run_length_sec or scenario.duration_sec
     return schemas.RunOut(
         id=run.id,
         scenario_id=run.scenario_id,
@@ -82,14 +92,30 @@ def run_out(run: SimulationRun) -> schemas.RunOut:
         status=run.status,
         speed=run.speed,
         paused=run.paused,
+        auto_incidents=run.auto_incidents,
+        weather=run.weather,
+        start_time=run.start_time,
+        weather_setting=run.weather_setting,
+        weather_periods=[schemas.WeatherPeriodOut(**p) for p in run.weather_periods],
+        mode_schedule=_mode_schedule(run, length),
+        events=[schemas.RunEventOut(**e) for e in run.events],
         sim_time_sec=run.sim_time_sec,
-        duration_sec=scenario.duration_sec,
+        duration_sec=length,
         error_message=run.error_message,
         created_at=run.created_at,
         started_at=run.started_at,
         ended_at=run.ended_at,
         summary=schemas.SummaryOut.model_validate(run.summary) if run.summary else None,
     )
+
+
+def _mode_schedule(run: SimulationRun, length: int) -> list[schemas.ModeAt]:
+    if run.control_mode is not ControlMode.ADAPTIVE:
+        return [schemas.ModeAt(from_sec=0, mode=run.control_mode)]
+    return [
+        schemas.ModeAt(from_sec=t, mode=ControlMode.FIXED_TIMER if low else ControlMode.ADAPTIVE)
+        for t, low in low_demand_switches(minutes(run.start_time), length)
+    ]
 
 
 def comparison_out(c: Comparison) -> schemas.ComparisonOut:

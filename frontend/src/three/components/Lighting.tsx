@@ -3,9 +3,13 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import type { DirectionalLight } from 'three';
 
+import { lighting } from '../scene/daylight';
+import { Sky } from './Sky';
+
 const SHADOW_HALF = 120;
 
-export function Lighting({ shadows }: { shadows: boolean }) {
+export function Lighting({ shadows, light: level = 1 }: { shadows: boolean; light?: number }) {
+  const look = lighting(level);
   const sun = useRef<DirectionalLight>(null);
   const scene = useThree((s) => s.scene);
 
@@ -24,19 +28,23 @@ export function Lighting({ shadows }: { shadows: boolean }) {
     if (!light) return;
     const target =
       (controls as { target?: { x: number; z: number } } | null)?.target ?? camera.position;
-    light.position.set(target.x - 70, 130, target.z + 55);
+    // the sun from the west, the moon from above and to the other side
+    const moon = 1 - Math.min(1, level * 1.2);
+    light.position.set(target.x - 70 + 150 * moon, 130 - 20 * moon, target.z + 55 - 100 * moon);
     light.target.position.set(target.x, 0, target.z);
   });
 
   return (
     <>
-      <color attach="background" args={['#bfd9ef']} />
-      <fog attach="fog" args={['#bfd9ef', 600, 3200]} />
-      <hemisphereLight args={['#dfefff', '#6b7a4a', 1.1]} />
+      <color attach="background" args={[look.sky]} />
+      <fog attach="fog" args={[look.sky, 600, 3200]} />
+      <Sky light={level} />
+      {/* soft ambient light: ground and walls are never black */}
+      <hemisphereLight args={[look.ambientSky, look.ambientGround]} intensity={look.ambient} />
       <directionalLight
         ref={sun}
-        color="#fff1d6"
-        intensity={1.7}
+        color={look.sunColor}
+        intensity={look.sun}
         castShadow={shadows}
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0005}
@@ -51,7 +59,7 @@ export function Lighting({ shadows }: { shadows: boolean }) {
   );
 }
 
-export function Ground({ bounds }: { bounds: readonly number[] }) {
+export function Ground({ bounds, light = 1 }: { bounds: readonly number[]; light?: number }) {
   const [minX = 0, minY = 0, maxX = 0, maxY = 0] = bounds;
   const margin = 900;
   return (
@@ -61,7 +69,7 @@ export function Ground({ bounds }: { bounds: readonly number[] }) {
       receiveShadow
     >
       <planeGeometry args={[maxX - minX + 2 * margin, maxY - minY + 2 * margin]} />
-      <meshLambertMaterial color="#7da35a" />
+      <meshLambertMaterial color={lighting(light).ground} />
     </mesh>
   );
 }

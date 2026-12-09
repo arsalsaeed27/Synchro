@@ -72,7 +72,12 @@ def test_live_vehicle_positions_lie_on_the_geometry(tmp_path: Path) -> None:
     for _, x, y, *_rest in vehicles:
         assert min_x <= x <= max_x and min_y <= y <= max_y
 
-    last = frames[-1]["vehicles"]
+    def parked(x: float, y: float) -> bool:
+        """In the car park of an office or school: beside the lane, not on it."""
+        near = any(math.hypot(p["x"] - x, p["y"] - y) < 25 for p in geometry["places"])
+        return near and _nearest_lane(x, y, geometry["lanes"])[0] >= 1.7
+
+    last = [v for v in frames[-1]["vehicles"] if not parked(v[1], v[2])]
     on_lane = []
     for _, x, y, angle, *_rest in last:
         distance, heading = _nearest_lane(x, y, geometry["lanes"])

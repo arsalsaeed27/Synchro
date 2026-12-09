@@ -13,12 +13,17 @@ from synchro.control.controller_factory import ControllerFactory
 from synchro.control.incident_manager import IncidentMessage
 from synchro.domain.enums import ControlMode, DemandType, IncidentType
 from synchro.domain.incidents import (
+    Accident,
+    Breakdown,
     DemandSurge,
     EmergencyVehicle,
     IncidentEvent,
     IncidentSpec,
     LaneClosure,
-    RoadBlockage,
+    LocalRain,
+    RainShower,
+    RoadWorks,
+    Smog,
     SpeedRestriction,
 )
 from synchro.domain.value_objects import RunSummary, ScenarioSpec, ScoreWeights, TimingLimits
@@ -39,10 +44,9 @@ def closure(**kw: int) -> LaneClosure:
 
 # ----------------------------------------------------------------------------- value objects
 def test_incidents_share_a_base_and_have_a_type() -> None:
-    kinds = {
-        c.kind for c in (LaneClosure, RoadBlockage, SpeedRestriction, DemandSurge, EmergencyVehicle)
-    }
-    assert kinds == set(IncidentType)
+    classes = (LaneClosure, RoadWorks, SpeedRestriction, DemandSurge, EmergencyVehicle)
+    kinds = {c.kind for c in (*classes, Breakdown, Accident, RainShower, LocalRain, Smog)}
+    assert kinds == set(IncidentType) - {IncidentType.ROAD_BLOCKAGE}  # old rows only
     assert closure(start_at_sec=10, duration_sec=60).end_at_sec == 70
     assert isinstance(closure(), IncidentSpec)
 

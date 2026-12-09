@@ -19,7 +19,7 @@ const incident = (type: string, extra: Partial<CurrentIncident> = {}): CurrentIn
 });
 
 describe('locating an incident', () => {
-  it.each(['LANE_CLOSURE', 'ROAD_BLOCKAGE', 'SPEED_RESTRICTION', 'DEMAND_SURGE'])(
+  it.each(['LANE_CLOSURE', 'ROAD_WORKS', 'SPEED_RESTRICTION', 'DEMAND_SURGE'])(
     'puts %s on its road, near what is drawn for it',
     (type) => {
       const where = locateIncident(town, incident(type, { lane: 1 }), null);
@@ -28,9 +28,12 @@ describe('locating an incident', () => {
         0.1,
       );
       const props = incidentProps(town, [incident(type, { lane: 1 })]);
-      const drawn = [...props.cones, ...props.barriers, ...props.speedSigns, ...props.surges].map(
-        (p) => Math.hypot(p.at[0] - where.centre[0], p.at[1] - where.centre[1]),
-      );
+      const spots = [...props.cones, ...props.barriers, ...props.speedSigns].map((p) => p.at);
+      // a surge tints whole lanes, so measure to the nearest point of each
+      const drawn = [
+        ...spots.map((at) => Math.hypot(at[0] - where.centre[0], at[1] - where.centre[1])),
+        ...props.surges.map((lane) => pointLineDistance(where.centre, lane.line)),
+      ];
       expect(Math.min(...drawn)).toBeLessThan(where.radius);
       expect(where.follows).toBe(false);
     },
@@ -50,8 +53,8 @@ describe('locating an incident', () => {
   });
 
   it('names the road and the junction nearby', () => {
-    expect(locateIncident(town, incident('ROAD_BLOCKAGE'), null)?.label).toBe(
-      'Road blockage · Main Boulevard, School Chowk',
+    expect(locateIncident(town, incident('ROAD_WORKS'), null)?.label).toBe(
+      'Road works · Main Boulevard, School Chowk',
     );
   });
 
@@ -65,7 +68,7 @@ describe('locating an incident', () => {
   });
 
   it('is turned into scene coordinates (x, height, -y) by the viewpoint', () => {
-    const where = locateIncident(town, incident('ROAD_BLOCKAGE'), null);
+    const where = locateIncident(town, incident('ROAD_WORKS'), null);
     if (!where) throw new Error('not located');
     expect(viewpoint(where).target).toEqual([where.centre[0], 1, -where.centre[1]]);
   });

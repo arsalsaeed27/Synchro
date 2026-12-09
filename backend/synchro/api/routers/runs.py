@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, status
 
 from synchro.api import schemas
-from synchro.api.deps import Incidents, Simulations
+from synchro.api.deps import Context, Incidents, Simulations
 from synchro.api.presenters import Limit, Offset, errors, run_out
 from synchro.domain.enums import RunStatus
 from synchro.security.role_checker import AnyRole, Operator
@@ -24,7 +24,14 @@ def start_run(
     body: schemas.RunCreate, user: Operator, simulations: Simulations
 ) -> schemas.RunAccepted:
     """The run is queued and a worker process starts it. 429 when all workers are busy."""
-    run = simulations.start_run(body.scenario_id, body.mode, body.speed, user.id)
+    run = simulations.start_run(
+        body.scenario_id,
+        body.mode,
+        body.speed,
+        user.id,
+        auto_incidents=body.auto_incidents,
+        weather=body.weather,
+    )
     return schemas.RunAccepted(run_id=run.id, status=RunStatus.QUEUED)
 
 
@@ -40,6 +47,12 @@ def list_runs(
     """Newest first; filter by scenario and status."""
     page, total = simulations.list(limit, offset, scenario_id, run_status)
     return schemas.Page(items=[run_out(r) for r in page], total=total, limit=limit, offset=offset)
+
+
+@router.get("/options", responses=errors(401), summary="Launcher settings")
+def run_options(_: AnyRole, context: Context) -> schemas.RunOptionsOut:
+    """Declared before /{run_id}, so "options" is not read as a run id."""
+    return schemas.RunOptionsOut(incidents_per_hour=context.settings.incidents_per_hour)
 
 
 @router.get("/{run_id}", responses=errors(401, 404), summary="One run")
@@ -68,6 +81,17 @@ def stop_run(run_id: int, _: Operator, simulations: Simulations) -> schemas.RunA
     """The worker stops at its next step; the run ends as FAILED, "stopped by user"."""
     run = simulations.stop_run(run_id)
     return schemas.RunAccepted(run_id=run.id, status=run.status)
+
+
+@router.put(
+    "/{run_id}/view",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=errors(401, 403, 404, 409, 422),
+    summary="Where the camera is looking",
+)
+def look_at(run_id: int, body: schemas.CameraView, _: Operator, simulations: Simulations) -> None:
+    """Live accidents are likelier in view."""
+    simulations.look_at(run_id, body.x, body.y, body.radius)
 
 
 @router.get("/{run_id}/decisions", responses=errors(401, 404, 422), summary="Decision log")

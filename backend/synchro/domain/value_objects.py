@@ -219,6 +219,7 @@ class ScenarioSpec(_Picklable):
     random_seed: int
     vehicle_mix: Mapping[str, float] = DEFAULT_VEHICLE_MIX
     coordination_enabled: bool = False
+    start_min: int = 480  # clock time the run begins, minutes after midnight (08:00)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "vehicle_mix", _freeze(self.vehicle_mix))
@@ -325,6 +326,10 @@ class RunSummary:
     throughput_veh: int  # completed vehicles per hour
     vehicles_completed: int
     duration_sec: int
+    # every vehicle that entered has either left through an exit or is still on the map
+    vehicles_entered: int = 0
+    vehicles_on_map: int = 0
+    vehicles_towed: int = 0  # wrecks of live accidents
 
 
 @dataclass(frozen=True, slots=True)

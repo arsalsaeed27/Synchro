@@ -12,6 +12,7 @@ import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from synchro.control.live_accidents import CrashCandidate
 from synchro.domain.network_spec import (
     ApproachSpec,
     DemandRole,
@@ -68,6 +69,13 @@ class FakeSimulator:
     routes: dict[str, tuple[EdgeId, ...]] = field(default_factory=dict)
     rerouted_around: list[EdgeId] = field(default_factory=list)
     added: list[tuple[float, str, str]] = field(default_factory=list)  # (time, route, vtype)
+    stopped: dict[VehicleId, tuple[str, int, float]] = field(default_factory=dict)
+    raining: bool = False
+    arrived: bool = False
+    parked_beside: list[tuple[str, str, float]] = field(default_factory=list)
+    sent_home: list[tuple[str, str]] = field(default_factory=list)
+    types: frozenset[str] = frozenset({"car", "ambulance", "breakdown", "wreck", "works"})
+    zones: dict[str, tuple[str, float, float]] = field(default_factory=dict)
     _junctions: dict[TlsId, JunctionSpec] = field(default_factory=dict)
     _state: dict[TlsId, dict[str, _Approach]] = field(default_factory=dict)
     _sumo_phase: dict[TlsId, int] = field(default_factory=dict)
@@ -197,7 +205,7 @@ class FakeSimulator:
     def set_lane_speed(self, lane_id: LaneId, v: float) -> None:
         self.lanes[lane_id] = LaneState(self.lane_state(lane_id).disallowed, v)
 
-    def reroute_around(self, edge_id: EdgeId) -> int:
+    def reroute_around(self, edge_id: EdgeId, share: float = 1.0, key: str = "") -> int:
         self.rerouted_around.append(edge_id)
         return 0
 
@@ -208,6 +216,9 @@ class FakeSimulator:
         if to_edge.endswith("_in") or from_edge.endswith("_out"):
             return ()
         return (from_edge, to_edge)
+
+    def vehicle_types(self) -> frozenset[str]:
+        return self.types
 
     def add_route(self, route_id: str, edges: Sequence[EdgeId]) -> None:
         if route_id in self.routes:
@@ -220,6 +231,60 @@ class FakeSimulator:
         ids = tuple(VehicleId(f"{route_id}.added.{len(self.added) + k}") for k in range(n))
         self.added += [(self.now, route_id, vtype)] * n
         return ids
+
+    def lane_length(self, lane_id: LaneId) -> float:
+        return 100.0
+
+    def add_stopped_vehicle(
+        self, route_id: str, vtype: str, lane_index: int, position: float
+    ) -> VehicleId:
+        vehicle = VehicleId(f"{route_id}.stopped.{len(self.stopped)}.{position:.1f}")
+        self.stopped[vehicle] = (vtype, lane_index, position)
+        return vehicle
+
+    def remove_vehicle(self, vehicle_id: VehicleId) -> None:
+        del self.stopped[vehicle_id]
+
+    def set_rain(self, raining: bool) -> None:
+        self.raining = raining
+
+    def route_length(self, from_edge: EdgeId, to_edge: EdgeId) -> float | None:
+        return 100.0 * (1 + abs(hash((from_edge, to_edge))) % 7)
+
+    def lane_position(self, vehicle_id: VehicleId) -> float:
+        return 50.0
+
+    def vehicle_stopped(self, vehicle_id: VehicleId) -> bool:
+        return self.arrived
+
+    def vehicle_progress(self, vehicle_id: VehicleId) -> tuple[str, float, float] | None:
+        return ("eb_j3_e", 90.0, 0.0) if self.arrived else ("eb_j3_e", 10.0, 9.0)
+
+    def vehicle_present(self, vehicle_id: VehicleId) -> bool:
+        return True
+
+    def stop_beside(
+        self, vehicle_id: VehicleId, edge_id: EdgeId, position: float, lane_index: int
+    ) -> None:
+        self.parked_beside.append((vehicle_id, edge_id, position))
+
+    def send_home(self, vehicle_id: VehicleId, exit_edge: EdgeId) -> None:
+        self.sent_home.append((vehicle_id, exit_edge))
+
+    def crash_candidates(self) -> tuple[CrashCandidate, ...]:
+        return ()
+
+    def crash(self, follower: VehicleId, leader: VehicleId, leader_stalled: bool) -> None:
+        pass
+
+    def tow(self, vehicle_id: VehicleId) -> None:
+        pass
+
+    def set_slow_zone(self, key: str, edge_id: EdgeId, radius_m: float, factor: float) -> None:
+        self.zones[key] = (edge_id, radius_m, factor)
+
+    def clear_slow_zone(self, key: str) -> None:
+        self.zones.pop(key, None)
 
     def vehicle_signal_ahead(self, vehicle_id: VehicleId) -> SignalAhead | None:
         if self.signal_script is None:

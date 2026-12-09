@@ -28,6 +28,8 @@ export const handlers = [
   }),
   http.get(api('/networks'), () => page([network])),
   http.get(api('/scenarios'), () => page([scenario])),
+  http.get(api('/runs/:id/incidents'), () => HttpResponse.json([])),
+  http.get(api('/runs/options'), () => HttpResponse.json({ incidents_per_hour: 55 })),
   http.get(api('/runs'), () => page([run])),
 ];
 

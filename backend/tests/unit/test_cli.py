@@ -16,7 +16,7 @@ from synchro.domain.incidents import (
     DemandSurge,
     EmergencyVehicle,
     LaneClosure,
-    RoadBlockage,
+    RoadWorks,
     SpeedRestriction,
 )
 from synchro.domain.value_objects import RunSummary, ScenarioSpec
@@ -62,12 +62,12 @@ def test_parse_incident() -> None:
     assert isinstance(surge, DemandSurge) and surge.severity == 3.0
     ambulance = cli.parse_incident("ambulance:eb_j2_u:300", 4)
     assert isinstance(ambulance, EmergencyVehicle) and ambulance.incident_id == 4
-    assert isinstance(cli.parse_incident("road_blockage:e", 5), RoadBlockage)
+    assert isinstance(cli.parse_incident("road_works:e", 5), RoadWorks)
 
 
 @pytest.mark.parametrize(
     "text",
-    ["", "meteor:e", "road_blockage", "lane_closure:e:x", "ambulance:e:1:2:3", "a:b:1:2:3:4"],
+    ["", "meteor:e", "road_works", "lane_closure:e:x", "ambulance:e:1:2:3", "a:b:1:2:3:4"],
 )
 def test_parse_incident_rejects(text: str) -> None:
     with pytest.raises(DomainValidationError):
@@ -137,7 +137,7 @@ def test_write_json_is_deterministic(tmp_path: Path) -> None:
     "argv",
     [
         ["compare", "--network", "demo_junction"],
-        ["compare", "--all", "--incident", "road_blockage:eb_j2_u"],
+        ["compare", "--all", "--incident", "road_works:eb_j2_u"],
     ],
 )
 def test_compare_argument_errors_give_exit_code_1(argv: list[str]) -> None:
@@ -149,7 +149,7 @@ def test_compare_all_runs_the_requested_grid(
 ) -> None:
     seen: list[tuple[str, str, int]] = []
 
-    def fake(settings: object, scenario: ScenarioSpec, incidents: object = ()) -> ComparisonRecord:
+    def fake(settings: object, scenario: ScenarioSpec, *disruption: object) -> ComparisonRecord:
         seen.append((scenario.network, scenario.demand_type.value, scenario.random_seed))
         return dataclasses.replace(_record(), scenario=scenario)
 

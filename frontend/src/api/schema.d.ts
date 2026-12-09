@@ -251,6 +251,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Launcher settings
+         * @description Declared before /{run_id}, so "options" is not read as a run id.
+         */
+        get: operations["run_options_api_runs_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -277,6 +297,26 @@ export interface paths {
          * @description 409 if the run is not active.
          */
         patch: operations["control_run_api_runs__run_id__patch"];
+        trace?: never;
+    };
+    "/api/runs/{run_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Where the camera is looking
+         * @description Live accidents are likelier in view.
+         */
+        put: operations["look_at_api_runs__run_id__view_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/runs/{run_id}/decisions": {
@@ -473,6 +513,18 @@ export interface components {
             name: string | null;
         };
         /**
+         * CameraView
+         * @description The circle of road a viewer's camera shows (SUMO metres).
+         */
+        CameraView: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Radius */
+            radius: number;
+        };
+        /**
          * ChangePct
          * @description (adaptive - fixed) / fixed x 100; null when undefined.
          */
@@ -573,6 +625,20 @@ export interface components {
          */
         DetectorType: "E1" | "E2";
         /**
+         * EdgeGeometry
+         * @description A road and the nodes it runs between.
+         */
+        EdgeGeometry: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** From Node */
+            from_node: string;
+            /** To Node */
+            to_node: string;
+        };
+        /**
          * ErrorBody
          * @description Body of every error response (ARCHITECTURE.md §5).
          */
@@ -597,6 +663,10 @@ export interface components {
             bounds: number[];
             /** Lanes */
             lanes: components["schemas"]["LaneGeometry"][];
+            /** Edges */
+            edges?: components["schemas"]["EdgeGeometry"][];
+            /** Places */
+            places?: components["schemas"]["PlaceGeometry"][];
             /** Junctions */
             junctions: components["schemas"]["JunctionGeometry"][];
             /** Tls */
@@ -616,6 +686,21 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * ImpactOut
+         * @description The run measured before, during and after an incident.
+         */
+        ImpactOut: {
+            /** Started Sec */
+            started_sec: number;
+            /** Ended Sec */
+            ended_sec: number;
+            before: components["schemas"]["WindowOut"];
+            during: components["schemas"]["WindowOut"];
+            after: components["schemas"]["WindowOut"];
+            /** Added Waiting Sec */
+            added_waiting_sec: number | null;
         };
         /**
          * IncidentIn
@@ -644,12 +729,12 @@ export interface components {
             duration_sec: number;
             /**
              * Severity
-             * @description DEMAND_SURGE: multiplier; SPEED_RESTRICTION: km/h
+             * @description DEMAND_SURGE: multiplier; SPEED_RESTRICTION: km/h; ACCIDENT: vehicles
              */
             severity?: number | null;
             /**
              * Lane Index
-             * @description LANE_CLOSURE only
+             * @description LANE_CLOSURE, BREAKDOWN, ACCIDENT
              */
             lane_index?: number | null;
         };
@@ -679,13 +764,19 @@ export interface components {
             cleared_at: number | null;
             /** Rejected Reason */
             rejected_reason: string | null;
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+            impact?: components["schemas"]["ImpactOut"] | null;
         };
         /**
          * IncidentType
          * @description Incidents that can be scheduled or injected (SIMULATION.md §6).
          * @enum {string}
          */
-        IncidentType: "LANE_CLOSURE" | "ROAD_BLOCKAGE" | "DEMAND_SURGE" | "EMERGENCY_VEHICLE" | "SPEED_RESTRICTION";
+        IncidentType: "LANE_CLOSURE" | "ROAD_BLOCKAGE" | "ROAD_WORKS" | "DEMAND_SURGE" | "EMERGENCY_VEHICLE" | "SPEED_RESTRICTION" | "BREAKDOWN" | "ACCIDENT" | "RAIN" | "LOCAL_RAIN" | "SMOG";
         /**
          * JunctionGeometry
          * @description A junction polygon.
@@ -768,6 +859,15 @@ export interface components {
             avg_waiting_time_sec: number;
             /** Throughput Veh */
             throughput_veh: number;
+        };
+        /**
+         * ModeAt
+         * @description The control mode in force from a simulation second on.
+         */
+        ModeAt: {
+            /** From Sec */
+            from_sec: number;
+            mode: components["schemas"]["ControlMode"];
         };
         /**
          * NetworkDetail
@@ -892,6 +992,31 @@ export interface components {
             offset: number;
         };
         /**
+         * PlaceGeometry
+         * @description An office or school; x/y is the kerb in front of it, angle the road's direction.
+         */
+        PlaceGeometry: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "office" | "school";
+            /** Edge */
+            edge: string;
+            /** Road */
+            road: string;
+            /** Side */
+            side: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Angle */
+            angle: number;
+        };
+        /**
          * PolygonGeometry
          * @description A building, park, water or parking polygon.
          */
@@ -971,6 +1096,53 @@ export interface components {
             mode: components["schemas"]["ControlMode"];
             /** @default max */
             speed: components["schemas"]["RunSpeed"];
+            /**
+             * Auto Incidents
+             * @description add the seeded schedule of breakdowns, accidents, rain etc.
+             * @default false
+             */
+            auto_incidents: boolean;
+            /** @default CLEAR */
+            weather: components["schemas"]["Weather"];
+            /**
+             * Coordination Enabled
+             * @description optional; must be true for ADAPTIVE, false for FIXED_TIMER
+             */
+            coordination_enabled?: boolean | null;
+        };
+        /**
+         * RunEventOut
+         * @description Something recorded about a run.
+         */
+        RunEventOut: {
+            /** Type */
+            type: string;
+            /** Time Sec */
+            time_sec: number;
+            mode?: components["schemas"]["ControlMode"] | null;
+            /** Incident Id */
+            incident_id?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Edge */
+            edge?: string | null;
+            /** Lane */
+            lane?: number | null;
+            /** End Sec */
+            end_sec?: number | null;
+            /** In View */
+            in_view?: boolean | null;
+        };
+        /**
+         * RunOptionsOut
+         * @description Server settings the run launcher shows.
+         */
+        RunOptionsOut: {
+            /**
+             * Incidents Per Hour
+             * @description automatic incidents per simulated hour
+             */
+            incidents_per_hour: number;
         };
         /**
          * RunOut
@@ -992,6 +1164,24 @@ export interface components {
             speed: components["schemas"]["RunSpeed"];
             /** Paused */
             paused: boolean;
+            /** Auto Incidents */
+            auto_incidents: boolean;
+            weather: components["schemas"]["Weather"];
+            /** Start Time */
+            start_time: string;
+            weather_setting: components["schemas"]["WeatherSetting"];
+            /** Weather Periods */
+            weather_periods: components["schemas"]["WeatherPeriodOut"][];
+            /**
+             * Mode Schedule
+             * @description control mode from each simulation second (adaptive runs rest at low demand)
+             */
+            mode_schedule: components["schemas"]["ModeAt"][];
+            /**
+             * Events
+             * @description control mode switches that happened
+             */
+            events: components["schemas"]["RunEventOut"][];
             /** Sim Time Sec */
             sim_time_sec: number;
             /** Duration Sec */
@@ -1048,12 +1238,25 @@ export interface components {
             /** Network Id */
             network_id: number;
             demand_type: components["schemas"]["DemandType"];
-            /** Duration Sec */
+            /**
+             * Duration Sec
+             * @description run length in simulated seconds
+             * @default 3600
+             */
             duration_sec: number;
             /** Random Seed */
             random_seed: number;
             /**
+             * Start Time
+             * @description clock time the run begins
+             * @default 08:00
+             */
+            start_time: string;
+            /** @default CLEAR */
+            weather_setting: components["schemas"]["WeatherSetting"];
+            /**
              * Coordination Enabled
+             * @description locked: adaptive runs always coordinate, fixed runs never
              * @default true
              */
             coordination_enabled: boolean;
@@ -1087,6 +1290,9 @@ export interface components {
             random_seed: number;
             /** Coordination Enabled */
             coordination_enabled: boolean;
+            /** Start Time */
+            start_time: string;
+            weather_setting: components["schemas"]["WeatherSetting"];
             /** Vehicle Mix */
             vehicle_mix: {
                 [key: string]: number;
@@ -1119,6 +1325,9 @@ export interface components {
             random_seed?: number | null;
             /** Coordination Enabled */
             coordination_enabled?: boolean | null;
+            /** Start Time */
+            start_time?: string | null;
+            weather_setting?: components["schemas"]["WeatherSetting"] | null;
             /** Vehicle Mix */
             vehicle_mix?: {
                 [key: string]: number;
@@ -1214,6 +1423,22 @@ export interface components {
             vehicles_completed: number;
             /** Duration Sec */
             duration_sec: number;
+            /**
+             * Vehicles Entered
+             * @default 0
+             */
+            vehicles_entered: number;
+            /**
+             * Vehicles On Map
+             * @description still driving or parked at the end
+             * @default 0
+             */
+            vehicles_on_map: number;
+            /**
+             * Vehicles Towed
+             * @default 0
+             */
+            vehicles_towed: number;
         };
         /**
          * TokenResponse
@@ -1275,6 +1500,57 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * Weather
+         * @description Weather of a whole run; rain can also arrive as a temporary incident.
+         * @enum {string}
+         */
+        Weather: "CLEAR" | "RAIN";
+        /**
+         * WeatherKind
+         * @description What is actually falling or hanging in the air.
+         * @enum {string}
+         */
+        WeatherKind: "RAIN" | "SMOG";
+        /**
+         * WeatherPeriodOut
+         * @description Rain or smog between two simulation seconds; no radius means everywhere.
+         */
+        WeatherPeriodOut: {
+            kind: components["schemas"]["WeatherKind"];
+            /** Start Sec */
+            start_sec: number;
+            /** End Sec */
+            end_sec: number;
+            /** Edge */
+            edge: string;
+            /** Radius M */
+            radius_m: number | null;
+        };
+        /**
+         * WeatherSetting
+         * @description What a scenario asks for.
+         * @enum {string}
+         */
+        WeatherSetting: "CLEAR" | "RAIN" | "SMOG" | "RAIN_THEN_CLEAR" | "RANDOM";
+        /**
+         * WindowOut
+         * @description Traffic in one time window of a run.
+         */
+        WindowOut: {
+            /** From Sec */
+            from_sec: number;
+            /** To Sec */
+            to_sec: number;
+            /** Trips */
+            trips: number;
+            /** Waiting Sec */
+            waiting_sec: number | null;
+            /** Travel Sec */
+            travel_sec: number | null;
+            /** Queue Veh */
+            queue_veh: number | null;
         };
     };
     responses: never;
@@ -2203,6 +2479,35 @@ export interface operations {
             };
         };
     };
+    run_options_api_runs_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOptionsOut"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_run_api_runs__run_id__get: {
         parameters: {
             query?: never;
@@ -2342,6 +2647,75 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunOut"];
                 };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    look_at_api_runs__run_id__view_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CameraView"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Missing or invalid token */
             401: {
