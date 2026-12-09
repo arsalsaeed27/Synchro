@@ -11,6 +11,7 @@ import { VehicleMix } from '@/components/VehicleMix';
 import { DEMAND_LABEL } from '@/lib/format';
 import { checkScenario, mixIsValid, type ScenarioDraft } from '@/lib/scenarioForm';
 import { LIMITS, newIncident, type IncidentDraft } from '@/lib/validation';
+import { CUSTOM, PRESETS } from '@/lib/scenarioPresets';
 import { roads as roadsOf } from '@/map/geometry';
 
 const DEMANDS = Object.keys(DEMAND_LABEL) as DemandType[];
@@ -35,6 +36,12 @@ export function ScenarioForm({ initial, networks, busy, onSubmit }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const geometry = useGeometry(draft.networkId ?? undefined);
   const roads = geometry.data ? roadsOf(geometry.data) : [];
+  const preset = PRESETS.find(
+    (p) =>
+      p.startTime === draft.startTime &&
+      String(p.durationSec) === draft.duration &&
+      p.demand === draft.demand,
+  );
 
   const check = checkScenario(draft, roads);
   const errors = submitted ? check.errors : {};
@@ -149,6 +156,33 @@ export function ScenarioForm({ initial, networks, busy, onSubmit }: Props) {
                   set({ seed: e.target.value });
                 }}
               />
+            )}
+          </Field>
+          <Field label="Preset" hint={preset?.note ?? 'Fills in start time, length and demand.'}>
+            {(control) => (
+              <select
+                {...control}
+                className="input"
+                value={preset?.id ?? CUSTOM}
+                onChange={(e) => {
+                  const chosen = PRESETS.find((p) => p.id === e.target.value);
+                  if (chosen) {
+                    // timing and demand only: incidents, weather and the mix stay as they are
+                    set({
+                      startTime: chosen.startTime,
+                      duration: String(chosen.durationSec),
+                      demand: chosen.demand,
+                    });
+                  }
+                }}
+              >
+                {PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+                <option value={CUSTOM}>Custom</option>
+              </select>
             )}
           </Field>
           <Field label="Start time" hint="24-hour clock. Demand follows the hour.">

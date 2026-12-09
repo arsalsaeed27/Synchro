@@ -9,6 +9,7 @@ import {
   MeshLambertMaterial,
   type InstancedMesh,
 } from 'three';
+import type { WebGLProgramParametersWithUniforms } from 'three';
 
 import { toScene } from '../coords';
 import { useDisposable } from '../resources';
@@ -114,12 +115,49 @@ function Lamps({ lamps }: { lamps: readonly Lamp[] }) {
   );
 }
 
+/** Some window panes (about one in six, fixed per pane) glow warm yellow when it is dark. */
+function litWindows(shader: WebGLProgramParametersWithUniforms, night: { value: number }): void {
+  shader.uniforms.uNight = night;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+varying vec3 vSpot;`,
+    )
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+vSpot = (modelMatrix * vec4(position, 1.0)).xyz;`,
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+varying vec3 vSpot;
+uniform float uNight;`,
+    )
+    .replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      {
+        vec3 pane = texture2D(map, vMapUv).rgb;
+        float glass = 1.0 - smoothstep(0.35, 0.55, dot(pane, vec3(0.333)));
+        vec2 cell = floor(vMapUv * vec2(2.0, 1.0)) + floor(vSpot.xz * 0.37) + floor(vSpot.y / 3.0);
+        float chance = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        totalEmissiveRadiance += vec3(1.0, 0.72, 0.28) * glass * step(chance, 0.16) * uNight * 1.6;
+      }`,
+    );
+}
+
 function EnvironmentImpl({
   city,
   detail,
   labels = true,
   shadows,
+  night = 0,
 }: {
+  /** 0 by day, 1 at night: how many windows glow. */
+  night?: number;
   city: City;
   detail: boolean;
   labels?: boolean;
@@ -133,14 +171,15 @@ function EnvironmentImpl({
     () => [windowTexture(), textTexture('PUBLIC SCHOOL', '#0E1116', '#f2c94c')] as const,
     [],
   );
-  const [facade, plain] = useDisposable(
-    () =>
-      [
-        new MeshLambertMaterial({ map: windows, vertexColors: true }),
-        new MeshLambertMaterial({ vertexColors: true }),
-      ] as const,
-    [windows],
-  );
+  const lit = useRef({ value: 0 });
+  const [facade, plain] = useDisposable(() => {
+    const material = new MeshLambertMaterial({ map: windows, vertexColors: true });
+    material.onBeforeCompile = (shader) => {
+      litWindows(shader, lit.current);
+    };
+    return [material, new MeshLambertMaterial({ vertexColors: true })] as const;
+  }, [windows]);
+  lit.current.value = night; // read by the shader every frame
   const school = city.buildings.find((b) => b.kind === 'school');
   return (
     <group name="environment">

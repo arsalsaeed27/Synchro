@@ -71,6 +71,9 @@ class FakeSimulator:
     added: list[tuple[float, str, str]] = field(default_factory=list)  # (time, route, vtype)
     stopped: dict[VehicleId, tuple[str, int, float]] = field(default_factory=dict)
     raining: bool = False
+    arrived: bool = False
+    parked_beside: list[tuple[str, str, float]] = field(default_factory=list)
+    sent_home: list[tuple[str, str]] = field(default_factory=list)
     types: frozenset[str] = frozenset({"car", "ambulance", "breakdown", "wreck", "works"})
     zones: dict[str, tuple[str, float, float]] = field(default_factory=dict)
     _junctions: dict[TlsId, JunctionSpec] = field(default_factory=dict)
@@ -244,6 +247,21 @@ class FakeSimulator:
 
     def set_rain(self, raining: bool) -> None:
         self.raining = raining
+
+    def route_length(self, from_edge: EdgeId, to_edge: EdgeId) -> float | None:
+        return 100.0 * (1 + abs(hash((from_edge, to_edge))) % 7)
+
+    def lane_position(self, vehicle_id: VehicleId) -> float:
+        return 50.0
+
+    def vehicle_stopped(self, vehicle_id: VehicleId) -> bool:
+        return self.arrived
+
+    def stop_beside(self, vehicle_id: VehicleId, edge_id: EdgeId, position: float) -> None:
+        self.parked_beside.append((vehicle_id, edge_id, position))
+
+    def send_home(self, vehicle_id: VehicleId, exit_edge: EdgeId) -> None:
+        self.sent_home.append((vehicle_id, exit_edge))
 
     def crash_candidates(self) -> tuple[CrashCandidate, ...]:
         return ()

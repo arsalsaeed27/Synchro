@@ -537,6 +537,48 @@ class SumoTraciAdapter:
 
         self._guarded(apply)
 
+    def route_length(self, from_edge: EdgeId, to_edge: EdgeId) -> float | None:
+        """Length of SUMO's fastest route, or None."""
+        stage = self._guarded(lambda: self._conn.simulation.findRoute(from_edge, to_edge))
+        return float(stage.length) if stage.edges else None
+
+    def lane_position(self, vehicle_id: VehicleId) -> float:
+        """Front position along the lane."""
+        return self._guarded(lambda: float(self._conn.vehicle.getLanePosition(vehicle_id)))
+
+    def vehicle_stopped(self, vehicle_id: VehicleId) -> bool:
+        """Standing at a stop (never raises for a vehicle that has gone)."""
+
+        def check() -> bool:
+            v = self._conn.vehicle
+            return vehicle_id in v.getIDList() and bool(v.isStopped(vehicle_id))
+
+        return self._guarded(check)
+
+    def stop_beside(self, vehicle_id: VehicleId, edge_id: EdgeId, position: float) -> None:
+        """A parking stop: the vehicle leaves the lane and waits at the roadside."""
+        self._guarded(
+            lambda: self._conn.vehicle.setStop(
+                vehicle_id, edge_id, pos=round(position, 2), laneIndex=0,
+                duration=86_400, flags=tc.STOP_PARKING,
+            )  # fmt: skip
+        )
+
+    def send_home(self, vehicle_id: VehicleId, exit_edge: EdgeId) -> None:
+        """Drop the stop and drive to the exit; gone vehicles are ignored."""
+
+        def go() -> None:
+            v = self._conn.vehicle
+            if vehicle_id not in v.getIDList():
+                return
+            with contextlib.suppress(TraCIException):
+                v.replaceStop(vehicle_id, 0, "")
+            # no way to the exit: the vehicle just finishes its own route, still leaving the map
+            with contextlib.suppress(TraCIException):
+                v.changeTarget(vehicle_id, exit_edge)
+
+        self._guarded(go)
+
     def crash_candidates(self) -> tuple[CrashCandidate, ...]:
         """Cars less than 10 m behind another car, or behind a stalled one, on a road lane."""
 

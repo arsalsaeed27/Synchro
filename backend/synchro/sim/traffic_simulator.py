@@ -148,6 +148,26 @@ class TrafficSimulator(Protocol):
         """Lower top speeds and lengthen gaps for every vehicle type, or restore them."""
         ...
 
+    def route_length(self, from_edge: EdgeId, to_edge: EdgeId) -> float | None:
+        """Metres of the fastest route between two edges, or None when there is none."""
+        ...
+
+    def lane_position(self, vehicle_id: VehicleId) -> float:
+        """Distance of a vehicle's front along its lane."""
+        ...
+
+    def vehicle_stopped(self, vehicle_id: VehicleId) -> bool:
+        """Whether the vehicle is standing at a stop."""
+        ...
+
+    def stop_beside(self, vehicle_id: VehicleId, edge_id: EdgeId, position: float) -> None:
+        """Make a vehicle pull in beside the road at ``position`` and wait until sent home."""
+        ...
+
+    def send_home(self, vehicle_id: VehicleId, exit_edge: EdgeId) -> None:
+        """End the vehicle's stop and send it to an exit edge."""
+        ...
+
     def crash_candidates(self) -> tuple[CrashCandidate, ...]:
         """Pairs of cars close behind one another in a lane."""
         ...

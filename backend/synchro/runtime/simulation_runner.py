@@ -387,6 +387,11 @@ class SimulationRunner:
             for listener in self._listeners:
                 listener.on_incident_rejected(incident, reason)
         self._incidents.maintain(t, sim, arrived)
+        notes = getattr(self._incidents, "run_notes", None)
+        while notes:
+            note = notes.pop(0)
+            for listener in self._listeners:
+                listener.on_run_note(note)
 
     def _restore_incidents(self, sim: TrafficSimulator, t: float) -> None:
         try:

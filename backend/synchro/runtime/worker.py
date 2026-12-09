@@ -49,6 +49,7 @@ from synchro.runtime.messages import (
     RunFailed,
     RunFinished,
     RunJob,
+    RunNote,
     RunStarted,
     RunStopped,
     StateChanged,
@@ -135,6 +136,10 @@ class WorkerBridge(RunEventListener):
     def on_incident_rejected(self, incident: IncidentSpec, reason: str) -> None:
         """Tell the parent why an incident did not happen."""
         self._emit(IncidentRejected(self._job.run_id, incident.incident_id, reason))
+
+    def on_run_note(self, note: dict[str, object]) -> None:
+        """Forward the note."""
+        self._emit(RunNote(self._job.run_id, note))
 
     def on_mode_switch(self, time_sec: int, mode: ControlMode) -> None:
         """Forward the switch."""

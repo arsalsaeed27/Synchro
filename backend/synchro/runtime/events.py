@@ -57,6 +57,9 @@ class RunEventListener(ABC):
     def on_incident_rejected(self, incident: IncidentSpec, reason: str) -> None:  # noqa: B027
         """Called when an incident could not be applied (default: ignore)."""
 
+    def on_run_note(self, note: dict[str, object]) -> None:  # noqa: B027
+        """Called for something worth keeping in the run's events (an ambulance dispatch, ...)."""
+
     def on_mode_switch(self, time_sec: int, mode: ControlMode) -> None:  # noqa: B027
         """Called when an adaptive run changes between adaptive and fixed-timer control."""
 

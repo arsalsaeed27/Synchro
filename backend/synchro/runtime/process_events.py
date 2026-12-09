@@ -17,6 +17,7 @@ from synchro.runtime.messages import (
     ModeSwitched,
     RunFailed,
     RunFinished,
+    RunNote,
     RunStarted,
     RunStopped,
     StateChanged,
@@ -80,6 +81,8 @@ def dispatch(event: Event, listener: ProcessRunListener) -> None:
         listener.on_rejected(event.incident_id, event.reason)
     elif isinstance(event, ImpactsMeasured):
         listener.on_incident_impacts(event.impacts)
+    elif isinstance(event, RunNote):
+        listener.on_run_note(event.note)
     elif isinstance(event, ModeSwitched):
         listener.on_mode_switch(event.time_sec, event.mode)
     elif isinstance(event, StateChanged):

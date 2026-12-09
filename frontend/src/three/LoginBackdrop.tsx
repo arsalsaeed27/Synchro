@@ -4,14 +4,16 @@
  * server; there are no figures on screen.
  */
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Geometry } from '@/api/types';
 import town from '@/data/login-town.json';
 
 import { signalisedJunctions } from './cameraPresets';
+import { daylight, lighting } from './scene/daylight';
 import { toScene } from './coords';
 import { Environment } from './components/Environment';
+import { Headlights, StreetLamps, type NightVehicle } from './components/NightLights';
 import { Furniture } from './components/Furniture';
 import { Ground, Lighting } from './components/Lighting';
 import { Roads } from './components/Roads';
@@ -34,6 +36,29 @@ const FLEETS = ['car', 'rickshaw', 'motorcycle', 'wagon'] as const;
 const OFFSET = [-38, 40, 44] as const;
 /** The camera looks this far to the right of the junction, leaving room for the card. */
 const ASIDE = 13;
+
+/** The cars' places, read by the headlights at night. */
+const nightCars: NightVehicle[] = [];
+const nightSource = () => nightCars;
+
+/** Daylight by the real clock, refreshed twice a minute, so the page matches the time of day. */
+function useRealLight(): number {
+  const [light, setLight] = useState(() => realLight());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setLight(realLight());
+    }, 30_000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
+  return light;
+}
+
+const realLight = (): number => {
+  const now = new Date();
+  return daylight(now.getHours() * 60 + now.getMinutes());
+};
 
 // seconds since the page opened, shared by the cars and the lamps
 const clock = { seconds: 0 };
@@ -84,6 +109,7 @@ function Traffic({ still }: { still: boolean }) {
     const dt = Math.min(0.1, delta);
     clock.seconds += dt;
     for (const item of fleets) item.fleet.begin();
+    nightCars.length = 0;
     advance(routes, cars, clock.seconds, dt);
     routes.forEach((route, r) => {
       (cars[r] ?? []).forEach((car) => {
@@ -98,6 +124,13 @@ function Traffic({ still }: { still: boolean }) {
           false,
           still ? 1 : dt,
         ); // 1 s: full size
+        nightCars.push({
+          x: pose.x,
+          y: pose.y,
+          angle: pose.angle,
+          type: FLEETS[kind] ?? 'car',
+          braking: false,
+        });
       });
     });
     for (const item of fleets) {
@@ -116,6 +149,9 @@ function Traffic({ still }: { still: boolean }) {
 
 export default function LoginBackdrop() {
   const still = useMemo(prefersReducedMotion, []);
+  const light = useRealLight();
+  const look = lighting(light);
+  const centres = useMemo(() => signalisedJunctions(GEOMETRY).map((j) => j.centre), []);
   const layout = useMemo(() => roadLayout(GEOMETRY), []);
   const junctions = useMemo(() => signalisedJunctions(GEOMETRY), []);
   const city = useMemo(() => placeEnvironment(GEOMETRY, { density: SETTINGS.density }), []);
@@ -142,11 +178,19 @@ export default function LoginBackdrop() {
         view.lookAt(...camera.target);
       }}
     >
-      <Lighting shadows={SETTINGS.shadows} />
-      <Ground bounds={GEOMETRY.bounds} />
+      <Lighting shadows={SETTINGS.shadows} light={light} />
+      <Ground bounds={GEOMETRY.bounds} light={light} />
+      <StreetLamps lamps={city.lamps} level={look.lamps} junctions={centres} />
+      <Headlights level={look.lamps} source={nightSource} />
       <Roads layout={layout} />
       <Furniture layout={layout} junctions={junctions} labels={false} />
-      <Environment city={city} detail={SETTINGS.detail} shadows={SETTINGS.shadows} labels={false} />
+      <Environment
+        city={city}
+        detail={SETTINGS.detail}
+        shadows={SETTINGS.shadows}
+        labels={false}
+        night={look.night}
+      />
       <Signals geometry={GEOMETRY} read={readSignals} />
       <Traffic still={still} />
       {still && <Settle />}

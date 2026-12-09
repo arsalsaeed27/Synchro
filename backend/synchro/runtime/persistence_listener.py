@@ -293,6 +293,15 @@ class RunPersister(ProcessRunListener):
 
         self._jobs.put(job)
 
+    def on_run_note(self, note: dict[str, object]) -> None:
+        """Add the note (ambulance dispatched or arrived) to the run's events."""
+
+        def job(session: Session) -> None:
+            run = self._run(session)
+            run.events = [*run.events, dict(note)]
+
+        self._jobs.put(job)
+
     def on_mode_switch(self, time_sec: int, mode: ControlMode) -> None:
         """Add the switch to the run's events."""
         event = {"type": "CONTROL_MODE", "time_sec": time_sec, "mode": mode.value}

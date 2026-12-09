@@ -93,7 +93,7 @@ describe('time of day', () => {
   it('uses night lighting at 21:00 and day lighting at 12:00', () => {
     const night = lighting(daylight(21 * 60));
     const day = lighting(daylight(12 * 60));
-    expect(night).toMatchObject({ lampsOn: true, sky: '#0b1226' });
+    expect(night).toMatchObject({ lampsOn: true, sky: '#27406f', zenith: '#070d22' });
     expect(day).toMatchObject({ lampsOn: false, sky: '#bfd9ef' });
     expect(night.sun).toBeLessThan(day.sun);
     expect(daylight(18.5 * 60)).toBeCloseTo(0.5);

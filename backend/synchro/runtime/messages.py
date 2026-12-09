@@ -167,6 +167,13 @@ class ModeSwitched(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class RunNote(Event):
+    """Something to keep in the run's events."""
+
+    note: dict[str, object]
+
+
+@dataclass(frozen=True, slots=True)
 class StateChanged(Event):
     """The worker paused, resumed or changed speed."""
 

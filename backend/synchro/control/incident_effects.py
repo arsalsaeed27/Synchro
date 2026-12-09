@@ -77,6 +77,7 @@ class Effect:
     reroute_edge: EdgeId | None = None
     surge: Surge | None = None
     ambulance: VehicleId | None = None
+    rear_m: float | None = None  # where the nearest wreck begins (for an ambulance to stop short)
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,7 +191,8 @@ def _stalled(
         position = front - i * WRECK_SPACING_M
         if position >= WRECK_SPACING_M:
             ctx.changes.stop_vehicle(route_id, vtype, lane_index, position)
-    return Effect(ctx.changes, closed_lanes=1, total_lanes=max(1, total))
+    rear = front - (count - 1) * WRECK_SPACING_M - 4.3
+    return Effect(ctx.changes, closed_lanes=1, total_lanes=max(1, total), rear_m=rear)
 
 
 @apply_incident.register
@@ -221,7 +223,8 @@ def _live_crash(incident: LiveCrash, ctx: IncidentContext) -> Effect:
     require_type(ctx.sim, WRECK)
     total = len(car_lanes(ctx.sim, incident.target_edge_id))
     ctx.changes.wreck(incident.follower, incident.leader, incident.into_stalled)
-    return Effect(ctx.changes, closed_lanes=1, total_lanes=max(1, total))
+    rear = ctx.sim.lane_position(incident.leader) - 4.3
+    return Effect(ctx.changes, closed_lanes=1, total_lanes=max(1, total), rear_m=rear)
 
 
 @apply_incident.register

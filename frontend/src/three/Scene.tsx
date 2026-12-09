@@ -83,6 +83,7 @@ export function Scene({
     };
   }, [geometry, settings.density, sites]);
   const ambulance = useMemo(createBeacon, []);
+  const junctionCentres = useMemo(() => junctions.map((j) => j.centre), [junctions]);
   const seconds = useSampled(simSeconds, 500);
   const light = daylight(startMinutes(startTime) + seconds / 60);
 
@@ -109,16 +110,17 @@ export function Scene({
     >
       <Lighting shadows={settings.shadows} light={light} />
       <Ground bounds={geometry.bounds} light={light} />
-      {lighting(light).lampsOn && (
-        <>
-          <StreetLamps lamps={city.lamps} />
-          <Headlights />
-        </>
-      )}
+      <StreetLamps lamps={city.lamps} level={lighting(light).lamps} junctions={junctionCentres} />
+      <Headlights level={lighting(light).lamps} />
       <Roads layout={layout} />
       <RoadHover geometry={geometry} onHover={onHover} />
       <Furniture layout={layout} junctions={junctions} />
-      <Environment city={city} detail={settings.detail} shadows={settings.shadows} />
+      <Environment
+        city={city}
+        detail={settings.detail}
+        shadows={settings.shadows}
+        night={lighting(light).night}
+      />
       <Vehicles detail={settings.detail} shadows={settings.shadows} ambulance={ambulance} />
       <Pedestrians geometry={geometry} />
       <Sites sites={sites} />

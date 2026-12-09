@@ -1,4 +1,4 @@
-/** How light it is at a time of day, for the 3D view. */
+/** How light it is at a time of day, and what that does to the scene. Pure. */
 
 const DAWN = [6 * 60, 7 * 60] as const; // night turns into day
 const DUSK = [18 * 60, 19 * 60] as const; // day turns into night
@@ -24,13 +24,36 @@ export function blend(night: string, day: string, light: number): string {
   return `#${mixed.join('')}`;
 }
 
+/** 0 until `from`, 1 from `to` (either way round), smooth in between. */
+export function smoothstep(from: number, to: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
+
+/** How far the lamps and headlights have come on: 0 by day, 1 at full night, gradual at dusk. */
+export const lampLevel = (light: number): number => smoothstep(0.85, 0.25, light);
+
+/** Share of the stars shown: none until it is properly dark. */
+export const starLevel = (light: number): number => smoothstep(0.5, 0.05, light);
+
+/** Colours and strengths for a given amount of daylight. */
 export function lighting(light: number) {
   const level = (night: number, day: number) => night + (day - night) * light;
   return {
-    sky: blend('#0b1226', '#bfd9ef', light),
-    ground: blend('#233320', '#7da35a', light),
-    ambient: level(0.75, 1.1),
-    sun: level(0.3, 1.7),
-    lampsOn: light < 0.75,
+    /** The sky at the horizon, also the colour of the distance haze. */
+    sky: blend('#27406f', '#bfd9ef', light),
+    zenith: blend('#070d22', '#bfd9ef', light),
+    ground: blend('#4a6f55', '#7da35a', light),
+    ambient: level(1.35, 1.1),
+    ambientSky: blend('#8aa6e6', '#dfefff', light),
+    ambientGround: blend('#3b4a66', '#6b7a4a', light),
+    /** Sun by day, moon at night: pale blue and weaker, so lamps and headlights stand out. */
+    sun: level(0.5, 1.7),
+    sunColor: blend('#a9c2ff', '#fff1d6', light),
+    lamps: lampLevel(light),
+    stars: starLevel(light),
+    /** 0 by day, 1 at night: how many windows are lit. */
+    night: 1 - light,
+    lampsOn: lampLevel(light) > 0.01,
   };
 }
